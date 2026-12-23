@@ -1,3 +1,8 @@
+import {
+  APPLE_FIELD_LIMITS as SHARED_APPLE_LIMITS,
+  GOOGLE_FIELD_LIMITS as SHARED_GOOGLE_LIMITS,
+  unicodeLength
+} from "../../shared/limits.js";
 import type {
   AppConsoleStep,
   AppReviewDetailDraft,
@@ -62,22 +67,20 @@ const GOOGLE_LOCALE_FIELDS: ValidationFieldKey[] = [
   "releaseNotes"
 ];
 
-const KEYWORDS_MAX = 100;
+const KEYWORDS_MAX = SHARED_APPLE_LIMITS.keywords;
 
-// 按端按字段的长度上限（与 console/fields.ts 的 limits 对齐）。超限商店会整体拒绝推送
-// （如 GP「The title for the app is too long for language el-GR」），必须在本地拦住。
 const APPLE_FIELD_LIMITS: Partial<Record<ValidationFieldKey, number>> = {
-  appName: 30,
-  subtitle: 30,
-  description: 4000,
-  promotionalText: 170,
-  releaseNotes: 4000
+  appName: SHARED_APPLE_LIMITS.appName,
+  subtitle: SHARED_APPLE_LIMITS.subtitle,
+  description: SHARED_APPLE_LIMITS.description,
+  promotionalText: SHARED_APPLE_LIMITS.promotionalText,
+  releaseNotes: SHARED_APPLE_LIMITS.releaseNotes
 };
 const GOOGLE_FIELD_LIMITS: Partial<Record<ValidationFieldKey, number>> = {
-  appName: 30,
-  subtitle: 80, // GP 简短描述落在 MetadataLocale.subtitle（适配器映射 shortDescription）
-  description: 4000,
-  releaseNotes: 500
+  appName: SHARED_GOOGLE_LIMITS.appName,
+  subtitle: SHARED_GOOGLE_LIMITS.shortDescription,
+  description: SHARED_GOOGLE_LIMITS.description,
+  releaseNotes: SHARED_GOOGLE_LIMITS.releaseNotes
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -86,9 +89,8 @@ function isFilled(value?: string) {
   return Boolean((value || "").trim());
 }
 
-/** 按 Unicode 码点计数，避免 emoji（UTF-16 占 2+ 单元）把 499 字更新说明误算超限。 */
 export function charLength(value?: string): number {
-  return Array.from(value || "").length;
+  return unicodeLength(value);
 }
 
 function isValidHttpUrl(value?: string): boolean {
@@ -485,6 +487,7 @@ function metadataSnapshot(metadata: MetadataState): string {
         .sort()
         .map((code) => [code, metadata.translations[code]])
     ),
+    JSON.stringify([...(metadata.removedLocales || [])].sort()),
     JSON.stringify(metadata.targetLanguages)
   ];
   return parts.join("|");

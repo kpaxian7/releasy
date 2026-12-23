@@ -167,6 +167,8 @@ export interface MetadataState {
   contactWebsite?: string;
   lockedFields?: string[];
   availableLanguages?: string[];
+  /** 用户在本地明确移除、待下次同步时在远端一并删除的语言列表 */
+  removedLocales?: string[];
   primary: MetadataLocale;
   // Cloud baseline of the primary language for this version. Captured on fetch and
   // refreshed on remote push; new localizations are seeded from this (not from the
@@ -306,6 +308,8 @@ export interface DeployState {
   appEncryptionDeclarationId?: string;
   reviewDetail?: AppReviewDetailDraft;
   reviewDetailId?: string;
+  /** 仅当用户在界面修改过审核联系人/演示账号时为 true，避免拿载入时的旧快照覆盖他人在 ASC 网页上的修改 */
+  reviewDetailDirty?: boolean;
   manualChecklist?: ManualChecklistState;
   logs: string[];
   _tempSnapshot?: string;

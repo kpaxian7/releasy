@@ -54,7 +54,7 @@ contextBridge.exposeInMainWorld("releasy", {
   uploadGooglePlayBundle: (payload) => invoke("googleplay:upload-bundle", payload),
   listGooglePlayBundles: (payload) => invoke("googleplay:list-bundles", payload),
   inspectArtifact: (payload) => invoke("artifact:inspect", payload),
-  getAiConfig: () => invoke("ai:get-config"),
+  getAiConfig: (payload) => invoke("ai:get-config", payload),
   saveAiConfig: (payload) => invoke("ai:save-config", payload),
-  testAiConfig: () => invoke("ai:test-config")
+  testAiConfig: (payload) => invoke("ai:test-config", payload)
 });

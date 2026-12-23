@@ -1,14 +1,21 @@
-import electron from "electron";
 import path from "node:path";
+import { getElectronModule } from "./electronRuntime.js";
 import { readJson, updateJson } from "./storage.js";
 import { msg } from "./uiLanguage.js";
 
 const VAULT_FILE = "secure-vault.json";
 const SERVICE_NAME = "releasy";
 
+let testSafeStorageOverride = null;
+
+export function setSafeStorageForTests(customStorage) {
+  testSafeStorageOverride = customStorage || null;
+}
+
 function resolveSafeStorage(customStorage) {
   if (customStorage) return customStorage;
-  return typeof electron === "object" && electron ? electron.safeStorage : null;
+  if (testSafeStorageOverride) return testSafeStorageOverride;
+  return getElectronModule()?.safeStorage || null;
 }
 
 export function getEncryptionBackend(customStorage) {

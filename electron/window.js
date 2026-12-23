@@ -1,15 +1,31 @@
-import { BrowserWindow, dialog, nativeTheme, session as electronSession, shell } from "electron";
+import { app, BrowserWindow, dialog, nativeTheme, session as electronSession, shell } from "electron";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJson } from "./services/storage.js";
-import { getUiLanguage, setUiLanguage } from "./services/uiLanguage.js";
+import { detectSystemUiLanguage, getUiLanguage, setUiLanguage } from "./services/uiLanguage.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+
+function getActiveDevServerUrl() {
+  if (app?.isPackaged) return "";
+  return process.env.VITE_DEV_SERVER_URL || "";
+}
 
 export const PREFS_FILE = "ui-prefs.json";
-export const DEFAULT_PREFS = { uiLanguage: "zh-CN", theme: "light" };
 export const THEME_WINDOW_BG = { light: "#FFFFFF", dark: "#141414" };
+
+export function getDefaultPrefs() {
+  let systemLocale = "";
+  try {
+    systemLocale = typeof app?.getLocale === "function" ? app.getLocale() : "";
+  } catch {
+    // ignore before app is ready
+  }
+  return {
+    uiLanguage: detectSystemUiLanguage(systemLocale),
+    theme: "light"
+  };
+}
 
 export { getUiLanguage, setUiLanguage };
 
@@ -69,9 +85,10 @@ export function ensureWindow() {
 }
 
 async function createWindow() {
+  const defaults = getDefaultPrefs();
   const prefs = await readJson(PREFS_FILE, {}).catch(() => ({}));
-  const theme = normalizeTheme(prefs?.theme);
-  setUiLanguage(prefs?.uiLanguage);
+  const theme = normalizeTheme(prefs?.theme ?? defaults.theme);
+  setUiLanguage(prefs?.uiLanguage ?? defaults.uiLanguage);
   nativeTheme.themeSource = theme;
 
   const win = new BrowserWindow({
@@ -127,6 +144,7 @@ async function createWindow() {
     if (choice === 1) event.preventDefault();
   });
 
+  const devServerUrl = getActiveDevServerUrl();
   if (devServerUrl) {
     await win.loadURL(devServerUrl);
     if (!win.isDestroyed()) win.webContents.openDevTools({ mode: "detach" });
@@ -136,6 +154,7 @@ async function createWindow() {
 }
 
 export function installCsp() {
+  const devServerUrl = getActiveDevServerUrl();
   const csp = devServerUrl
     ? `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: ${STORE_IMAGE_CSP_SOURCES}; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:*; object-src 'none'; frame-src 'none'; base-uri 'none'`
     : `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: ${STORE_IMAGE_CSP_SOURCES}; font-src 'self' data:; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'`;

@@ -6,7 +6,7 @@ import { storeHasField, UNIFIED_FIELDS, type UnifiedFieldSpec } from "./fields";
  *
  * - 未分端：写入同步值 = 同一个值写进两端；
  * - 分端：按端写入，两端各自独立（split 标记由 ConsoleUiState 持有，不在这里）；
- * - 恢复同步：以 App Store 内容为准回写 Google Play（spec §3.3.3）。
+ * - 恢复同步：以 App Store 内容为准回写 Google Play。
  *
  * 全部为纯函数：传入 pair 返回新 pair，由调用方落进 React state。
  */
@@ -16,7 +16,7 @@ export interface MetadataPair {
   google?: MetadataState;
 }
 
-/** 绑定形态：双端 / 仅 App Store / 仅 Google Play（spec 步骤 00-A 单端绑定）。 */
+/** 绑定形态：双端 / 仅 App Store / 仅 Google Play。 */
 export type BindingMode = "dual" | "apple" | "google";
 
 export type EntryTarget = "sync" | StoreKind;
@@ -188,7 +188,7 @@ export function setEntryValue(
 }
 
 /**
- * 恢复同步：以 App Store 内容为准回写 Google Play（所有语言同时生效，spec §3.3.3）。
+ * 恢复同步：以 App Store 内容为准回写 Google Play（所有语言同时生效）。
  * 单端绑定不存在分端，调用方不应触发；防御性返回原 pair。
  */
 export function unsplitEntry(pair: MetadataPair, spec: UnifiedFieldSpec, locales: string[]): MetadataPair {

@@ -1,46 +1,13 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { readSecret } from "../../services/vault.js";
 import { readJson, updateJson } from "../../services/storage.js";
 import { readZipEntry } from "../../services/archive.js";
 import {
   GOOGLE_BUNDLE_UPLOAD_TIMEOUT_MS,
-  GOOGLE_CHANGES_IN_REVIEW,
-  GOOGLE_IMAGE_DOWNLOAD_TIMEOUT_MS,
-  GOOGLE_IMAGE_UPLOAD_TIMEOUT_MS,
-  GOOGLE_REQUEST_TIMEOUT_MS,
-  PLAY_SUPPORTED_LANGS,
-  TRACK_MAP,
-  acquireGoogleEditLock,
-  authorizeGooglePublisher,
-  buildLocalizedReleaseNotes,
-  commitGoogleEdit,
   fileExists,
-  fromPlayLanguage,
   googleErrorMessage,
-  googleHttpStatus,
-  googlePublisherIssue,
-  getGoogleApis,
-  invalidateGoogleServingCache,
-  isChangesNotSentForReviewRequired,
-  isGoogleAuthRejected,
-  isGoogleChangesInReviewError,
-  isPreSendGoogleError,
-  isProductionReleaseServing,
-  isTransientGoogleError,
-  pickPrimaryListing,
-  pickTrackRelease,
-  preparedFallback,
-  probeGooglePublisherApi,
-  probeGoogleServingState,
-  readGoogleReleaseState,
-  sameVersionCodes,
-  sleep,
-  toPlayLanguage,
-  withGoogleRetry,
-  withTimeout,
-  writeGoogleReleaseState
+  readGoogleServiceAccount,
+  withGoogleEdit
 } from "./client.js";
 
 function readVarint(buf, pos) {
@@ -193,90 +160,73 @@ export async function readAabVersions(aabPath) {
  * @returns {Promise<{ ok:boolean, versionCode?:number, reason?:string, logs:string[] }>}
  */
 export async function uploadGoogleBundle({ packageName, artifactPath, accountId } = {}) {
-  const credential = await readSecret("google", "service-account", { accountId }).catch(() => null);
-  const serviceAccount = credential?.value || null;
   const resolvedPackageName = (packageName || "").trim();
-  if (!serviceAccount?.client_email || !serviceAccount?.private_key) {
-    return { ok: false, reason: "missing service-account credential", logs: [] };
-  }
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app", logs: [] };
+  }
+  const cred = await readGoogleServiceAccount(accountId);
+  if (!cred.ok) {
+    return { ok: false, reason: cred.reason, logs: [] };
   }
   if (!artifactPath || !(await fileExists(artifactPath))) {
     return { ok: false, reason: artifactPath ? "artifact file not found on disk" : "no artifact selected", logs: [] };
   }
-  const google = getGoogleApis();
 
   const logs = [];
-  const releaseEdit = await acquireGoogleEditLock(resolvedPackageName);
-  let publisher = null;
-  let editId = "";
   try {
-    const auth = await authorizeGooglePublisher(google, serviceAccount);
-    publisher = google.androidpublisher({ version: "v3", auth, timeout: GOOGLE_REQUEST_TIMEOUT_MS, retry: false });
-
-    const insertRes = await withGoogleRetry(
-      "edits.insert",
-      () => publisher.edits.insert({ packageName: resolvedPackageName }),
-      { logs }
-    );
-    editId = insertRes.data.id;
-    const aabStream = (await import("node:fs")).createReadStream(artifactPath);
-    const uploadRes = await publisher.edits.bundles.upload(
-      {
-        packageName: resolvedPackageName,
-        editId,
-        media: { mimeType: "application/octet-stream", body: aabStream }
-      },
-      { timeout: GOOGLE_BUNDLE_UPLOAD_TIMEOUT_MS }
-    );
-    const versionCode = uploadRes.data.versionCode;
-    logs.push(`Uploaded bundle versionCode=${versionCode} (${path.basename(artifactPath)}).`);
-    // commit 让 bundle 入库（不挂轨道）；发布时再用 versionCode 创建正式版 release。
-    const commitRes = await commitGoogleEdit(publisher, { packageName: resolvedPackageName, editId });
-    logs.push(`Committed bundle edit ${commitRes.data.id || editId}.`);
-    // 记录本地版本名映射(GP API 不暴露 versionName):manifest 解析结果为权威,覆盖写
-    let versionName = "";
-    if (versionCode != null) {
-      const meta = await readAabVersions(artifactPath).catch(() => null);
-      if (meta?.ok && meta.versionName) {
-        versionName = meta.versionName;
-        await writeAabNames(resolvedPackageName, { [String(versionCode)]: meta.versionName }, { overwrite: true }).catch(() => {});
+    return await withGoogleEdit(
+      { packageName: resolvedPackageName, credentials: cred.serviceAccount, retryInsert: true, logs },
+      async ({ publisher, editId, commit, discardEdit }) => {
+        try {
+          const aabStream = (await import("node:fs")).createReadStream(artifactPath);
+          const uploadRes = await publisher.edits.bundles.upload(
+            {
+              packageName: resolvedPackageName,
+              editId,
+              media: { mimeType: "application/octet-stream", body: aabStream }
+            },
+            { timeout: GOOGLE_BUNDLE_UPLOAD_TIMEOUT_MS }
+          );
+          const versionCode = uploadRes.data.versionCode;
+          logs.push(`Uploaded bundle versionCode=${versionCode} (${path.basename(artifactPath)}).`);
+          await commit();
+          let versionName = "";
+          if (versionCode != null) {
+            const meta = await readAabVersions(artifactPath).catch(() => null);
+            if (meta?.ok && meta.versionName) {
+              versionName = meta.versionName;
+              await writeAabNames(resolvedPackageName, { [String(versionCode)]: meta.versionName }, { overwrite: true }).catch(() => {});
+            }
+          }
+          return { ok: true, versionCode, versionName, logs };
+        } catch (err) {
+          const message = googleErrorMessage(err);
+          let uploadedCode = null;
+          if (/version code[^.]*(already|been) used/i.test(message)) {
+            uploadedCode = await findUploadedBundleByHash({
+              publisher,
+              packageName: resolvedPackageName,
+              editId,
+              artifactPath
+            }).catch(() => null);
+          }
+          await discardEdit();
+          if (uploadedCode != null) {
+            let versionName = "";
+            const meta = await readAabVersions(artifactPath).catch(() => null);
+            if (meta?.ok && meta.versionName) {
+              versionName = meta.versionName;
+              await writeAabNames(resolvedPackageName, { [String(uploadedCode)]: meta.versionName }, { overwrite: true }).catch(() => {});
+            }
+            logs.push(`Bundle versionCode=${uploadedCode} is already in the library with identical content; reusing it.`);
+            return { ok: true, versionCode: uploadedCode, versionName, alreadyUploaded: true, logs };
+          }
+          throw err;
+        }
       }
-    }
-    return { ok: true, versionCode, versionName, logs };
+    );
   } catch (err) {
-    const message =
-      err?.errors?.[0]?.message || err?.response?.data?.error?.message || err?.message || String(err);
-    // 「versionCode 已被占用」有两种情况:同一个包又拖了一次,或者重新打包时忘了递增 versionCode。
-    // 只有库里那个包的内容与本地文件一致才能当作「已上传」;界面曾只凭这句报错就选用库里的包,
-    // 第二种情况下发布出去的是旧二进制,而且全程没有提示
-    let uploadedCode = null;
-    if (publisher && editId && /version code[^.]*(already|been) used/i.test(message)) {
-      uploadedCode = await findUploadedBundleByHash({
-        publisher,
-        packageName: resolvedPackageName,
-        editId,
-        artifactPath
-      }).catch(() => null);
-    }
-    // 未提交的 edit 一并丢弃
-    if (publisher && editId) {
-      await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
-    }
-    if (uploadedCode != null) {
-      let versionName = "";
-      const meta = await readAabVersions(artifactPath).catch(() => null);
-      if (meta?.ok && meta.versionName) {
-        versionName = meta.versionName;
-        await writeAabNames(resolvedPackageName, { [String(uploadedCode)]: meta.versionName }, { overwrite: true }).catch(() => {});
-      }
-      logs.push(`Bundle versionCode=${uploadedCode} is already in the library with identical content; reusing it.`);
-      return { ok: true, versionCode: uploadedCode, versionName, alreadyUploaded: true, logs };
-    }
-    return { ok: false, reason: `Google Play bundle upload failed: ${message}`, logs };
-  } finally {
-    releaseEdit();
+    return { ok: false, reason: `Google Play bundle upload failed: ${googleErrorMessage(err)}`, logs };
   }
 }
 

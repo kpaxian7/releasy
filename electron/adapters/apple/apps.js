@@ -1,32 +1,13 @@
 import {
   ASC_BASE_URL,
   appleError,
-  ascDelete,
   ascGet,
   ascPatch,
   ascPost,
-  clearableAttr,
   createAppStoreConnectToken,
-  findLocalizationByLocalCode,
-  fromAppleLocale,
-  imageAssetFrom,
-  imageAssetUrl,
-  imageAssetUrlFromResource,
   includedById,
-  isAlreadyExistsConflict,
-  isCreateRelationshipBlocked,
-  isUnsupportedQueryParam,
-  pickBuildIconUrl,
-  pickLocalization,
-  putScreenshotChunks,
   readAppleApiCredentials,
-  relatedIconUrl,
-  relationshipItems,
-  sleep,
-  stringAttr,
-  toAppleLocale,
-  withoutNull,
-  withoutUndefined
+  relatedIconUrl
 } from "./client.js";
 
 export async function listAppleApps({ manualId, credentials, accountId } = {}) {
@@ -233,7 +214,7 @@ export async function createAppleVersion({
   }
 }
 
-export async function renameAppleVersion({ appleId, appStoreVersionId, versionString, accountId } = {}) {
+export async function renameAppleVersion({ appleId: _appleId, appStoreVersionId, versionString, accountId } = {}) {
   const versionId = String(appStoreVersionId || "").trim();
   const nextVersion = String(versionString || "").trim();
   if (!versionId) return { ok: false, reason: "missing appStoreVersionId" };

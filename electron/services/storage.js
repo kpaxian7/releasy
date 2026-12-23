@@ -1,13 +1,13 @@
-import electron from "electron";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { getElectronModule } from "./electronRuntime.js";
 
 function resolveUserDataDir() {
   if (process.env.RELEASY_USER_DATA_DIR) {
     return process.env.RELEASY_USER_DATA_DIR;
   }
-  const app = typeof electron === "object" && electron ? electron.app : null;
+  const app = getElectronModule()?.app || null;
   if (!app || typeof app.getPath !== "function") {
     throw new Error("Electron app.getPath('userData') is unavailable outside Electron without RELEASY_USER_DATA_DIR");
   }

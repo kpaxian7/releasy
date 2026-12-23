@@ -1008,3 +1008,8 @@ p.uc-entry-hint {
   color: var(--muted-foreground);
 }
 
+.uc-extension-slot {
+  display: contents;
+}
+
+

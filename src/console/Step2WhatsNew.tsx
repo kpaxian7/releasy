@@ -7,8 +7,8 @@ import { getEntryValue, type BindingMode, type EntryTarget, type MetadataPair } 
 import { charLength } from "../utils/validation";
 
 /**
- * 步骤 02 · 更新内容（spec §5）：
- * 更新说明 Entry（同步态 AS/GP 双计数，GP 超 500 警告引导分端）+ 各语言翻译状态表（§4.3）。
+ * 步骤 02 · 更新内容：
+ * 更新说明 Entry（同步态 AS/GP 双计数，GP 超 500 警告引导分端）。
  */
 
 interface Step2WhatsNewProps {
@@ -24,6 +24,7 @@ interface Step2WhatsNewProps {
   onToggleSplit: (spec: UnifiedFieldSpec) => void;
   /** 多语言配置(chips+翻译全部+管理语言),内嵌在「本次更新」标题右侧 */
   localeControls?: ReactNode;
+  extensionSlot?: ReactNode;
   onPrev: () => void;
   /** 有未同步到云端的改动 → 同步云端按钮显示红点 */
   unsynced: boolean;
@@ -97,6 +98,7 @@ export function Step2WhatsNew(props: Step2WhatsNewProps) {
           </div>
         </section>
 
+        {props.extensionSlot}
       </div>
 
       <div className="uc-panel-footer">

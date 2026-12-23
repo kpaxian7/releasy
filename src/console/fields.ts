@@ -1,14 +1,15 @@
+import { APPLE_FIELD_LIMITS, GOOGLE_FIELD_LIMITS } from "../../shared/limits.js";
 import type { MetadataLocale, StoreKind } from "../types";
 
 /**
- * 统一内容字段注册表（发布工作台 spec §3）。
+ * 统一内容字段注册表。
  *
  * 一条审核信息 = 一个 Entry 条目，组件内同时容纳 App Store 与 Google Play 的内容。
  * SSOT 不是独立存储：统一值直接读写两端 MetadataState（双端各存一份，等于投影后的结果），
  * 「分端」只是允许两端的值出现差异（字段级 split 标记存于 ConsoleUiState）。
  */
 
-/** Entry 条目形态（spec §3.2）：可同步 / 单端 / 结构差异 / 特殊计数 */
+/** Entry 条目形态：可同步 / 单端 / 结构差异 / 特殊计数 */
 export type EntryForm = "synced" | "single" | "structural" | "dualCount";
 
 export type UnifiedFieldKey =
@@ -51,7 +52,7 @@ export const UNIFIED_FIELDS: UnifiedFieldSpec[] = [
     localized: true,
     stores: ["apple", "google"],
     localeField: { apple: "appName", google: "appName" },
-    limits: { apple: 30, google: 30 },
+    limits: { apple: APPLE_FIELD_LIMITS.appName, google: GOOGLE_FIELD_LIMITS.appName },
     step: 1
   },
   {
@@ -60,7 +61,7 @@ export const UNIFIED_FIELDS: UnifiedFieldSpec[] = [
     localized: true,
     stores: ["apple"],
     localeField: { apple: "subtitle" },
-    limits: { apple: 30 },
+    limits: { apple: APPLE_FIELD_LIMITS.subtitle },
     step: 1
   },
   {
@@ -70,7 +71,7 @@ export const UNIFIED_FIELDS: UnifiedFieldSpec[] = [
     localized: true,
     stores: ["google"],
     localeField: { google: "subtitle" },
-    limits: { google: 80 },
+    limits: { google: GOOGLE_FIELD_LIMITS.shortDescription },
     step: 1
   },
   {
@@ -79,17 +80,16 @@ export const UNIFIED_FIELDS: UnifiedFieldSpec[] = [
     localized: true,
     stores: ["apple"],
     localeField: { apple: "keywords" },
-    limits: { apple: 100 },
+    limits: { apple: APPLE_FIELD_LIMITS.keywords },
     step: 1
   },
   {
-    // App Store 宣传文本(可不发版单独更新);旧校验链按必填校验,故必须可编辑、可翻译
     key: "promotionalText",
     form: "single",
     localized: true,
     stores: ["apple"],
     localeField: { apple: "promotionalText" },
-    limits: { apple: 170 },
+    limits: { apple: APPLE_FIELD_LIMITS.promotionalText },
     step: 1
   },
   {
@@ -98,7 +98,7 @@ export const UNIFIED_FIELDS: UnifiedFieldSpec[] = [
     localized: true,
     stores: ["apple", "google"],
     localeField: { apple: "description", google: "description" },
-    limits: { apple: 4000, google: 4000 },
+    limits: { apple: APPLE_FIELD_LIMITS.description, google: GOOGLE_FIELD_LIMITS.description },
     step: 1
   },
   {
@@ -107,7 +107,7 @@ export const UNIFIED_FIELDS: UnifiedFieldSpec[] = [
     localized: true,
     stores: ["apple", "google"],
     localeField: { apple: "releaseNotes", google: "releaseNotes" },
-    limits: { apple: 4000, google: 500 },
+    limits: { apple: APPLE_FIELD_LIMITS.releaseNotes, google: GOOGLE_FIELD_LIMITS.releaseNotes },
     step: 2
   },
   {
@@ -187,7 +187,7 @@ export function storeHasField(spec: UnifiedFieldSpec, store: StoreKind): boolean
   return spec.stores.includes(store);
 }
 
-/** 同步态字数上限：取两端较严值（spec §3.3.1）；分端后各按各的 limits[store]。 */
+/** 同步态字数上限：取两端较严值；分端后各按各的 limits[store]。 */
 export function strictLimit(spec: UnifiedFieldSpec): number | undefined {
   const values = spec.stores
     .map((store) => spec.limits?.[store])

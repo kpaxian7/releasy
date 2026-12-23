@@ -1,55 +1,15 @@
-import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import {
   ASC_BASE_URL,
   appleError,
-  ascDelete,
   ascGet,
   ascPatch,
   ascPost,
-  ascRequestRaw,
-  clearableAttr,
   createAppStoreConnectToken,
-  findLocalizationByLocalCode,
-  fromAppleLocale,
-  imageAssetFrom,
-  imageAssetUrl,
-  imageAssetUrlFromResource,
-  includedById,
   isAlreadyExistsConflict,
-  isCreateRelationshipBlocked,
-  isUnsupportedQueryParam,
-  pickBuildIconUrl,
-  pickLocalization,
-  putScreenshotChunks,
   readAppleApiCredentials,
-  relatedIconUrl,
-  relationshipItems,
-  sleep,
-  stringAttr,
-  toAppleLocale,
-  withoutNull,
   withoutUndefined
 } from "./client.js";
-import {
-  DEFAULT_POLL_INTERVAL_MS,
-  DEFAULT_POLL_MAX_MS,
-  ISSUER_ID_PATTERN,
-  KEY_ID_PATTERN,
-  PUBLISH_STAGE,
-  TRACK_INTENT_LABEL,
-  fileExists,
-  findAltool,
-  lastLines,
-  linkEncryptionDeclaration,
-  lookupBuild,
-  maskKnownSecrets,
-  pollAppleBuild,
-  publishErrorResult,
-  runCommand,
-  setAppleBuildCompliance
-} from "./builds.js";
+import { PUBLISH_STAGE, linkEncryptionDeclaration, lookupBuild } from "./builds.js";
 
 export async function fetchAppleReviewDetail({ appStoreVersionId, accountId } = {}) {
   const versionId = String(appStoreVersionId || "").trim();
@@ -253,7 +213,6 @@ export async function submitAppleForReview({
           };
         }
       } else if (currentValue === true) {
-        // 构建已在 ASC 配置过非豁免加密声明，跳过重复关联
         logs.push(`Build ${buildIdStr} already configured with non-exempt encryption in ASC; keeping existing declaration.`);
       } else {
         return {
@@ -275,10 +234,6 @@ export async function submitAppleForReview({
     );
     logs.push(`Bound build ${buildIdStr} to App Store version ${versionId}.`);
 
-    // 复用未提交的送审草稿(READY_FOR_REVIEW)或被拒后待处理的送审(UNRESOLVED_ISSUES):
-    // 1) 若某送审单已包含当前 versionId，直接复用；若处于 UNRESOLVED_ISSUES 且条目为 REJECTED，
-    //    ASC 要求先 PATCH reviewSubmissionItems { resolved: true } 再提交送审单。
-    // 2) 若需要新建条目，只能放进 READY_FOR_REVIEW 草稿或新建送审单（绝不能向 UNRESOLVED_ISSUES POST 新条目）。
     stage = PUBLISH_STAGE.creating;
     let openSubmissions = [];
     try {
@@ -412,151 +367,3 @@ export async function submitAppleForReview({
     };
   }
 }
-
-export async function publishApple({
-  artifactPath,
-  fileName,
-  track,
-  appleId,
-  bundleId,
-  selectedAppId,
-  versionString,
-  buildVersion,
-  pollIntervalMs,
-  pollMaxMs,
-  accountId
-} = {}) {
-  if (process.platform !== "darwin") {
-    return publishErrorResult({
-      stage: PUBLISH_STAGE.preflight,
-      reason: `non-macOS host (${process.platform}); altool/Transporter requires macOS`
-    });
-  }
-
-  const fields = await readSecret("apple", "api-fields", { accountId }).catch(() => null);
-  const p8 = await readSecret("apple", "p8-key", { accountId }).catch(() => null);
-  const issuerId = (fields?.value?.issuerId || "").trim();
-  const keyId = (fields?.value?.keyId || "").trim();
-  const p8Pem = typeof p8?.value === "string" ? p8.value.trim() : "";
-
-  if (!issuerId || !keyId) {
-    return publishErrorResult({
-      stage: PUBLISH_STAGE.preflight,
-      reason: "missing App Store Connect API fields (issuerId/keyId)"
-    });
-  }
-  if (!KEY_ID_PATTERN.test(keyId) || !ISSUER_ID_PATTERN.test(issuerId)) {
-    return publishErrorResult({
-      stage: PUBLISH_STAGE.preflight,
-      reason: "issuerId/keyId format looks invalid; refusing to call altool"
-    });
-  }
-  if (!p8Pem) {
-    return publishErrorResult({
-      stage: PUBLISH_STAGE.preflight,
-      reason: "missing .p8 private key"
-    });
-  }
-  if (!artifactPath || !(await fileExists(artifactPath))) {
-    return publishErrorResult({
-      stage: PUBLISH_STAGE.preflight,
-      reason: artifactPath ? "artifact file not found on disk" : "no artifact selected"
-    });
-  }
-  if (path.extname(artifactPath).toLowerCase() !== ".ipa") {
-    return publishErrorResult({
-      stage: PUBLISH_STAGE.preflight,
-      reason: "artifact is not an .ipa file"
-    });
-  }
-
-  const altoolPath = await findAltool();
-  if (!altoolPath) {
-    return publishErrorResult({
-      stage: PUBLISH_STAGE.preflight,
-      reason: "xcrun altool not available on this host (Xcode command line tools required)"
-    });
-  }
-
-  const intent = TRACK_INTENT_LABEL[track] || "App Store";
-  const logs = [
-    `Upload intent: ${intent}.`,
-    `Resolved altool at ${altoolPath}.`,
-    `Target IPA: ${path.basename(artifactPath)}.`
-  ];
-  if (selectedAppId || appleId) logs.push(`Apple ID: ${appleId || selectedAppId}.`);
-  if (bundleId) logs.push(`Bundle ID: ${bundleId}.`);
-  console.info("[apple:publish] preflight ok", {
-    fileName: path.basename(artifactPath),
-    track,
-    appleId: appleId || selectedAppId || undefined,
-    bundleId: bundleId || undefined,
-    versionString: versionString || undefined,
-    buildVersion: buildVersion || undefined
-  });
-
-  const tempDir = await fs.mkdtemp(
-    path.join(os.tmpdir(), `releasy-asc-${crypto.randomBytes(6).toString("hex")}-`)
-  );
-  const keyFilePath = path.join(tempDir, `AuthKey_${keyId}.p8`);
-
-  try {
-    await fs.writeFile(keyFilePath, p8Pem, { mode: 0o600 });
-
-    const args = [
-      "altool",
-      "--upload-app",
-      "-f",
-      artifactPath,
-      "-t",
-      "ios",
-      "--apiKey",
-      keyId,
-      "--apiIssuer",
-      issuerId,
-      "--output-format",
-      "xml"
-    ];
-
-    const uploadStartedAt = Date.now();
-    const result = await runCommand("xcrun", args, {
-      env: { ...process.env, API_PRIVATE_KEYS_DIR: tempDir }
-    });
-    console.info("[apple:publish] altool finished", {
-      code: result.code,
-      uploadStartedAt,
-      stdoutTail: maskKnownSecrets(lastLines(result.stdout, 2), [issuerId, keyId]),
-      stderrTail: maskKnownSecrets(lastLines(result.stderr, 3), [issuerId, keyId])
-    });
-
-    if (result.code === 0) {
-      logs.push(`altool reported success for ${path.basename(artifactPath)}.`);
-      const tail = maskKnownSecrets(lastLines(result.stdout, 2), [issuerId, keyId]);
-      if (tail) logs.push(`altool: ${tail}`);
-      logs.push("IPA upload accepted; waiting for App Store Connect build processing.");
-      return {
-        status: "processing",
-        stage: PUBLISH_STAGE.polling,
-        submittedAt: new Date().toISOString(),
-        processingState: "PROCESSING",
-        uploadStartedAt,
-        logs
-      };
-    }
-
-    const summary =
-      maskKnownSecrets(lastLines(result.stderr, 3), [issuerId, keyId]) ||
-      maskKnownSecrets(lastLines(result.stdout, 3), [issuerId, keyId]) ||
-      result.error ||
-      `altool exited with code ${result.code}`;
-    return publishErrorResult({ reason: `altool upload failed: ${summary}`, extraLogs: logs });
-  } catch (err) {
-    return publishErrorResult({
-      reason: `altool invocation threw: ${err?.message || String(err)}`,
-      extraLogs: logs
-    });
-  } finally {
-    await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {});
-  }
-}
-

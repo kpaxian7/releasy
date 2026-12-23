@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, ExternalLink, Info, RefreshCw, UploadCloud, X } from "lucide-react";
 import type { AppleBuildOption, DeployState, GoogleBundleOption, LocalUploadEntry, StoreKind } from "../types";
 import { useT } from "../i18n";
@@ -8,8 +8,8 @@ import { isComplianceMissing } from "../components/shared/ComplianceModal";
 import { sortBuildsNewestFirst } from "../app/helpers";
 
 /**
- * 步骤 04 · 安装包与提交（spec §5）：
- * 左 AS 列（TestFlight 构建单选 / 出口合规 / IDFA）+ 右 GP 列（.aab 拖放 / 轨道 / 分阶段），
+ * 步骤 04 · 安装包与提交：
+ * 左 AS 列（TestFlight 构建单选 / 出口合规 / 手动发布）+ 右 GP 列（.aab 拖放 / 手动发布），
  * 下方 5×双端检查清单（联动跳转）与三提交按钮（仅 AS / 仅 GP / 双端）。
  */
 
@@ -58,6 +58,7 @@ interface Step4SubmitProps {
   onOpenGoogleConsole: () => void;
   /** 不可编辑（已上架/被拒绝）版本的展示信息：锁定端的构建列改为「大图标 + 版本 + 状态」卡片。 */
   lockedInfo: Record<StoreKind, { versionLabel: string; state: string; iconUrl?: string } | undefined>;
+  extensionSlot?: ReactNode;
   onPrev: () => void;
 }
 
@@ -653,6 +654,8 @@ export function Step4Submit(props: Step4SubmitProps) {
           </div>
         </section>
         ) : null}
+
+        {props.extensionSlot}
       </div>
 
       <div className="uc-panel-footer">

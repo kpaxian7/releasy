@@ -4,8 +4,8 @@
 
 **Releasy** is a local-first, open-source (**Apache-2.0**) desktop release console that unifies **Apple App Store Connect** and **Google Play Console** metadata editing, multi-locale release notes, screenshot preparation, binary uploads (`.ipa` / `.aab`), and review submissions into a single 4-step workbench.
 
-- **Zero Cloud Login, Zero Relay Server**: No proprietary backend, telemetry, or account wall. All store API requests go directly from your local Electron main process to official Apple and Google endpoints. *(Note: when Google's Reporting API has no live serving record for an app, Releasy performs one read-only HTTP status check against the public `play.google.com` listing page to distinguish never-published draft apps.)*
-- **OS-Keychain Credential Encryption**: App Store Connect `.p8` private keys, Google Play service-account JSON keys, and BYOK AI API keys are encrypted locally via Electron `safeStorage` (macOS Keychain, Windows DPAPI, Linux Secret Service / KWallet — weak `basic_text` fallback on Linux is explicitly blocked).
+- **Zero Cloud Login, Zero Relay Server**: No proprietary backend, telemetry, or account wall. All store API requests go directly from your local Electron main process to official Apple and Google endpoints. *(Note: because Google's official APIs do not expose live listing status or store icons directly, Releasy makes two credential-free read-only requests to the public `play.google.com/store/apps/details` listing page when needed — probing HTTP status to distinguish never-published draft apps when Reporting API has no record, and reading the public `og:image` tag to display the Google Play app icon.)*
+- **OS-Keychain Credential Encryption & Origin Isolation**: App Store Connect `.p8` private keys, Google Play service-account JSON keys, and BYOK AI API keys are encrypted locally via Electron `safeStorage` (macOS Keychain, Windows DPAPI, Linux Secret Service / KWallet — weak `basic_text` fallback on Linux is explicitly blocked). BYOK AI keys are strictly isolated per provider origin and require `https://` for all non-loopback endpoints (`http://` is permitted only for local `localhost` / `127.0.0.1` / `::1` servers).
 - **BYOK OpenAI-Compatible Translation**: Connect OpenAI, DeepSeek, OpenRouter, or a local Ollama / LM Studio server to batch-translate metadata and release notes with store character-limit checks and automatic shortening. Raw store error messages are never sent to external LLMs unless you explicitly opt in or click translate.
 
 ---
@@ -33,21 +33,22 @@ Releasy uses a layered **Electron Main Process (ESM) + Sandboxed Narrow Preload 
 ```text
 releasy/
 ├── shared/
-│   └── locales.js              # Single source of truth for store locale mappings & bilingual names
+│   ├── locales.js              # Single source of truth for store locale mappings & bilingual names
+│   └── limits.js               # Shared store field Unicode code-point limits & safe slicers
 ├── electron/
 │   ├── main.js                 # App lifecycle & single-instance lock
 │   ├── window.js               # Sandboxed BrowserWindow, strict CSP, external URL guard
 │   ├── preload.cjs             # contextIsolation + sandbox narrow IPC bridge (window.releasy)
-│   ├── ipc/                    # Domain-split IPC handlers with sender & file-path guards
+│   ├── ipc/                    # Domain-split IPC handlers with sender & dedicated file-path guards
 │   ├── adapters/
 │   │   ├── apple/              # App Store Connect REST & Build Upload API adapter
-│   │   ├── google/             # Google Play Android Publisher v3 & Reporting API adapter
+│   │   ├── google/             # Google Play Android Publisher v3 & Reporting API adapter (@googleapis/*)
 │   │   └── translation.js      # BYOK OpenAI-compatible translator, auto-shortener & LRU cache
-│   └── services/               # SafeStorage vault, atomic JSON storage, ZIP/Plist/PNG parsers
+│   └── services/               # SafeStorage vault, domain-split local drafts, ZIP/Plist/PNG parsers
 ├── src/
 │   ├── App.tsx                 # Top-level workbench shell
 │   ├── electron.d.ts           # Typed window.releasy IPC contract
-│   ├── extensions/             # Open-Core extension seam for optional workbench plugins
+│   ├── extensions/             # Generic workbench extension slots (step1:extra..step4:extra)
 │   ├── app/                    # Domain state & store sync React hooks
 │   ├── console/                # Pairing view, onboarding guide, release rail & 4-step workbench
 │   ├── components/             # Layout, activity center, settings & store error modal
@@ -75,7 +76,8 @@ npm install
 # 2. Start development mode (Vite HMR + Electron main process)
 npm run dev
 
-# 3. Run unit tests
+# 3. Run ESLint and unit tests
+npm run lint
 npm test
 
 # 4. Type-check and build the renderer bundle

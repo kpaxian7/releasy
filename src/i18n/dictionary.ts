@@ -5,7 +5,15 @@ export const uiLanguageOptions: { value: UiLanguage; label: string }[] = [
   { value: "en", label: "English" }
 ];
 
-export const DEFAULT_UI_LANGUAGE: UiLanguage = "zh-CN";
+export function detectBrowserUiLanguage(): UiLanguage {
+  if (typeof navigator !== "undefined") {
+    const lang = (navigator.language || "").trim().toLowerCase();
+    if (lang) return lang.startsWith("zh") ? "zh-CN" : "en";
+  }
+  return "zh-CN";
+}
+
+export const DEFAULT_UI_LANGUAGE: UiLanguage = detectBrowserUiLanguage();
 
 type Entry = Record<UiLanguage, string>;
 

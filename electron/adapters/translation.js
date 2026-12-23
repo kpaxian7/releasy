@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { unicodeLength } from "../../shared/limits.js";
 import { readAiTranslationRuntime } from "../services/aiConfig.js";
 import { readJson, updateJson } from "../services/storage.js";
 import { msg } from "../services/uiLanguage.js";
@@ -19,7 +20,7 @@ function failed(reason, extra = {}) {
 }
 
 function charCount(text) {
-  return Array.from(String(text || "")).length;
+  return unicodeLength(text);
 }
 
 function normalizeText(text) {
@@ -113,7 +114,8 @@ async function requestChatCompletion({ baseUrl, model, apiKey, messages, useJson
     throw new Error(
       timedOut
         ? msg("AI 翻译请求超时，请检查网络或模型响应速度", "AI translation request timed out; check your network or model latency")
-        : msg(`无法连接 AI 接口（${baseUrl}）`, `Could not connect to AI endpoint (${baseUrl})`)
+        : msg(`无法连接 AI 接口（${baseUrl}）`, `Could not connect to AI endpoint (${baseUrl})`),
+      { cause: err }
     );
   }
 
@@ -123,7 +125,7 @@ async function requestChatCompletion({ baseUrl, model, apiKey, messages, useJson
     if (/response_format|json_object/i.test(errText)) {
       return requestChatCompletion({ baseUrl, model, apiKey, messages, useJsonFormat: false });
     }
-    let detail = "";
+    let detail;
     try {
       detail = JSON.parse(errText)?.error?.message || "";
     } catch {
@@ -356,10 +358,21 @@ export async function translate({ text, sourceLanguage, targetLanguages, maxLeng
 }
 
 /** 设置页「测试连接」：发起一次极简请求验证 Base URL、Model 与 API Key 是否可用。 */
-export async function testAiTranslation() {
-  const runtime = await readAiTranslationRuntime();
+export async function testAiTranslation(payload = {}) {
+  let runtime;
+  try {
+    runtime = await readAiTranslationRuntime(payload);
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+  }
   if (!runtime.configured) {
-    return { ok: false, reason: msg("请先填写并保存 API Key", "Enter and save an API Key first") };
+    return {
+      ok: false,
+      reason: msg(
+        "当前服务商地址尚未配置对应的 API Key，请先填写并保存",
+        "No API Key is saved for this provider URL yet; enter and save an API Key first"
+      )
+    };
   }
   const startedAt = Date.now();
   try {

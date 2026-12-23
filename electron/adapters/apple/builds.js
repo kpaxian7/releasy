@@ -1,106 +1,17 @@
-import { spawn } from "node:child_process";
-import crypto from "node:crypto";
 import fs from "node:fs/promises";
-import os from "node:os";
-import path from "node:path";
 import { parsePlistStrings, readZipEntry } from "../../services/archive.js";
 import {
   ASC_BASE_URL,
   appleError,
-  ascDelete,
   ascGet,
   ascPatch,
   ascPost,
-  clearableAttr,
   createAppStoreConnectToken,
-  findLocalizationByLocalCode,
-  fromAppleLocale,
-  imageAssetFrom,
-  imageAssetUrl,
-  imageAssetUrlFromResource,
   includedById,
-  isAlreadyExistsConflict,
-  isCreateRelationshipBlocked,
   isUnsupportedQueryParam,
-  pickBuildIconUrl,
-  pickLocalization,
   putScreenshotChunks,
-  readAppleApiCredentials,
-  relatedIconUrl,
-  relationshipItems,
-  sleep,
-  stringAttr,
-  toAppleLocale,
-  withoutNull,
-  withoutUndefined
+  readAppleApiCredentials
 } from "./client.js";
-
-export const TRACK_INTENT_LABEL = {
-  testflight: "TestFlight",
-  "app-store-review": "App Store Review"
-};
-
-export async function fileExists(p) {
-  if (!p) return false;
-  try {
-    const stat = await fs.stat(p);
-    return stat.isFile();
-  } catch {
-    return false;
-  }
-}
-
-export function runCommand(command, args, options = {}) {
-  return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], ...options });
-    let stdout = "";
-    let stderr = "";
-    child.stdout?.on("data", (chunk) => {
-      stdout += chunk.toString();
-    });
-    child.stderr?.on("data", (chunk) => {
-      stderr += chunk.toString();
-    });
-    child.on("error", (err) => {
-      resolve({ code: -1, stdout, stderr, error: err.message });
-    });
-    child.on("close", (code) => {
-      resolve({ code: code ?? -1, stdout, stderr });
-    });
-  });
-}
-
-export async function findAltool() {
-  const result = await runCommand("xcrun", ["--find", "altool"]);
-  if (result.code !== 0) return null;
-  const trimmed = result.stdout.trim();
-  return trimmed || null;
-}
-
-export const KEY_ID_PATTERN = /^[A-Z0-9]{8,}$/;
-export const ISSUER_ID_PATTERN = /^[0-9a-f-]{30,}$/i;
-
-export function lastLines(text, count) {
-  if (!text) return "";
-  return text
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .slice(-count)
-    .join(" | ");
-}
-
-function maskToken(value) {
-  if (!value || value.length < 6) return "[redacted]";
-  return `${value.slice(0, 3)}...${value.slice(-2)}`;
-}
-
-export function maskKnownSecrets(text, values) {
-  if (!text) return "";
-  return values.reduce((current, value) => {
-    if (!value) return current;
-    return current.split(value).join(maskToken(value));
-  }, text);
-}
 
 export const BUILD_FAIL_STATES = new Set(["FAILED", "INVALID"]);
 export const DEFAULT_POLL_INTERVAL_MS = 30000;
@@ -116,16 +27,6 @@ export const PUBLISH_STAGE = {
   submitting: "submitting",
   submitted: "submitted"
 };
-
-export function publishErrorResult({ stage = PUBLISH_STAGE.uploading, reason, extraLogs = [] }) {
-  return {
-    status: "error",
-    stage,
-    submittedAt: new Date().toISOString(),
-    reason,
-    logs: [...extraLogs, reason]
-  };
-}
 
 export async function lookupBuild({ token, buildId }) {
   const url = new URL(`/v1/builds/${buildId}`, ASC_BASE_URL);
@@ -406,9 +307,10 @@ export async function pollAppleBuild({
   });
 
   while (true) {
-    let build = null;
+    let build;
+    let currentToken;
     try {
-      const currentToken = freshToken();
+      currentToken = freshToken();
       build = targetBuildId
         ? await lookupBuild({ token: currentToken, buildId: targetBuildId })
         : await findLatestBuild({
@@ -711,7 +613,7 @@ export async function uploadAppleBuild({
   // 先校验 IPA 版本再打开句柄按片读取（避免 >=2 GiB 整包 fs.readFile 抛 ERR_FS_FILE_TOO_LARGE 且节省内存）
   const ver = await readIpaVersions(artifactPath);
   if (!ver.ok) return { ok: false, reason: ver.reason, logs };
-  let fileSize = 0;
+  let fileSize;
   try {
     const stat = await fs.stat(artifactPath);
     fileSize = stat.size;

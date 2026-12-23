@@ -7,10 +7,10 @@ import { readJson, updateJson } from "../services/storage.js";
 import { msg } from "../services/uiLanguage.js";
 import { getEncryptionBackend, isStrongEncryptionAvailable } from "../services/vault.js";
 import {
-  DEFAULT_PREFS,
   PREFS_FILE,
   applyNativeTheme,
   dialogParentFor,
+  getDefaultPrefs,
   normalizeTheme,
   setUiLanguage
 } from "../window.js";
@@ -28,67 +28,85 @@ export function registerSystemIpc() {
     encryptionBackend: getEncryptionBackend()
   }));
 
-  handleIpc("file:select", async (event, options) => {
-    const opts = options || {};
-    const parent = dialogParentFor(event);
-    const dialogOptions = {
-      title: opts.title || msg("选择文件", "Select file"),
-      properties: opts.properties || ["openFile"],
-      filters: opts.filters || [{ name: "All Files", extensions: ["*"] }]
-    };
-    const result = parent
-      ? await dialog.showOpenDialog(parent, dialogOptions)
-      : await dialog.showOpenDialog(dialogOptions);
-    if (result.canceled || result.filePaths.length === 0) return null;
-    authorizeFilePath(result.filePaths[0]);
-    return result.filePaths[0];
-  });
-
-  handleIpc("file:select-many", async (event, options) => {
-    const opts = options || {};
-    const parent = dialogParentFor(event);
-    const dialogOptions = {
-      title: opts.title || msg("选择文件", "Select files"),
-      properties: opts.properties || ["openFile", "multiSelections"],
-      filters: opts.filters || [{ name: "All Files", extensions: ["*"] }]
-    };
-    const result = parent
-      ? await dialog.showOpenDialog(parent, dialogOptions)
-      : await dialog.showOpenDialog(dialogOptions);
-    if (result.canceled) return [];
-    authorizeFilePaths(result.filePaths);
-    return result.filePaths;
-  });
-
-  handleIpc("file:stat", async (_event, filePath) => {
-    if (!filePath || typeof filePath !== "string") return null;
-    try {
-      const safePath = await assertAuthorizedFilePath(filePath);
-      const stats = await fs.stat(safePath);
-      return {
-        filePath: safePath,
-        fileName: path.basename(safePath),
-        size: stats.size,
-        modifiedAt: stats.mtime.toISOString()
+  handleIpc(
+    "file:select",
+    async (event, options) => {
+      const opts = options || {};
+      const parent = dialogParentFor(event);
+      const dialogOptions = {
+        title: opts.title || msg("选择文件", "Select file"),
+        properties: opts.properties || ["openFile"],
+        filters: opts.filters || [{ name: "All Files", extensions: ["*"] }]
       };
-    } catch {
-      return null;
-    }
-  });
+      const result = parent
+        ? await dialog.showOpenDialog(parent, dialogOptions)
+        : await dialog.showOpenDialog(dialogOptions);
+      if (result.canceled || result.filePaths.length === 0) return null;
+      authorizeFilePath(result.filePaths[0]);
+      return result.filePaths[0];
+    },
+    { onError: () => null }
+  );
 
-  handleIpc("prefs:load", async () => {
-    const stored = await readJson(PREFS_FILE, {});
-    return { ...DEFAULT_PREFS, ...stored };
-  });
+  handleIpc(
+    "file:select-many",
+    async (event, options) => {
+      const opts = options || {};
+      const parent = dialogParentFor(event);
+      const dialogOptions = {
+        title: opts.title || msg("选择文件", "Select files"),
+        properties: opts.properties || ["openFile", "multiSelections"],
+        filters: opts.filters || [{ name: "All Files", extensions: ["*"] }]
+      };
+      const result = parent
+        ? await dialog.showOpenDialog(parent, dialogOptions)
+        : await dialog.showOpenDialog(dialogOptions);
+      if (result.canceled) return [];
+      authorizeFilePaths(result.filePaths);
+      return result.filePaths;
+    },
+    { onError: () => [] }
+  );
+
+  handleIpc(
+    "file:stat",
+    async (_event, filePath) => {
+      if (!filePath || typeof filePath !== "string") return null;
+      try {
+        const safePath = await assertAuthorizedFilePath(filePath);
+        const stats = await fs.stat(safePath);
+        return {
+          filePath: safePath,
+          fileName: path.basename(safePath),
+          size: stats.size,
+          modifiedAt: stats.mtime.toISOString()
+        };
+      } catch {
+        return null;
+      }
+    },
+    { onError: () => null }
+  );
+
+  handleIpc(
+    "prefs:load",
+    async () => {
+      const defaults = getDefaultPrefs();
+      const stored = await readJson(PREFS_FILE, {});
+      return { ...defaults, ...stored };
+    },
+    { onError: () => getDefaultPrefs() }
+  );
 
   handleIpc("prefs:save", async (_event, payload) => {
+    const defaults = getDefaultPrefs();
     const patch = {};
     if (payload && "theme" in payload) patch.theme = normalizeTheme(payload.theme);
     if (payload && "uiLanguage" in payload) {
       patch.uiLanguage = payload.uiLanguage === "en" ? "en" : "zh-CN";
     }
     const next = await updateJson(PREFS_FILE, {}, (stored) => ({
-      ...DEFAULT_PREFS,
+      ...defaults,
       ...stored,
       ...patch
     }));
@@ -98,8 +116,8 @@ export function registerSystemIpc() {
   });
 
   // ── 本地自带密钥（BYOK）AI 翻译 ───────────────────────────
-  handleIpc("ai:get-config", async () => getAiTranslationConfig());
+  handleIpc("ai:get-config", async (_event, payload) => getAiTranslationConfig(payload || {}));
   handleIpc("ai:save-config", async (_event, payload) => saveAiTranslationConfig(payload || {}));
-  handleIpc("ai:test-config", async () => testAiTranslation());
+  handleIpc("ai:test-config", async (_event, payload) => testAiTranslation(payload || {}));
   handleIpc("translation:translate", async (_event, payload) => translate(payload || {}));
 }

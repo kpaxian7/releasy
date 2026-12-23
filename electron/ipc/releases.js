@@ -5,7 +5,6 @@ import {
   listAppleBuilds,
   listAppleEncryptionDeclarations,
   pollAppleBuild,
-  publishApple,
   readIpaVersions,
   renameAppleVersion,
   setAppleBuildCompliance,
@@ -92,7 +91,7 @@ export function registerReleasesIpc() {
   handleIpc("artifact:inspect", async (_event, payload = {}) => {
     const rawPath = String(payload?.path || "").trim();
     if (!rawPath) return { ok: false, reason: "missing artifact path" };
-    let filePath = "";
+    let filePath;
     try {
       filePath = await assertAuthorizedFilePath(rawPath);
     } catch (err) {
@@ -120,38 +119,31 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("deploy:publish", async (_event, payload) => {
-    const store = payload?.store === "apple" ? "apple" : "google";
+    if (payload?.store && payload.store !== "google") {
+      return {
+        status: "error",
+        stage: "preflight",
+        submittedAt: new Date().toISOString(),
+        reason: "App Store Connect builds must be uploaded via appstore:upload-build and submitted via appstore:submit-review",
+        logs: ["Direct deploy:publish is only used for Google Play track publishing."]
+      };
+    }
     const rawArtifactPath = String(payload?.artifactPath || "").trim();
     const artifactPath = rawArtifactPath ? await assertAuthorizedFilePath(rawArtifactPath) : "";
     const fileName = artifactPath ? path.basename(artifactPath) : "";
-    const accountId = await resolveAccountId(store, payload);
+    const accountId = await resolveAccountId("google", payload);
 
-    if (store === "google") {
-      return publishGoogle({
-        artifactPath,
-        fileName,
-        track: payload?.track,
-        rollout: payload?.rollout,
-        packageName: payload?.packageName || payload?.selectedAppId,
-        versionString: payload?.versionString,
-        accountId,
-        versionCode: payload?.googleVersionCode,
-        manualRelease: payload?.googleManualRelease,
-        metadata: payload?.metadata
-      });
-    }
-    return publishApple({
+    return publishGoogle({
       artifactPath,
       fileName,
       track: payload?.track,
-      appleId: payload?.appleId || payload?.selectedAppId,
-      bundleId: payload?.bundleId,
-      selectedAppId: payload?.selectedAppId,
+      rollout: payload?.rollout,
+      packageName: payload?.packageName || payload?.selectedAppId,
       versionString: payload?.versionString,
-      buildVersion: payload?.buildVersion,
-      pollIntervalMs: payload?.pollIntervalMs,
-      pollMaxMs: payload?.pollMaxMs,
-      accountId
+      accountId,
+      versionCode: payload?.googleVersionCode,
+      manualRelease: payload?.googleManualRelease,
+      metadata: payload?.metadata
     });
   });
 

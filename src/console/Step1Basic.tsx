@@ -1,14 +1,14 @@
 import type { ReactNode } from "react";
-import { APPLE_CATEGORIES } from "../constants";
+import { APPLE_CATEGORIES, defaultReviewDetail } from "../constants";
 import { useT } from "../i18n";
-import type { MetadataState } from "../types";
+import type { AppReviewDetailDraft, MetadataState } from "../types";
 import type { ConsoleUiState } from "./bindings";
 import { EntryField } from "./EntryField";
 import { specOf, type UnifiedFieldKey, type UnifiedFieldSpec } from "./fields";
 import type { BindingMode, EntryTarget, MetadataPair } from "./unified";
 
 /**
- * 步骤 01 · 基础信息（spec §5）：随语言变化的文案与不随语言的配置分两张卡，
+ * 步骤 01 · 基础信息：随语言变化的文案与不随语言的配置分两张卡，
  * 全部使用 Entry 条目组件；应用分类为结构差异形态（AS 主/次分类 + GP 类别，不可合并）。
  */
 
@@ -22,6 +22,9 @@ interface Step1BasicProps {
   onEntryChange: (spec: UnifiedFieldSpec, target: EntryTarget, value: string) => void;
   onToggleSplit: (spec: UnifiedFieldSpec) => void;
   onMetaPatch: (store: "apple" | "google", patch: Partial<MetadataState>) => void;
+  appleReviewDetail?: AppReviewDetailDraft;
+  onAppleReviewDetailChange?: (patch: Partial<AppReviewDetailDraft>) => void;
+  extensionSlot?: ReactNode;
   /** 多语言配置(chips+翻译全部+管理语言),内嵌在「应用基础信息」标题右侧 */
   localeControls?: ReactNode;
   /** 有未同步到云端的改动 → 同步云端按钮显示红点 */
@@ -105,7 +108,7 @@ export function Step1Basic(props: Step1BasicProps) {
             <span className="uc-pill">{t("uc.notLocalizedPill")}</span>
           </header>
           <div className="uc-card-body">
-            {/* 应用分类：结构差异 · 不可合并（spec §3.2） */}
+            {/* 应用分类：结构差异 · 不可合并 */}
             <div className="uc-entry">
               <div className="uc-entry-head">
                 <span className="uc-entry-label">{t("uc.field.category")}</span>
@@ -204,6 +207,124 @@ export function Step1Basic(props: Step1BasicProps) {
             ) : null}
           </div>
         </section>
+
+        {pair.apple && props.onAppleReviewDetailChange ? (
+          <section className="uc-card">
+            <header className="uc-card-head">
+              <h3>{t("deploy.reviewDetail.title")}</h3>
+              <span className="uc-tag uc-tag-apple">App Store</span>
+            </header>
+            <div className="uc-card-body">
+              {(() => {
+                const review = props.appleReviewDetail || defaultReviewDetail;
+                const appleLocked = props.readOnly || props.readOnlyByStore.apple;
+                const patchReview = (patch: Partial<AppReviewDetailDraft>) => props.onAppleReviewDetailChange?.(patch);
+                return (
+                  <>
+                    <div className="uc-entry">
+                      <div className="uc-entry-row" data-tip={lockTipOf("apple")}>
+                        <span className="uc-entry-rail">{t("deploy.reviewDetail.contactFirstName")}</span>
+                        <input
+                          className="uc-bare"
+                          type="text"
+                          value={review.contactFirstName}
+                          disabled={appleLocked}
+                          onChange={(e) => patchReview({ contactFirstName: e.target.value })}
+                        />
+                      </div>
+                      <div className="uc-entry-row" data-tip={lockTipOf("apple")}>
+                        <span className="uc-entry-rail">{t("deploy.reviewDetail.contactLastName")}</span>
+                        <input
+                          className="uc-bare"
+                          type="text"
+                          value={review.contactLastName}
+                          disabled={appleLocked}
+                          onChange={(e) => patchReview({ contactLastName: e.target.value })}
+                        />
+                      </div>
+                      <div className="uc-entry-row" data-tip={lockTipOf("apple")}>
+                        <span className="uc-entry-rail">{t("deploy.reviewDetail.contactPhone")}</span>
+                        <input
+                          className="uc-bare"
+                          type="tel"
+                          value={review.contactPhone}
+                          disabled={appleLocked}
+                          placeholder="+8613800138000"
+                          onChange={(e) => patchReview({ contactPhone: e.target.value })}
+                        />
+                      </div>
+                      <div className="uc-entry-row" data-tip={lockTipOf("apple")}>
+                        <span className="uc-entry-rail">{t("deploy.reviewDetail.contactEmail")}</span>
+                        <input
+                          className="uc-bare"
+                          type="email"
+                          value={review.contactEmail}
+                          disabled={appleLocked}
+                          onChange={(e) => patchReview({ contactEmail: e.target.value })}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="uc-entry">
+                      <label
+                        className="uc-entry-row"
+                        data-tip={lockTipOf("apple")}
+                        style={{ display: "flex", alignItems: "center", gap: 8, cursor: appleLocked ? "default" : "pointer" }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={review.demoAccountRequired}
+                          disabled={appleLocked}
+                          onChange={(e) => patchReview({ demoAccountRequired: e.target.checked })}
+                          style={{ width: "auto" }}
+                        />
+                        <span>{t("deploy.reviewDetail.demoAccountRequired")}</span>
+                      </label>
+                      {review.demoAccountRequired ? (
+                        <>
+                          <div className="uc-entry-row" data-tip={lockTipOf("apple")}>
+                            <span className="uc-entry-rail">{t("deploy.reviewDetail.demoAccountName")}</span>
+                            <input
+                              className="uc-bare"
+                              type="text"
+                              value={review.demoAccountName}
+                              disabled={appleLocked}
+                              onChange={(e) => patchReview({ demoAccountName: e.target.value })}
+                            />
+                          </div>
+                          <div className="uc-entry-row" data-tip={lockTipOf("apple")}>
+                            <span className="uc-entry-rail">{t("deploy.reviewDetail.demoAccountPassword")}</span>
+                            <input
+                              className="uc-bare"
+                              type="password"
+                              autoComplete="off"
+                              value={review.demoAccountPassword}
+                              disabled={appleLocked}
+                              onChange={(e) => patchReview({ demoAccountPassword: e.target.value })}
+                            />
+                          </div>
+                        </>
+                      ) : null}
+                      <div className="uc-entry-row" data-tip={lockTipOf("apple")}>
+                        <span className="uc-entry-rail">{t("deploy.reviewDetail.notes")}</span>
+                        <textarea
+                          className="uc-bare"
+                          rows={2}
+                          value={review.notes}
+                          disabled={appleLocked}
+                          onChange={(e) => patchReview({ notes: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                    <p className="uc-card-note">{t("deploy.reviewDetail.hint")}</p>
+                  </>
+                );
+              })()}
+            </div>
+          </section>
+        ) : null}
+
+        {props.extensionSlot}
       </div>
 
       <div className="uc-panel-footer">

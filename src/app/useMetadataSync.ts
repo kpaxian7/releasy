@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { storeLabels } from "../constants";
 import { bindingEnd } from "../console/bindings";
 import { UNIFIED_FIELDS } from "../console/fields";
@@ -13,7 +13,7 @@ import {
   type SyncSection,
   type ValidationIssue
 } from "../utils/validation";
-import { draftKey } from "./helpers";
+import { draftKey, extractMetadataDraft } from "./helpers";
 import type { ReleaseStoreState, SyncBaseline } from "./useReleaseStoreState";
 import type { StatusBridge } from "./useStatusBridge";
 import type { StoreAccountsState } from "./useStoreAccounts";
@@ -71,6 +71,75 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
 
   const [metaSyncing, setMetaSyncing] = useState(false);
   const metaSyncingRef = useRef(false);
+  const savedDraftKeysRef = useRef<Set<string>>(new Set());
+  const lastSavedDraftJsonRef = useRef<Record<string, string>>({});
+
+  const resolveDraftAppId = useCallback(
+    (store: StoreKind, fallbackAppId?: string): string => {
+      const appId = fallbackAppId ?? (selectedAppsRef.current[store] || selectedApps[store]);
+      const app = apps[store].find((item) => item.id === appId);
+      if (store === "google") {
+        return app?.packageName || resolveGooglePackageName() || appId || "";
+      }
+      return app?.appleId || activeBinding?.apple?.appleId || appId || "";
+    },
+    [activeBinding, apps, resolveGooglePackageName, selectedApps, selectedAppsRef]
+  );
+
+  // 未同步文本改动的本地防抖自动持久化：崩溃或退出重进后可在云端基线之上恢复编辑进度。
+  useEffect(() => {
+    if (!appApi?.saveMetadataDraft) return;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    for (const store of ucPresentStores) {
+      const versionId = release.selectedVersionIds[store];
+      if (!versionId || loadedVersionIdRef.current[store] !== versionId) continue;
+      if (ucReadOnlyByStore[store]) continue;
+      const baseline = tempSnapshots[store];
+      if (!baseline.base) continue;
+      const appIdentifier = resolveDraftAppId(store);
+      if (!appIdentifier) continue;
+      const key = draftKey(store, appIdentifier, versionId);
+      const currentMeta = metadata[store];
+      const appleReleaseTypeDirty =
+        store === "apple" && (currentMeta.releaseType || "") !== (baseline.base.releaseType || "");
+      const isDirty =
+        appleReleaseTypeDirty ||
+        hasUnsyncedSectionChanges(currentMeta, baseline.base, baseline.metadata, "basic") ||
+        hasUnsyncedSectionChanges(currentMeta, baseline.base, baseline.metadata, "releaseNotes");
+      if (isDirty) {
+        savedDraftKeysRef.current.add(key);
+        const payload = extractMetadataDraft(currentMeta);
+        const serialized = JSON.stringify(payload);
+        if (lastSavedDraftJsonRef.current[key] !== serialized) {
+          timers.push(
+            setTimeout(() => {
+              lastSavedDraftJsonRef.current[key] = serialized;
+              void appApi.saveMetadataDraft({ key, data: payload }).catch((err) => {
+                console.warn("[metadata:save-draft] auto-save failed", err);
+              });
+            }, 500)
+          );
+        }
+      } else if (savedDraftKeysRef.current.has(key)) {
+        savedDraftKeysRef.current.delete(key);
+        delete lastSavedDraftJsonRef.current[key];
+        void appApi.clearMetadataDraft?.({ key }).catch((err) => {
+          console.warn("[metadata:clear-draft] clear failed", err);
+        });
+      }
+    }
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+  }, [
+    loadedVersionIdRef,
+    metadata,
+    release.selectedVersionIds,
+    resolveDraftAppId,
+    tempSnapshots,
+    ucPresentStores,
+    ucReadOnlyByStore
+  ]);
 
   const formatIssue = useCallback(
     (issue: ValidationIssue, store?: StoreKind) => {
@@ -205,7 +274,8 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
         );
         const appleReleaseTypeChanged =
           ucStore === "apple" && (filledMeta.releaseType || "") !== (baselineBeforePush.base.releaseType || "");
-        const needBasic = basicUnsynced || appleReleaseTypeChanged;
+        const appleReviewDirty = ucStore === "apple" && Boolean(deployRef.current.apple.reviewDetailDirty);
+        const needBasic = basicUnsynced || appleReleaseTypeChanged || appleReviewDirty;
         if (!needBasic && !notesUnsynced) {
           remoteNeeded = false;
         } else if (!needBasic && notesUnsynced) {
@@ -340,19 +410,57 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
             }
           }
 
-          if (result?.remote && !result.partial && !section && sameVersion) {
+          if (result?.remote && !result.partial && section !== "releaseNotes" && sameVersion) {
             setMetadata((current) => ({
               ...current,
-              [ucStore]: { ...current[ucStore], primaryBackup: { ...current[ucStore].primary } }
+              [ucStore]: {
+                ...current[ucStore],
+                removedLocales: [],
+                ...(!section ? { primaryBackup: { ...current[ucStore].primary } } : {})
+              }
             }));
-            const appIdentifier =
-              ucStore === "google" ? resolveGooglePackageName() : ucApp?.appleId || startAppId;
-            if (startVersionId && appIdentifier && appApi?.clearMetadataDraft) {
-              await appApi.clearMetadataDraft({ key: draftKey(ucStore, appIdentifier, startVersionId) });
+          }
+
+          if (result?.remote && !result.partial && sameVersion) {
+            const appIdentifier = resolveDraftAppId(ucStore, startAppId);
+            if (startVersionId && appIdentifier) {
+              const key = draftKey(ucStore, appIdentifier, startVersionId);
+              const nextBaseline = tempSnapshotsRef.current[ucStore];
+              const cleanedMeta: MetadataState =
+                section !== "releaseNotes" ? { ...filledMeta, removedLocales: [] } : filledMeta;
+              const appleReleaseTypeStillDirty =
+                ucStore === "apple" &&
+                Boolean(nextBaseline.base) &&
+                (cleanedMeta.releaseType || "") !== (nextBaseline.base?.releaseType || "");
+              const stillDirty =
+                appleReleaseTypeStillDirty ||
+                hasUnsyncedSectionChanges(cleanedMeta, nextBaseline.base, nextBaseline.metadata, "basic") ||
+                hasUnsyncedSectionChanges(cleanedMeta, nextBaseline.base, nextBaseline.metadata, "releaseNotes");
+              if (!stillDirty) {
+                savedDraftKeysRef.current.delete(key);
+                delete lastSavedDraftJsonRef.current[key];
+                if (appApi?.clearMetadataDraft) {
+                  await appApi.clearMetadataDraft({ key });
+                }
+              } else if (appApi?.saveMetadataDraft) {
+                const payload = extractMetadataDraft(cleanedMeta);
+                lastSavedDraftJsonRef.current[key] = JSON.stringify(payload);
+                savedDraftKeysRef.current.add(key);
+                await appApi.saveMetadataDraft({ key, data: payload });
+              }
             }
           }
 
-          if (ucStore === "apple" && result.remote && !section && sameVersion && appApi?.saveAppStoreReviewDetail) {
+          // 仅当用户在本次会话修改过审核联系信息（reviewDetailDirty === true）时才回写 ASC，
+          // 杜绝拿载入时的旧快照覆盖团队成员期间在 ASC 网页端做的修改。
+          if (
+            ucStore === "apple" &&
+            result.remote &&
+            section !== "releaseNotes" &&
+            sameVersion &&
+            deployRef.current.apple.reviewDetailDirty &&
+            appApi?.saveAppStoreReviewDetail
+          ) {
             const reviewDraft = deployRef.current.apple.reviewDetail;
             const targetVersionId = targetAppStoreVersionId || "";
             if (
@@ -367,17 +475,22 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
                   existingId: deployRef.current.apple.reviewDetailId || undefined,
                   accountId: accountOf("apple")
                 });
-                if (reviewResult?.ok && reviewResult.data?.id) {
+                if (reviewResult?.ok) {
                   if (selectedVersionIdsRef.current.apple === startVersionId) {
-                    updateDeploy("apple", { reviewDetailId: reviewResult.data.id });
+                    updateDeploy("apple", {
+                      ...(reviewResult.data?.id ? { reviewDetailId: reviewResult.data.id } : {}),
+                      reviewDetailDirty: false
+                    });
                   }
-                } else if (!reviewResult?.ok) {
+                } else {
                   openStoreError(reviewResult?.reason || t("status.operationFailed"), "apple");
                 }
               } catch (err) {
                 console.warn("[metadata:sync] review detail save failed", err);
                 openStoreError(err instanceof Error ? err.message : String(err), "apple");
               }
+            } else if (selectedVersionIdsRef.current.apple === startVersionId) {
+              updateDeploy("apple", { reviewDetailDirty: false });
             }
           }
           if (opts.requireComplete && result.remote && result.partial) {
@@ -410,6 +523,7 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
       openStoreError,
       partialFetchRef,
       remoteSnapshotsRef,
+      resolveDraftAppId,
       resolveGooglePackageName,
       selectedApps,
       selectedAppsRef,
@@ -439,7 +553,11 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
       for (const store of ucPresentStores) {
         if (ucReadOnlyByStore[store]) continue;
         const baseline = tempSnapshotsRef.current[store];
-        if (!hasUnsyncedSectionChanges(metadataRef.current[store], baseline.base, baseline.metadata, section)) {
+        const reviewDirty = store === "apple" && section === "basic" && Boolean(deployRef.current.apple.reviewDetailDirty);
+        if (
+          !reviewDirty &&
+          !hasUnsyncedSectionChanges(metadataRef.current[store], baseline.base, baseline.metadata, section)
+        ) {
           continue;
         }
         pushedAny = true;
@@ -448,7 +566,7 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
       }
       if (!pushedAny) showUcToast(t("uc.syncNoChanges"));
     },
-    [metadataRef, pushMetadataRemote, showUcToast, t, tempSnapshotsRef, ucPresentStores, ucReadOnlyByStore]
+    [deployRef, metadataRef, pushMetadataRemote, showUcToast, t, tempSnapshotsRef, ucPresentStores, ucReadOnlyByStore]
   );
 
   const ucUnsyncedOf = (section: SyncSection) =>
@@ -456,12 +574,13 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
       (store) =>
         !ucReadOnlyByStore[store] &&
         Boolean(loadedVersionIdRef.current[store]) &&
-        hasUnsyncedSectionChanges(
-          metadata[store],
-          tempSnapshots[store].base,
-          tempSnapshots[store].metadata,
-          section
-        )
+        ((store === "apple" && section === "basic" && Boolean(release.deploy.apple.reviewDetailDirty)) ||
+          hasUnsyncedSectionChanges(
+            metadata[store],
+            tempSnapshots[store].base,
+            tempSnapshots[store].metadata,
+            section
+          ))
     );
   const ucUnsyncedBasic = ucUnsyncedOf("basic");
   const ucUnsyncedNotes = ucUnsyncedOf("releaseNotes");

@@ -15,7 +15,6 @@ export {
 } from "./builds.js";
 export {
   fetchAppleReviewDetail,
-  publishApple,
   submitAppleForReview,
   upsertAppleReviewDetail
 } from "./review.js";

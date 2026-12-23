@@ -17,7 +17,7 @@ async function uploadShotFiles(images, upload, { maxBytes } = {}) {
   const prepared = [];
   const failures = [];
   for (const image of Array.isArray(images) ? images : []) {
-    let safePath = "";
+    let safePath;
     try {
       safePath = await assertAuthorizedFilePath(image?.filePath);
     } catch (err) {
@@ -92,7 +92,7 @@ export function registerScreenshotsIpc() {
       }
     }
     return results;
-  });
+  }, { onError: () => [] });
 
   handleIpc("appstore:upload-screenshots", async (_event, payload = {}) => {
     const accountId = await resolveAccountId("apple", payload);

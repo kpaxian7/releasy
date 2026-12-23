@@ -6,30 +6,12 @@ import {
   ascGet,
   ascPatch,
   ascPost,
-  clearableAttr,
   createAppStoreConnectToken,
   findLocalizationByLocalCode,
-  fromAppleLocale,
-  imageAssetFrom,
-  imageAssetUrl,
-  imageAssetUrlFromResource,
-  includedById,
-  isAlreadyExistsConflict,
-  isCreateRelationshipBlocked,
-  isUnsupportedQueryParam,
-  pickBuildIconUrl,
-  pickLocalization,
   putScreenshotChunks,
-  readAppleApiCredentials,
-  relatedIconUrl,
-  relationshipItems,
-  sleep,
-  stringAttr,
-  toAppleLocale,
-  withoutNull,
-  withoutUndefined
+  readAppleApiCredentials
 } from "./client.js";
-import { readVersionLocalizationsForUpdate, upsertVersionLocalization } from "./metadata.js";
+import { readVersionLocalizationsForUpdate } from "./metadata.js";
 
 const SCREENSHOT_POLL_INTERVAL_MS = 2500;
 const SCREENSHOT_POLL_MAX_MS = 90_000;
@@ -161,7 +143,7 @@ export async function reorderAppleScreenshots({ screenshotSetId, orderedIds, acc
 const APPLE_SCREENSHOT_LIMIT = 10;
 
 export async function uploadAppleScreenshots({
-  appleId,
+  appleId: _appleId,
   versionId,
   localeCode,
   localizationId,

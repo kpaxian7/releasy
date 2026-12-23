@@ -4,8 +4,8 @@
 
 **Releasy** 是一款本地优先（Local-First）、开源（Apache-2.0）的跨平台应用商店发布桌面工作台，将 **Apple App Store Connect** 与 **Google Play Console** 的版本元数据、多语言更新说明、截图素材、安装包上传（`.ipa` / `.aab`）和提审发布收敛到同一套四步工作台中。
 
-- **零账号登录、零中转服务端**：本仓库不含任何云端账号体系、遥测或中间服务器，所有请求均由本机 Electron 主进程直连 Apple / Google 官方接口（注：当 Google Reporting API 未返回线上版本时，主进程会通过一次只读请求探测公开 Google Play 商店页 HTTP 状态码以区分从未上架的首发草稿应用）。
-- **凭据本机系统级加密**：App Store Connect `.p8` 私钥、Google Play 服务账号 JSON 与 AI 翻译 API Key 均通过操作系统钥匙串（Electron `safeStorage`）加密保存在本地；在 Linux 上强制要求启用系统密钥环（拒绝弱明文回退后端 `basic_text`）。
+- **零账号登录、零中转服务端**：本仓库不含任何云端账号体系、遥测或中间服务器，所有商店 API 请求均由本机 Electron 主进程直连 Apple / Google 官方接口。（注：因 Google 官方 API 未提供应用线上状态与图标直读接口，主进程仅在必要时向公开的 `play.google.com/store/apps/details` 页面发起不携带任何凭据的只读请求——一是当 Reporting API 无记录时探测 HTTP 状态码以区分从未上架的首发草稿应用，二是读取公开页面的 `og:image` 以展示 Google Play 应用图标。）
+- **凭据本机系统级加密与源级隔离**：App Store Connect `.p8` 私钥、Google Play 服务账号 JSON 与 AI 翻译 API Key 均通过操作系统钥匙串（Electron `safeStorage`）加密保存在本地；在 Linux 上强制要求启用系统密钥环（拒绝弱明文回退后端 `basic_text`）。BYOK AI 密钥按服务商 Origin 严格隔离存储，且远程接口强制要求 `https://`（仅本机回环地址 `localhost` / `127.0.0.1` / `::1` 允许 `http://` 以支持本地模型）。
 - **自带密钥（BYOK）多语言翻译**：可在设置中接入任意 OpenAI 兼容接口（OpenAI、DeepSeek、OpenRouter 或本地 Ollama / LM Studio），支持按商店字符上限自动校验与缩写；报错信息的 AI 翻译默认关闭，仅在用户主动点击或显式开启时发送。
 
 ---
@@ -33,13 +33,14 @@
 ```text
 releasy/
 ├── shared/
-│   └── locales.js              # 跨进程共享的单一商店语种映射与中英文名称表
+│   ├── locales.js              # 跨进程共享的单一商店语种映射与中英文名称表
+│   └── limits.js               # 跨进程共享的商店字段 Unicode 码点长度上限与安全裁剪工具
 ├── electron/
 │   ├── main.js                 # 应用生命周期与单实例锁入口
 │   ├── window.js               # 沙盒 BrowserWindow 创建、严格 CSP、外链白名单与未保存拦截
 │   ├── preload.cjs             # contextIsolation + sandbox 窄 IPC 桥接（window.releasy）
 │   ├── ipc/                    # 按领域拆分的受保护 IPC 处理器
-│   │   ├── security.js         # IPC 来源校验、异常兜底与本机文件路径授权白名单
+│   │   ├── security.js         # IPC 来源校验、类型化异常兜底与独立主进程文件路径白名单
 │   │   ├── system.js           # 工作区信息、文件对话框、偏好设置、BYOK AI 配置与翻译
 │   │   ├── accounts.js         # 商店开发者账号与凭据导入/校验
 │   │   ├── metadata.js         # 应用/版本列表、远端元数据拉取与推送、本地草稿
@@ -47,14 +48,15 @@ releasy/
 │   │   └── releases.js         # IPA/AAB 解析、构建上传轮询、出口合规、审核资料与提审发布
 │   ├── adapters/
 │   │   ├── apple/              # App Store Connect REST API & Build Upload API 适配器
-│   │   ├── google/             # Google Play Android Publisher v3 API 适配器
+│   │   ├── google/             # Google Play Android Publisher v3 & Reporting API 适配器（轻量子包）
 │   │   └── translation.js      # 本地直连 OpenAI 兼容接口的批量翻译、超长缩写与 LRU 缓存
 │   └── services/
 │       ├── vault.js            # 基于 Electron safeStorage 的本地加密凭据库（含密钥环强度检查）
-│       ├── aiConfig.js         # BYOK AI 接口与隐私开关配置
+│       ├── aiConfig.js         # 按 Origin 隔离密钥与强制 HTTPS 的 BYOK AI 配置服务
 │       ├── accounts.js         # 多开发者账号注册表
 │       ├── credentials.js      # PKCS#8 .p8 与 Google 服务账号密钥校验解析
 │       ├── appCache.js         # 账号应用缓存与 Fail-Closed 账号解析
+│       ├── drafts.js           # 按领域拆分的本地持久化（配对/界面状态/截图队列/未同步文本草稿）
 │       ├── archive.js          # 纯 Node ZIP/ZIP64 与 XML/二进制 Plist 解析器
 │       ├── images.js           # PNG/JPEG 头解析与 iOS 截图去透明通道编码器
 │       └── storage.js          # 带文件锁与原子重命名的本地 JSON 持久化
@@ -62,7 +64,7 @@ releasy/
 │   ├── App.tsx                 # 顶层工作区编排容器
 │   ├── electron.d.ts           # window.releasy 完整类型契约
 │   ├── types.ts                # 领域数据模型
-│   ├── extensions/             # Open-Core 插件扩展点注册表（供外部/Pro 增值面板接入）
+│   ├── extensions/             # 工作台通用扩展插槽注册表与挂载组件（step1:extra..step4:extra）
 │   ├── app/                    # 业务状态与商店同步 Hooks
 │   ├── console/                # 统一控制台视图（配对页、引导页、侧栏版本轨、四步工作台）
 │   ├── components/             # 布局、通知中心、设置页与商店错误弹窗
@@ -90,7 +92,8 @@ npm install
 # 2. 启动本地开发模式（Vite 热更新 + Electron 主进程）
 npm run dev
 
-# 3. 运行单元测试（覆盖 ZIP/ZIP64、Plist、AAB Protobuf、PNG 去透明、语种映射等）
+# 3. 运行 ESLint 静态检查与单元测试
+npm run lint
 npm test
 
 # 4. 类型检查并构建前端生产产物

@@ -1,41 +1,17 @@
-import { readSecret } from "../../services/vault.js";
+import { GOOGLE_FIELD_LIMITS, sliceUnicode } from "../../../shared/limits.js";
+import { msg } from "../../services/uiLanguage.js";
 import {
-  GOOGLE_BUNDLE_UPLOAD_TIMEOUT_MS,
-  GOOGLE_CHANGES_IN_REVIEW,
-  GOOGLE_IMAGE_DOWNLOAD_TIMEOUT_MS,
-  GOOGLE_IMAGE_UPLOAD_TIMEOUT_MS,
-  GOOGLE_REQUEST_TIMEOUT_MS,
   PLAY_SUPPORTED_LANGS,
-  TRACK_MAP,
-  acquireGoogleEditLock,
-  authorizeGooglePublisher,
   buildLocalizedReleaseNotes,
-  commitGoogleEdit,
-  fileExists,
   fromPlayLanguage,
   googleErrorMessage,
-  googleHttpStatus,
-  googlePublisherIssue,
-  getGoogleApis,
-  invalidateGoogleServingCache,
-  isChangesNotSentForReviewRequired,
-  isGoogleAuthRejected,
-  isGoogleChangesInReviewError,
-  isPreSendGoogleError,
-  isProductionReleaseServing,
-  isTransientGoogleError,
   pickPrimaryListing,
   pickTrackRelease,
-  preparedFallback,
-  probeGooglePublisherApi,
-  probeGoogleServingState,
-  readGoogleReleaseState,
+  readGoogleServiceAccount,
   sameVersionCodes,
-  sleep,
   toPlayLanguage,
-  withGoogleRetry,
-  withTimeout,
-  writeGoogleReleaseState
+  withGoogleEdit,
+  withGoogleRetry
 } from "./client.js";
 
 async function readGoogleReleaseNotes({ publisher, packageName, editId, track, versionCodes, defaultLocale, logs }) {
@@ -163,439 +139,416 @@ async function listPlayImageGroup({ publisher, packageName, editId, language, im
   }
 }
 
-export async function fetchGoogleMetadata({ packageName, defaultLocale, track, versionCodes, accountId, credentials } = {}) {
-  const credential = credentials
-    ? { value: credentials }
-    : await readSecret("google", "service-account", { accountId }).catch(() => null);
-  const serviceAccount = credential?.value || null;
+export async function fetchGoogleMetadata({
+  packageName,
+  defaultLocale,
+  track,
+  versionCodes,
+  accountId,
+  credentials,
+  publisherOverride
+} = {}) {
   const resolvedPackageName = (packageName || "").trim();
-
-  if (!serviceAccount?.client_email || !serviceAccount?.private_key) {
-    return { ok: false, reason: "missing service-account credential" };
-  }
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app" };
   }
+  let serviceAccount = null;
+  if (!publisherOverride) {
+    const cred = await readGoogleServiceAccount(accountId, credentials);
+    if (!cred.ok) {
+      return { ok: false, reason: cred.reason };
+    }
+    serviceAccount = cred.serviceAccount;
+  }
 
-  const google = getGoogleApis();
-
-  const releaseEdit = await acquireGoogleEditLock(resolvedPackageName);
   try {
-    const auth = await authorizeGooglePublisher(google, serviceAccount);
-    const publisher = google.androidpublisher({ version: "v3", auth, timeout: GOOGLE_REQUEST_TIMEOUT_MS, retry: false });
-
-    const insertRes = await publisher.edits.insert({ packageName: resolvedPackageName });
-    const editId = insertRes.data.id;
-    const logs = [`Opened read-only edit ${editId} for ${resolvedPackageName}.`];
-
-    // listing / 商店详情读失败要整体报错:曾吞成空,空内容成为同步基线后,
-    // 用户改一个联系方式就会把其它联系方式在 Play 上清空,listing 也会被当成「新语言」整体覆盖
-    let listings = [];
-    let details = null;
-    try {
-      const listRes = await withGoogleRetry("listings.list", () =>
-        publisher.edits.listings.list({ packageName: resolvedPackageName, editId })
-      );
-      listings = listRes.data.listings || [];
-      const detailsRes = await withGoogleRetry("details.get", () =>
-        publisher.edits.details.get({ packageName: resolvedPackageName, editId })
-      );
-      details = detailsRes.data || null;
-    } catch (err) {
-      await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
-      throw err;
-    }
-
-    const primary = pickPrimaryListing(listings, defaultLocale, details?.defaultLanguage);
-    const primaryLocalCode = primary ? fromPlayLanguage(primary.language) : defaultLocale;
-
-    let releaseNotes;
-    try {
-      releaseNotes = await readGoogleReleaseNotes({
-        publisher,
+    return await withGoogleEdit(
+      {
         packageName: resolvedPackageName,
-        editId,
-        track,
-        versionCodes,
-        defaultLocale: primaryLocalCode,
-        logs
-      });
-    } catch (err) {
-      await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
-      throw err;
-    }
+        credentials: serviceAccount,
+        readOnly: true,
+        publisherOverride
+      },
+      async ({ publisher, editId, logs, discardEdit }) => {
+        const listRes = await withGoogleRetry("listings.list", () =>
+          publisher.edits.listings.list({ packageName: resolvedPackageName, editId })
+        );
+        const listings = listRes.data.listings || [];
+        const detailsRes = await withGoogleRetry("details.get", () =>
+          publisher.edits.details.get({ packageName: resolvedPackageName, editId })
+        );
+        const details = detailsRes.data || null;
 
-    // 全部语言 × 全部图片类型(含 10 寸平板与预览大图):曾限 4 个语言、16 张,
-    // 其余语言显示为空、预览大图常年读不到,排序时还会因列表不全被拒
-    const assetLanguages = Array.from(
-      new Set(
-        [
-          primary?.language || toPlayLanguage(defaultLocale || "en"),
-          ...(listings || []).map((listing) => listing?.language).filter(Boolean)
-        ]
-      )
-    );
-    const jobs = [];
-    for (const language of assetLanguages) {
-      for (const group of PLAY_IMAGE_TYPES) {
-        if (group.type === "icon" && language !== assetLanguages[0]) continue;
-        jobs.push({ language, imageType: group.type });
-      }
-    }
-    const jobResults = new Array(jobs.length);
-    let nextJob = 0;
-    await Promise.all(
-      Array.from({ length: Math.min(4, jobs.length) }, async () => {
-        while (nextJob < jobs.length) {
-          const index = nextJob++;
-          jobResults[index] = await listPlayImageGroup({
-            publisher,
-            packageName: resolvedPackageName,
-            editId,
-            language: jobs[index].language,
-            imageType: jobs[index].imageType,
-            logs
-          });
+        const primary = pickPrimaryListing(listings, defaultLocale, details?.defaultLanguage);
+        const primaryLocalCode = primary ? fromPlayLanguage(primary.language) : defaultLocale;
+
+        const releaseNotes = await readGoogleReleaseNotes({
+          publisher,
+          packageName: resolvedPackageName,
+          editId,
+          track,
+          versionCodes,
+          defaultLocale: primaryLocalCode,
+          logs
+        });
+
+        const assetLanguages = Array.from(
+          new Set([
+            primary?.language || toPlayLanguage(defaultLocale || "en"),
+            ...(listings || []).map((listing) => listing?.language).filter(Boolean)
+          ])
+        );
+        const jobs = [];
+        for (const language of assetLanguages) {
+          for (const group of PLAY_IMAGE_TYPES) {
+            if (group.type === "icon" && language !== assetLanguages[0]) continue;
+            jobs.push({ language, imageType: group.type });
+          }
         }
-      })
-    );
-    let remoteAppIconUrl = "";
-    const remoteScreenshots = [];
-    jobs.forEach((job, index) => {
-      const images = jobResults[index] || [];
-      if (job.imageType === "icon") {
-        if (!remoteAppIconUrl && images[0]?.url) remoteAppIconUrl = images[0].url;
-      } else {
-        remoteScreenshots.push(...images);
-      }
-    });
-    if (remoteAppIconUrl) logs.push("Read Google Play app icon asset URL.");
-    if (remoteScreenshots.length) {
-      logs.push(`Collected ${remoteScreenshots.length} Google Play screenshot asset URL(s).`);
-    }
-
-    try {
-      await publisher.edits.delete({ packageName: resolvedPackageName, editId });
-      logs.push(`Discarded read-only edit ${editId}.`);
-    } catch {
-      // edits expire automatically; ignore cleanup errors
-    }
-
-    const translations = {};
-    for (const listing of listings) {
-      if (!listing?.language) continue;
-      if (primary && listing.language === primary.language) continue;
-      const localCode = fromPlayLanguage(listing.language);
-      translations[localCode] = {
-        appName: listing.title || "",
-        subtitle: listing.shortDescription || "",
-        description: listing.fullDescription || "",
-        releaseNotes: releaseNotes.translations?.[localCode] || ""
-      };
-    }
-
-    if (primaryLocalCode && releaseNotes.translations?.[primaryLocalCode]) {
-      delete translations[primaryLocalCode];
-    }
-
-    return {
-      ok: true,
-      logs,
-      data: {
-        defaultLocale: primary ? fromPlayLanguage(primary.language) : defaultLocale,
-        googleDefaultLanguage: details?.defaultLanguage ? fromPlayLanguage(details.defaultLanguage) : "",
-        // 应用级商店详情(走 edits.details,非按语言 listing)——回读以便往返与差异对比。
-        contactEmail: details?.contactEmail || "",
-        contactPhone: details?.contactPhone || "",
-        contactWebsite: details?.contactWebsite || "",
-        privacyUrl: "",
-        appIconUrl: remoteAppIconUrl || "",
-        primary: primary
-          ? {
-              appName: primary.title || "",
-              subtitle: primary.shortDescription || "",
-              description: primary.fullDescription || "",
-              releaseNotes: releaseNotes.primary || ""
+        const jobResults = new Array(jobs.length);
+        let nextJob = 0;
+        await Promise.all(
+          Array.from({ length: Math.min(4, jobs.length) }, async () => {
+            while (nextJob < jobs.length) {
+              const index = nextJob++;
+              jobResults[index] = await listPlayImageGroup({
+                publisher,
+                packageName: resolvedPackageName,
+                editId,
+                language: jobs[index].language,
+                imageType: jobs[index].imageType,
+                logs
+              });
             }
-          : null,
-        translations,
-        availableLanguages: listings.map((item) => fromPlayLanguage(item.language)),
-        remoteAssets: {
-          appIconUrl: remoteAppIconUrl || "",
-          appPreviews: [],
-          screenshots: remoteScreenshots
+          })
+        );
+        let remoteAppIconUrl = "";
+        const remoteScreenshots = [];
+        jobs.forEach((job, index) => {
+          const images = jobResults[index] || [];
+          if (job.imageType === "icon") {
+            if (!remoteAppIconUrl && images[0]?.url) remoteAppIconUrl = images[0].url;
+          } else {
+            remoteScreenshots.push(...images);
+          }
+        });
+        if (remoteAppIconUrl) logs.push("Read Google Play app icon asset URL.");
+        if (remoteScreenshots.length) {
+          logs.push(`Collected ${remoteScreenshots.length} Google Play screenshot asset URL(s).`);
         }
+
+        await discardEdit();
+
+        const translations = {};
+        for (const listing of listings) {
+          if (!listing?.language) continue;
+          if (primary && listing.language === primary.language) continue;
+          const localCode = fromPlayLanguage(listing.language);
+          translations[localCode] = {
+            appName: listing.title || "",
+            subtitle: listing.shortDescription || "",
+            description: listing.fullDescription || "",
+            releaseNotes: releaseNotes.translations?.[localCode] || ""
+          };
+        }
+
+        if (primaryLocalCode && releaseNotes.translations?.[primaryLocalCode]) {
+          delete translations[primaryLocalCode];
+        }
+
+        return {
+          ok: true,
+          logs,
+          data: {
+            defaultLocale: primary ? fromPlayLanguage(primary.language) : defaultLocale,
+            googleDefaultLanguage: details?.defaultLanguage ? fromPlayLanguage(details.defaultLanguage) : "",
+            contactEmail: details?.contactEmail || "",
+            contactPhone: details?.contactPhone || "",
+            contactWebsite: details?.contactWebsite || "",
+            privacyUrl: "",
+            appIconUrl: remoteAppIconUrl || "",
+            primary: primary
+              ? {
+                  appName: primary.title || "",
+                  subtitle: primary.shortDescription || "",
+                  description: primary.fullDescription || "",
+                  releaseNotes: releaseNotes.primary || ""
+                }
+              : null,
+            translations,
+            availableLanguages: listings.map((item) => fromPlayLanguage(item.language)),
+            remoteAssets: {
+              appIconUrl: remoteAppIconUrl || "",
+              appPreviews: [],
+              screenshots: remoteScreenshots
+            }
+          }
+        };
       }
-    };
+    );
   } catch (err) {
-    const message =
-      err?.errors?.[0]?.message ||
-      err?.response?.data?.error?.message ||
-      err?.message ||
-      String(err);
-    return { ok: false, reason: `Google Play API call failed: ${message}` };
-  } finally {
-    releaseEdit();
+    return { ok: false, reason: `Google Play API call failed: ${googleErrorMessage(err)}` };
   }
 }
 
-
-// section: "basic" 只同步 listing(名称/简短/完整描述),"releaseNotes" 只同步版本说明;不传则全量
-export async function pushGoogleMetadata({ packageName, metadata, track, versionCodes, accountId, section } = {}) {
-  const credential = await readSecret("google", "service-account", { accountId }).catch(() => null);
-  const serviceAccount = credential?.value || null;
+// section: "basic" 只同步 listing(名称/简短/完整描述)与联系详情,"releaseNotes" 只同步版本说明;不传则全量
+export async function pushGoogleMetadata({
+  packageName,
+  metadata,
+  track,
+  versionCodes,
+  accountId,
+  section,
+  publisherOverride
+} = {}) {
   const resolvedPackageName = (packageName || "").trim();
-
-  if (!serviceAccount?.client_email || !serviceAccount?.private_key) {
-    return { ok: false, reason: "missing service-account credential" };
-  }
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app" };
   }
   if (!metadata) {
     return { ok: false, reason: "no metadata payload to push" };
   }
-
-  const google = getGoogleApis();
+  let serviceAccount = null;
+  if (!publisherOverride) {
+    const cred = await readGoogleServiceAccount(accountId);
+    if (!cred.ok) {
+      return { ok: false, reason: cred.reason };
+    }
+    serviceAccount = cred.serviceAccount;
+  }
 
   const logs = [];
-  const releaseEdit = await acquireGoogleEditLock(resolvedPackageName);
-  let publisher = null;
-  let editId = null;
   try {
-    const auth = await authorizeGooglePublisher(google, serviceAccount);
-    logs.push(`Authorized as ${serviceAccount.client_email}.`);
+    return await withGoogleEdit(
+      { packageName: resolvedPackageName, credentials: serviceAccount, logs, publisherOverride },
+      async ({ publisher, editId, commit, discardEdit }) => {
+        const primaryLocalCode = metadata.defaultLocale || "en";
+        const primaryLanguage = toPlayLanguage(primaryLocalCode);
 
-    publisher = google.androidpublisher({ version: "v3", auth, timeout: GOOGLE_REQUEST_TIMEOUT_MS, retry: false });
-    const insertRes = await publisher.edits.insert({ packageName: resolvedPackageName });
-    editId = insertRes.data.id;
-    logs.push(`Opened edit ${editId}.`);
-
-    const primaryLocalCode = metadata.defaultLocale || "en";
-    const primaryLanguage = toPlayLanguage(primaryLocalCode);
-
-    // 先列出已存在的语言列表：patch 只能改已存在的 listing，新语言要用 update 创建。
-    // 同时缓存每个语言的现有内容,供"差异跳过"——未改的语言不重传。
-    const existingListingLangs = new Set();
-    const existingListings = new Map();
-    if (section !== "releaseNotes") {
-      try {
-        const listRes = await publisher.edits.listings.list({ packageName: resolvedPackageName, editId });
-        for (const item of listRes.data.listings || []) {
-          if (item?.language) {
-            existingListingLangs.add(item.language);
-            existingListings.set(item.language, item);
-          }
-        }
-      } catch (err) {
-        // 读不到现有 listing 时不能继续:所有语言都会被当成「新语言」用 update 整体覆盖
-        // (清掉宣传视频等未发送的字段),且跳过差异比对
-        await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
-        throw err;
-      }
-    }
-
-    const listingTasks = [];
-    const listingFailures = [];
-    const queueListingWrite = (language, payload, label) => {
-      // GP 不支持该语言码 → 跳过（不发请求，避免「language not currently supported」噪声/失败）。
-      // 线上已存在的 listing 语言一定受支持(映射表之外的如 zh-HK/en-IN 也算),不能跳过
-      if (!PLAY_SUPPORTED_LANGS.has(language) && !existingListingLangs.has(language)) {
-        logs.push(`Listing ${label} (${language}) skipped: not a Google Play store-listing language.`);
-        return;
-      }
-      const requestBody = {
-        language,
-        ...(payload.title !== undefined ? { title: payload.title } : {}),
-        ...(payload.shortDescription !== undefined ? { shortDescription: payload.shortDescription } : {}),
-        ...(payload.fullDescription !== undefined ? { fullDescription: payload.fullDescription } : {})
-      };
-      if (Object.keys(requestBody).length === 1) return;
-      // 已存在 → patch（部分更新，保留 video 等未传字段）；不存在 → update（创建该语言 listing）。
-      const exists = existingListingLangs.has(language);
-      // 差异跳过:已存在且本次要写的字段与远端逐一相同 → 不发请求(避免无谓的全量重传)。
-      if (exists) {
-        const remote = existingListings.get(language) || {};
-        const changed = ["title", "shortDescription", "fullDescription"].some(
-          (key) => requestBody[key] !== undefined && (remote[key] || "") !== requestBody[key]
-        );
-        if (!changed) {
-          logs.push(`Listing ${label} (${language}) unchanged; skipped.`);
-          return;
-        }
-      }
-      listingTasks.push(async () => {
-        try {
-          await withGoogleRetry(
-            `listings.${exists ? "patch" : "update"}(${language})`,
-            () =>
-              exists
-                ? publisher.edits.listings.patch({ packageName: resolvedPackageName, editId, language, requestBody })
-                : publisher.edits.listings.update({ packageName: resolvedPackageName, editId, language, requestBody }),
-            { logs }
-          );
-          logs.push(`${exists ? "Updated" : "Created"} listing ${label} (${language}).`);
-        } catch (err) {
-          const reason = googleErrorMessage(err);
-          logs.push(`Listing ${label} (${language}) ${exists ? "patch" : "create"} skipped: ${reason}.`);
-          listingFailures.push(`${language}: ${reason}`);
-        }
-      });
-    };
-
-    const buildListingPayload = (locale) => ({
-      title: typeof locale?.appName === "string" && locale.appName.trim() ? locale.appName.trim().slice(0, 50) : undefined,
-      shortDescription:
-        typeof locale?.subtitle === "string" && locale.subtitle.trim()
-          ? locale.subtitle.trim().slice(0, 80)
-          : undefined,
-      fullDescription:
-        typeof locale?.description === "string" && locale.description.trim()
-          ? locale.description.trim().slice(0, 4000)
-          : undefined
-    });
-
-    if (section !== "releaseNotes") {
-      const seenLanguages = new Set([primaryLanguage]);
-      if (metadata.primary) {
-        queueListingWrite(primaryLanguage, buildListingPayload(metadata.primary), "primary");
-      }
-
-      if (metadata.translations && typeof metadata.translations === "object") {
-        for (const [localCode, localeData] of Object.entries(metadata.translations)) {
-          if (!localeData || localCode === primaryLocalCode) continue;
-          const language = toPlayLanguage(localCode);
-          if (seenLanguages.has(language)) continue;
-          seenLanguages.add(language);
-          queueListingWrite(language, buildListingPayload(localeData), localCode);
-        }
-      }
-
-      // 同一 edit 内串行写入各语言，避免 20+ 并发请求撞 Play 并发 edit 409/429
-      for (const task of listingTasks) {
-        await task();
-      }
-    }
-
-    // 应用级商店详情(联系邮箱/电话/网站)走 edits.details,而非按语言 listing。
-    // 用 patch 做部分更新,避免清掉 defaultLanguage 等未改字段;先读远端详情,逐项比对(含清空)。
-    let detailsUpdated = false;
-    let detailsFailReason = "";
-    if (section !== "releaseNotes") {
-      const hasContactKeys =
-        typeof metadata.contactEmail === "string" ||
-        typeof metadata.contactPhone === "string" ||
-        typeof metadata.contactWebsite === "string";
-      const trimStr = (value) => (typeof value === "string" ? value.trim() : "");
-      const desired = {
-        contactEmail: trimStr(metadata.contactEmail),
-        contactPhone: trimStr(metadata.contactPhone),
-        contactWebsite: trimStr(metadata.contactWebsite)
-      };
-      if (hasContactKeys) {
-        let remote = null;
-        try {
-          const cur = await withGoogleRetry(
-            "details.get",
-            () => publisher.edits.details.get({ packageName: resolvedPackageName, editId }),
-            { logs }
-          );
-          remote = cur.data || {};
-        } catch (err) {
-          const reason = googleErrorMessage(err);
-          detailsFailReason = `联系信息读取失败：${reason}`;
-          logs.push(`details.get failed: ${reason}.`);
-        }
-        if (remote) {
-          const patch = {};
-          for (const key of ["contactEmail", "contactPhone", "contactWebsite"]) {
-            if (typeof metadata[key] !== "string") continue;
-            if (desired[key] !== trimStr(remote[key])) {
-              patch[key] = desired[key];
+        const existingListingLangs = new Set();
+        const existingListings = new Map();
+        if (section !== "releaseNotes") {
+          const listRes = await publisher.edits.listings.list({ packageName: resolvedPackageName, editId });
+          for (const item of listRes.data.listings || []) {
+            if (item?.language) {
+              existingListingLangs.add(item.language);
+              existingListings.set(item.language, item);
             }
           }
-          const changedKeys = Object.keys(patch);
-          if (changedKeys.length) {
+        }
+
+        const listingTasks = [];
+        const listingFailures = [];
+        const queueListingWrite = (language, payload, label) => {
+          if (!PLAY_SUPPORTED_LANGS.has(language) && !existingListingLangs.has(language)) {
+            logs.push(`Listing ${label} (${language}) skipped: not a Google Play store-listing language.`);
+            return;
+          }
+          const requestBody = {
+            language,
+            ...(payload.title !== undefined ? { title: payload.title } : {}),
+            ...(payload.shortDescription !== undefined ? { shortDescription: payload.shortDescription } : {}),
+            ...(payload.fullDescription !== undefined ? { fullDescription: payload.fullDescription } : {})
+          };
+          if (Object.keys(requestBody).length === 1) return;
+          const exists = existingListingLangs.has(language);
+          if (exists) {
+            const remote = existingListings.get(language) || {};
+            const changed = ["title", "shortDescription", "fullDescription"].some(
+              (key) => requestBody[key] !== undefined && (remote[key] || "") !== requestBody[key]
+            );
+            if (!changed) {
+              logs.push(`Listing ${label} (${language}) unchanged; skipped.`);
+              return;
+            }
+          }
+          listingTasks.push(async () => {
             try {
               await withGoogleRetry(
-                "details.patch",
+                `listings.${exists ? "patch" : "update"}(${language})`,
                 () =>
-                  publisher.edits.details.patch({
-                    packageName: resolvedPackageName,
-                    editId,
-                    requestBody: patch
-                  }),
+                  exists
+                    ? publisher.edits.listings.patch({ packageName: resolvedPackageName, editId, language, requestBody })
+                    : publisher.edits.listings.update({ packageName: resolvedPackageName, editId, language, requestBody }),
                 { logs }
               );
-              detailsUpdated = true;
-              logs.push(`Updated app details (${changedKeys.join(", ")}).`);
+              logs.push(`${exists ? "Updated" : "Created"} listing ${label} (${language}).`);
             } catch (err) {
-              // GP 拒绝（如电话非 E.164 格式）：不再静默吞掉，记下原因并向上 surface 为部分失败。
               const reason = googleErrorMessage(err);
-              detailsFailReason = changedKeys.includes("contactPhone")
-                ? `联系电话同步失败：${reason}（需完整有效的 E.164 号码：+国家码+完整本地号，如中国 +8613800138000、美国 +12025550123；只加国家码但位数不足同样会被判无效）`
-                : `联系信息（${changedKeys.join(", ")}）同步失败：${reason}`;
-              logs.push(`details.patch (${changedKeys.join(", ")}) failed: ${reason}.`);
+              logs.push(`Listing ${label} (${language}) ${exists ? "patch" : "create"} skipped: ${reason}.`);
+              listingFailures.push(`${language}: ${reason}`);
             }
-          } else {
-            logs.push("App details (contact info) unchanged; skipped.");
+          });
+        };
+
+        const buildListingPayload = (locale) => ({
+          title:
+            typeof locale?.appName === "string" && locale.appName.trim()
+              ? sliceUnicode(locale.appName.trim(), GOOGLE_FIELD_LIMITS.appName)
+              : undefined,
+          shortDescription:
+            typeof locale?.subtitle === "string" && locale.subtitle.trim()
+              ? sliceUnicode(locale.subtitle.trim(), GOOGLE_FIELD_LIMITS.shortDescription)
+              : undefined,
+          fullDescription:
+            typeof locale?.description === "string" && locale.description.trim()
+              ? sliceUnicode(locale.description.trim(), GOOGLE_FIELD_LIMITS.description)
+              : undefined
+        });
+
+        if (section !== "releaseNotes") {
+          const seenLanguages = new Set([primaryLanguage]);
+          if (metadata.primary) {
+            queueListingWrite(primaryLanguage, buildListingPayload(metadata.primary), "primary");
+          }
+
+          if (metadata.translations && typeof metadata.translations === "object") {
+            for (const [localCode, localeData] of Object.entries(metadata.translations)) {
+              if (!localeData || localCode === primaryLocalCode) continue;
+              const language = toPlayLanguage(localCode);
+              if (seenLanguages.has(language)) continue;
+              seenLanguages.add(language);
+              queueListingWrite(language, buildListingPayload(localeData), localCode);
+            }
+          }
+
+          // 删除用户在本地明确移除的远端 listing（主语言受保护不删）
+          if (Array.isArray(metadata.removedLocales) && metadata.removedLocales.length > 0) {
+            for (const removedCode of metadata.removedLocales) {
+              const language = toPlayLanguage(removedCode);
+              if (!language || language === primaryLanguage || seenLanguages.has(language)) continue;
+              if (!existingListingLangs.has(language)) continue;
+              listingTasks.push(async () => {
+                try {
+                  await withGoogleRetry(
+                    `listings.delete(${language})`,
+                    () => publisher.edits.listings.delete({ packageName: resolvedPackageName, editId, language }),
+                    { logs }
+                  );
+                  logs.push(`Deleted listing ${removedCode} (${language}).`);
+                } catch (err) {
+                  const reason = googleErrorMessage(err);
+                  logs.push(`Listing ${removedCode} (${language}) delete skipped: ${reason}.`);
+                  listingFailures.push(`${language} (delete): ${reason}`);
+                }
+              });
+            }
+          }
+
+          for (const task of listingTasks) {
+            await task();
           }
         }
+
+        let detailsUpdated = false;
+        let detailsFailReason = "";
+        if (section !== "releaseNotes") {
+          const hasContactKeys =
+            typeof metadata.contactEmail === "string" ||
+            typeof metadata.contactPhone === "string" ||
+            typeof metadata.contactWebsite === "string";
+          const trimStr = (value) => (typeof value === "string" ? value.trim() : "");
+          const desired = {
+            contactEmail: trimStr(metadata.contactEmail),
+            contactPhone: trimStr(metadata.contactPhone),
+            contactWebsite: trimStr(metadata.contactWebsite)
+          };
+          if (hasContactKeys) {
+            let remote = null;
+            try {
+              const cur = await withGoogleRetry(
+                "details.get",
+                () => publisher.edits.details.get({ packageName: resolvedPackageName, editId }),
+                { logs }
+              );
+              remote = cur.data || {};
+            } catch (err) {
+              const reason = googleErrorMessage(err);
+              detailsFailReason = msg(`联系信息读取失败：${reason}`, `Failed to read store contact details: ${reason}`);
+              logs.push(`details.get failed: ${reason}.`);
+            }
+            if (remote) {
+              const patch = {};
+              for (const key of ["contactEmail", "contactPhone", "contactWebsite"]) {
+                if (typeof metadata[key] !== "string") continue;
+                if (desired[key] !== trimStr(remote[key])) {
+                  patch[key] = desired[key];
+                }
+              }
+              const changedKeys = Object.keys(patch);
+              if (changedKeys.length) {
+                try {
+                  await withGoogleRetry(
+                    "details.patch",
+                    () =>
+                      publisher.edits.details.patch({
+                        packageName: resolvedPackageName,
+                        editId,
+                        requestBody: patch
+                      }),
+                    { logs }
+                  );
+                  detailsUpdated = true;
+                  logs.push(`Updated app details (${changedKeys.join(", ")}).`);
+                } catch (err) {
+                  const reason = googleErrorMessage(err);
+                  detailsFailReason = changedKeys.includes("contactPhone")
+                    ? msg(
+                        `联系电话同步失败：${reason}（需完整有效的 E.164 号码：+国家码+完整本地号，如 +8613800138000 或 +12025550123）`,
+                        `Contact phone sync failed: ${reason} (must be a valid E.164 number such as +12025550123 or +8613800138000)`
+                      )
+                    : msg(
+                        `联系信息（${changedKeys.join(", ")}）同步失败：${reason}`,
+                        `Contact details (${changedKeys.join(", ")}) sync failed: ${reason}`
+                      );
+                  logs.push(`details.patch (${changedKeys.join(", ")}) failed: ${reason}.`);
+                }
+              } else {
+                logs.push("App details (contact info) unchanged; skipped.");
+              }
+            }
+          }
+        }
+
+        const notesResult =
+          section === "basic"
+            ? { updated: false }
+            : await updateGoogleReleaseNotes({
+                publisher,
+                packageName: resolvedPackageName,
+                editId,
+                track,
+                versionCodes,
+                metadata,
+                logs
+              });
+        const notesUpdated = notesResult.updated;
+
+        const failureReasons = [
+          ...(listingFailures.length ? [`listing update failed (${listingFailures.join("; ")})`] : []),
+          ...(notesResult.skippedReason ? [notesResult.skippedReason] : []),
+          ...(detailsFailReason ? [detailsFailReason] : [])
+        ];
+        const succeededListingWrites = listingTasks.length - listingFailures.length;
+
+        if (succeededListingWrites <= 0 && !notesUpdated && !detailsUpdated) {
+          await discardEdit();
+          logs.push("Nothing to sync in this section; edit discarded.");
+          return failureReasons.length
+            ? { ok: true, partial: true, reason: failureReasons.join(" | "), logs }
+            : { ok: true, logs };
+        }
+
+        await commit();
+
+        if (failureReasons.length) {
+          return { ok: true, partial: true, reason: failureReasons.join(" | "), logs };
+        }
+        return { ok: true, logs };
       }
-    }
-
-    const notesResult =
-      section === "basic"
-        ? { updated: false }
-        : await updateGoogleReleaseNotes({
-            publisher,
-            packageName: resolvedPackageName,
-            editId,
-            track,
-            versionCodes,
-            metadata,
-            logs
-          });
-    const notesUpdated = notesResult.updated;
-
-    // 任何一项没写成都按部分成功上报(listing 被拒/说明没找到 release/联系信息被拒),
-    // 界面不能显示「已同步」并推进基线
-    const failureReasons = [
-      ...(listingFailures.length ? [`listing update failed (${listingFailures.join("; ")})`] : []),
-      ...(notesResult.skippedReason ? [notesResult.skippedReason] : []),
-      ...(detailsFailReason ? [detailsFailReason] : [])
-    ];
-    const succeededListingWrites = listingTasks.length - listingFailures.length;
-
-    // 分区同步可能整个 edit 都没改动（如本区内容与线上一致）；提交空 edit 会报错,直接丢弃。
-    if (succeededListingWrites <= 0 && !notesUpdated && !detailsUpdated) {
-      await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
-      logs.push("Nothing to sync in this section; edit discarded.");
-      return failureReasons.length
-        ? { ok: true, partial: true, reason: failureReasons.join(" | "), logs }
-        : { ok: true, logs };
-    }
-
-    const commitRes = await commitGoogleEdit(publisher, { packageName: resolvedPackageName, editId });
-    logs.push(`Committed edit ${commitRes.data.id || editId}.`);
-
-    if (failureReasons.length) {
-      return { ok: true, partial: true, reason: failureReasons.join(" | "), logs };
-    }
-    return { ok: true, logs };
+    );
   } catch (err) {
-    // 未提交的 edit 一并丢弃(重复 delete 无害)
-    if (publisher && editId) {
-      await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
-    }
-    const message =
-      err?.errors?.[0]?.message ||
-      err?.response?.data?.error?.message ||
-      err?.message ||
-      String(err);
-    return { ok: false, reason: `Google Play API call failed: ${message}`, logs };
-  } finally {
-    releaseEdit();
+    return { ok: false, reason: `Google Play API call failed: ${googleErrorMessage(err)}`, logs };
   }
 }
 

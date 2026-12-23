@@ -10,9 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Initial open-source release under **Apache License, Version 2.0** (with [TRADEMARKS.md](./TRADEMARKS.md) open-core brand policy).
 - Dual-store app pairing and multi-account credential management for **Apple App Store Connect** (`.p8` ES256 JWT) and **Google Play Console** (Service Account JSON).
 - Unified 4-step release workbench:
-  - `01` Basic metadata & App Store review contact/demo account sync
-  - `02` Multi-locale release notes with BYOK OpenAI-compatible AI translation & length shortening
+  - `01` Basic metadata & dirty-tracked App Store review contact/demo account editing and sync
+  - `02` Multi-locale release notes with BYOK OpenAI-compatible AI translation & Unicode code-point length shortening
   - `03` Screenshot dimension inspection, automatic iOS PNG alpha stripping, remote delete & reorder
   - `04` Local `.ipa` / `.aab` manifest inspection, chunked direct upload, export compliance, and review submission
-- Sandboxed Electron renderer (`sandbox: true`, `contextIsolation: true`), IPC sender verification, authorized file-path guard, Linux keyring backend enforcement, and opt-in AI error translation.
-- Node built-in unit test suite (`npm test`) covering ZIP/ZIP64, binary/XML plist, AAB protobuf manifest, PNG alpha stripping, JPEG headers, and locale mappings, plus headless Electron smoke tests (`npm run smoke`).
+- Domain-split local persistence (`bindings.json`, `binding-ui.json`, `screenshot-queues.json`, `metadata-drafts.json`) with debounced auto-save and crash recovery for unsynced text drafts, plus remote locale deletion sync on both App Store Connect and Google Play.
+- Generic workbench extension slots (`step1:extra`..`step4:extra`) via `src/extensions/`.
+- Sandboxed Electron 45 renderer (`sandbox: true`, `contextIsolation: true`), `!app.isPackaged`-gated dev sender verification, dedicated main-process `authorized-paths.json` allowlist, Linux keyring backend enforcement, per-origin BYOK AI key isolation with remote `https://` enforcement, and opt-in AI error translation.
+- ESLint 10 static analysis (`npm run lint`), Node built-in unit test suite (`npm test`) covering archives, plists, protobuf manifests, PNG/JPEG codecs, store adapters, vault/IPC security, and locale/limit rules, plus headless Electron smoke tests (`npm run smoke`).

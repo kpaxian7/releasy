@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { sliceUnicode } from "../../../shared/limits.js";
 import { fromAppleLocale, toAppleLocale } from "../../../shared/locales.js";
 import { readSecret } from "../../services/vault.js";
 
@@ -34,17 +35,27 @@ export function createAppStoreConnectToken({ issuerId, keyId, privateKey }) {
 }
 
 export async function readAppleApiCredentials(accountId) {
-  const fields = await readSecret("apple", "api-fields", { accountId }).catch(() => null);
-  const p8 = await readSecret("apple", "p8-key", { accountId }).catch(() => null);
+  let fields;
+  let p8;
+  try {
+    fields = await readSecret("apple", "api-fields", { accountId });
+    p8 = await readSecret("apple", "p8-key", { accountId });
+  } catch (err) {
+    return {
+      ok: false,
+      code: "VAULT_DECRYPT_FAILED",
+      reason: `Credential vault decryption failed: ${err?.message || String(err)}`
+    };
+  }
   const issuerId = (fields?.value?.issuerId || "").trim();
   const keyId = (fields?.value?.keyId || "").trim();
   const privateKey = typeof p8?.value === "string" ? p8.value.trim() : "";
 
   if (!issuerId || !keyId) {
-    return { ok: false, reason: "missing App Store Connect API fields (issuerId/keyId)" };
+    return { ok: false, code: "MISSING_CREDENTIALS", reason: "missing App Store Connect API fields (issuerId/keyId)" };
   }
   if (!privateKey) {
-    return { ok: false, reason: "missing .p8 private key" };
+    return { ok: false, code: "MISSING_CREDENTIALS", reason: "missing .p8 private key" };
   }
 
   return { ok: true, issuerId, keyId, privateKey };
@@ -232,7 +243,7 @@ export function stringAttr(value, max) {
   if (typeof value !== "string") return undefined;
   const next = value.trim();
   if (!next) return undefined;
-  return max ? next.slice(0, max) : next;
+  return max ? sliceUnicode(next, max) : next;
 }
 
 /**

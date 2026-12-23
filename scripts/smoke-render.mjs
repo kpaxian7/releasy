@@ -16,6 +16,7 @@ const TOTAL_TIMEOUT_MS = 45000;
 const smokeUserData = await fs.mkdtemp(path.join(os.tmpdir(), "releasy-smoke-userdata-"));
 app.setPath("userData", smokeUserData);
 app.commandLine.appendSwitch("disable-gpu");
+app.commandLine.appendSwitch("use-mock-keychain");
 
 registerAllIpcHandlers();
 

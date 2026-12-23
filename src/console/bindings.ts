@@ -34,14 +34,14 @@ export interface AppBinding {
   endStatus?: Partial<Record<StoreKind, { version: string; state: string; checkedAt: string }>>;
 }
 
-/** 每语言翻译状态（spec §4.1）：主语言=source，已翻译=done，待翻译=pending。 */
+/** 每语言翻译状态：主语言=source，已翻译=done，待翻译=pending。 */
 export type LocaleStatus = "source" | "done" | "pending";
 
 /** 绑定级界面状态：分端标记 + 统一语言集 + 翻译状态（随草稿持久化）。 */
 export interface ConsoleUiState {
-  /** 已开启「分端编辑」的字段（字段级、对所有语言一致，spec §3.3.2） */
+  /** 已开启「分端编辑」的字段（字段级、对所有语言一致） */
   splitFields: UnifiedFieldKey[];
-  /** 统一语言集（含主语言，三步共用，spec §4） */
+  /** 统一语言集（含主语言，三步共用） */
   locales: string[];
   localeStatus: Record<string, LocaleStatus>;
   /** 当前编辑语言（点击 chip 全局切换） */

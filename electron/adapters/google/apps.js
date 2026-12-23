@@ -1,38 +1,17 @@
-import { readSecret } from "../../services/vault.js";
 import {
-  GOOGLE_BUNDLE_UPLOAD_TIMEOUT_MS,
-  GOOGLE_CHANGES_IN_REVIEW,
-  GOOGLE_IMAGE_DOWNLOAD_TIMEOUT_MS,
-  GOOGLE_IMAGE_UPLOAD_TIMEOUT_MS,
   GOOGLE_REQUEST_TIMEOUT_MS,
-  PLAY_SUPPORTED_LANGS,
-  TRACK_MAP,
   acquireGoogleEditLock,
-  authorizeGooglePublisher,
-  buildLocalizedReleaseNotes,
-  commitGoogleEdit,
-  fileExists,
-  fromPlayLanguage,
+  getGoogleApis,
   googleErrorMessage,
   googleHttpStatus,
   googlePublisherIssue,
-  getGoogleApis,
-  invalidateGoogleServingCache,
-  isChangesNotSentForReviewRequired,
   isGoogleAuthRejected,
-  isGoogleChangesInReviewError,
-  isPreSendGoogleError,
   isProductionReleaseServing,
-  isTransientGoogleError,
-  pickPrimaryListing,
-  pickTrackRelease,
-  preparedFallback,
   probeGooglePublisherApi,
   probeGoogleServingState,
   readGoogleReleaseState,
-  sameVersionCodes,
-  sleep,
-  toPlayLanguage,
+  readGoogleServiceAccount,
+  withGoogleEdit,
   withGoogleRetry,
   withTimeout,
   writeGoogleReleaseState
@@ -42,17 +21,14 @@ import { fetchGoogleMetadata } from "./metadata.js";
 
 // credentials:绑定时先验证后保存,直接传刚解析的服务账号,此时保险库里还没有它
 export async function listGoogleApps({ manualId, accountId, credentials } = {}) {
-  const credential = credentials
-    ? { value: credentials }
-    : await readSecret("google", "service-account", { accountId }).catch(() => null);
-  const serviceAccount = credential?.value || null;
-  const projectId = serviceAccount?.project_id || "";
-  const clientEmail = serviceAccount?.client_email || "";
+  const cred = await readGoogleServiceAccount(accountId, credentials);
   const trimmedManual = manualId?.trim();
-
-  if (!serviceAccount?.client_email || !serviceAccount?.private_key) {
-    return { ok: false, apps: [], reason: "missing service-account credential" };
+  if (!cred.ok) {
+    return { ok: false, apps: [], reason: cred.reason };
   }
+  const { serviceAccount } = cred;
+  const projectId = serviceAccount.project_id || "";
+  const clientEmail = serviceAccount.client_email || "";
 
   const google = getGoogleApis();
 
@@ -240,7 +216,7 @@ async function enrichGoogleAppsWithIcons({ publisher, apps, onPublisherError }) 
     while (cursor < targets.length) {
       const index = cursor++;
       const target = targets[index];
-      let iconUrl = "";
+      let iconUrl;
       try {
         iconUrl = await readGoogleAppIcon({
           publisher,
@@ -333,213 +309,164 @@ export function googleMarketingVersion(name, versionCodes = []) {
 }
 
 export async function listGoogleVersions({ packageName, accountId } = {}) {
-  const credential = await readSecret("google", "service-account", { accountId }).catch(() => null);
-  const serviceAccount = credential?.value || null;
   const resolvedPackageName = (packageName || "").trim();
-  if (!serviceAccount?.client_email || !serviceAccount?.private_key) {
-    return { ok: false, reason: "missing service-account credential" };
-  }
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app" };
   }
-  const google = getGoogleApis();
+  const cred = await readGoogleServiceAccount(accountId);
+  if (!cred.ok) {
+    return { ok: false, reason: cred.reason };
+  }
 
-  const releaseEdit = await acquireGoogleEditLock(resolvedPackageName);
   try {
-    const auth = await authorizeGooglePublisher(google, serviceAccount);
-    const publisher = google.androidpublisher({ version: "v3", auth, timeout: GOOGLE_REQUEST_TIMEOUT_MS, retry: false });
-
-    const insertRes = await publisher.edits.insert({ packageName: resolvedPackageName });
-    const editId = insertRes.data.id;
-    // 读失败要报错:曾吞成空列表,渲染层随即把已显示的版本清空、选中重置,
-    // 抵消了它「失败保留旧列表」的设计。只有 404(还没有任何轨道)才是真的空。
-    let tracksRes;
-    try {
-      tracksRes = await withGoogleRetry("tracks.list", () =>
-        publisher.edits.tracks.list({ packageName: resolvedPackageName, editId })
-      );
-    } catch (err) {
-      const status = err?.code || err?.response?.status;
-      if (status !== 404) {
-        await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
-        throw err;
-      }
-      tracksRes = { data: { tracks: [] } };
-    }
-    try {
-      await publisher.edits.delete({ packageName: resolvedPackageName, editId });
-    } catch {
-      // ignore
-    }
-
-    const tracks = tracksRes?.data?.tracks || [];
-    const prodTrack = tracks.find((item) => item?.track === "production");
-    const hasCandidateLiveRelease = (prodTrack?.releases || []).some(
-      (rel) => rel?.status === "completed" || rel?.status === "inProgress"
-    );
-    const [persisted, serving] = await Promise.all([
-      readGoogleReleaseState(resolvedPackageName),
-      hasCandidateLiveRelease
-        ? probeGoogleServingState(google, auth, resolvedPackageName)
-        : Promise.resolve(null)
-    ]);
-    if (
-      serving &&
-      serving.servingProductionCodes.size > 0 &&
-      persisted.submittedCodes.some((code) => serving.servingProductionCodes.has(code))
-    ) {
-      await writeGoogleReleaseState(resolvedPackageName, (prev) => ({
-        ...prev,
-        submittedCodes: prev.submittedCodes.filter((code) => !serving.servingProductionCodes.has(code))
-      }));
-    }
-
-    const versions = [];
-    for (const track of tracks) {
-      if (track.track !== "production") continue;
-      for (const release of track.releases || []) {
-        const versionString = googleMarketingVersion(release.name, release.versionCodes || []);
-        if (!versionString) continue;
-        let state = googleStateFromTrack(track.track, release.status);
-        if (
-          (state === "LIVE" || state === "IN_ROLLOUT") &&
-          !isProductionReleaseServing(release.versionCodes, serving, persisted)
-        ) {
-          const isSubmittedInReview =
-            !persisted.notSentForReview &&
-            (release.versionCodes || []).some((code) => persisted.submittedSet.has(String(code)));
-          state = isSubmittedInReview ? "IN_REVIEW" : "NOT_SENT_FOR_REVIEW";
+    return await withGoogleEdit(
+      { packageName: resolvedPackageName, credentials: cred.serviceAccount, readOnly: true },
+      async ({ google, auth, publisher, editId, discardEdit }) => {
+        let tracksRes;
+        try {
+          tracksRes = await withGoogleRetry("tracks.list", () =>
+            publisher.edits.tracks.list({ packageName: resolvedPackageName, editId })
+          );
+        } catch (err) {
+          const status = err?.code || err?.response?.status;
+          if (status !== 404) throw err;
+          tracksRes = { data: { tracks: [] } };
         }
-        const distributable = ["LIVE", "IN_ROLLOUT", "OPEN_TESTING", "CLOSED_TESTING", "INTERNAL_TESTING"].includes(state);
-        // 暂停(HALTED)与审核中(IN_REVIEW)均锁定只读；尚未送审(NOT_SENT_FOR_REVIEW)与草稿(DRAFT)保持可编辑
-        const editable = !distributable && state !== "HALTED" && state !== "IN_REVIEW";
-        versions.push({
-          id: `${track.track}:${(release.versionCodes || []).join("-") || versionString}`,
-          versionString,
-          state,
-          platform: "Android",
-          track: track.track,
-          versionCodes: release.versionCodes || [],
-          userFraction: release.userFraction || 0,
-          releaseNotes: release.releaseNotes || [],
-          editable,
-          distributable,
-          source: "google-play"
+        await discardEdit();
+
+        const tracks = tracksRes?.data?.tracks || [];
+        const prodTrack = tracks.find((item) => item?.track === "production");
+        const hasCandidateLiveRelease = (prodTrack?.releases || []).some(
+          (rel) => rel?.status === "completed" || rel?.status === "inProgress"
+        );
+        const [persisted, serving] = await Promise.all([
+          readGoogleReleaseState(resolvedPackageName),
+          hasCandidateLiveRelease
+            ? probeGoogleServingState(google, auth, resolvedPackageName)
+            : Promise.resolve(null)
+        ]);
+        if (
+          serving &&
+          serving.servingProductionCodes.size > 0 &&
+          persisted.submittedCodes.some((code) => serving.servingProductionCodes.has(code))
+        ) {
+          await writeGoogleReleaseState(resolvedPackageName, (prev) => ({
+            ...prev,
+            submittedCodes: prev.submittedCodes.filter((code) => !serving.servingProductionCodes.has(code))
+          }));
+        }
+
+        const versions = [];
+        for (const track of tracks) {
+          if (track.track !== "production") continue;
+          for (const release of track.releases || []) {
+            const versionString = googleMarketingVersion(release.name, release.versionCodes || []);
+            if (!versionString) continue;
+            let state = googleStateFromTrack(track.track, release.status);
+            if (
+              (state === "LIVE" || state === "IN_ROLLOUT") &&
+              !isProductionReleaseServing(release.versionCodes, serving, persisted)
+            ) {
+              const isSubmittedInReview =
+                !persisted.notSentForReview &&
+                (release.versionCodes || []).some((code) => persisted.submittedSet.has(String(code)));
+              state = isSubmittedInReview ? "IN_REVIEW" : "NOT_SENT_FOR_REVIEW";
+            }
+            const distributable = ["LIVE", "IN_ROLLOUT", "OPEN_TESTING", "CLOSED_TESTING", "INTERNAL_TESTING"].includes(state);
+            const editable = !distributable && state !== "HALTED" && state !== "IN_REVIEW";
+            versions.push({
+              id: `${track.track}:${(release.versionCodes || []).join("-") || versionString}`,
+              versionString,
+              state,
+              platform: "Android",
+              track: track.track,
+              versionCodes: release.versionCodes || [],
+              userFraction: release.userFraction || 0,
+              releaseNotes: release.releaseNotes || [],
+              editable,
+              distributable,
+              source: "google-play"
+            });
+          }
+        }
+
+        versions.sort((a, b) => {
+          const aIdx = TRACK_ORDER.indexOf(a.track || "");
+          const bIdx = TRACK_ORDER.indexOf(b.track || "");
+          if (aIdx !== bIdx) return aIdx - bIdx;
+          return String(b.versionString).localeCompare(String(a.versionString), undefined, { numeric: true });
         });
+
+        return { ok: true, versions };
       }
-    }
-
-    versions.sort((a, b) => {
-      const aIdx = TRACK_ORDER.indexOf(a.track || "");
-      const bIdx = TRACK_ORDER.indexOf(b.track || "");
-      if (aIdx !== bIdx) return aIdx - bIdx;
-      return String(b.versionString).localeCompare(String(a.versionString), undefined, { numeric: true });
-    });
-
-    return { ok: true, versions };
+    );
   } catch (err) {
-    const message =
-      err?.errors?.[0]?.message ||
-      err?.response?.data?.error?.message ||
-      err?.message ||
-      String(err);
-    return { ok: false, reason: `Google Play version list failed: ${message}` };
-  } finally {
-    releaseEdit();
+    return { ok: false, reason: `Google Play version list failed: ${googleErrorMessage(err)}` };
   }
 }
 
-/**
- * 列出 app 已上传的 App Bundle（最新 N 个，按 versionCode 倒序）。与 AS 的构建列表对应。
- * bundles.list 只返回 versionCode/sha256（无版本名/日期），交叉 tracks 的 release.name 尽量补版本名。
- * 顺带回传 isFirstSubmission（全轨道无已发布 release = draft app 首发，须去 Console 送审）。
- * @returns {Promise<{ ok:boolean, bundles?:{versionCode:number,name?:string}[], isFirstSubmission?:boolean, reason?:string }>}
- */
 export async function listGoogleBundles({ packageName, accountId, limit = 3 } = {}) {
-  const credential = await readSecret("google", "service-account", { accountId }).catch(() => null);
-  const serviceAccount = credential?.value || null;
   const resolvedPackageName = (packageName || "").trim();
-  if (!serviceAccount?.client_email || !serviceAccount?.private_key) {
-    return { ok: false, reason: "missing service-account credential", bundles: [] };
-  }
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app", bundles: [] };
   }
-  const google = getGoogleApis();
+  const cred = await readGoogleServiceAccount(accountId);
+  if (!cred.ok) {
+    return { ok: false, reason: cred.reason, bundles: [] };
+  }
 
-  const releaseEdit = await acquireGoogleEditLock(resolvedPackageName);
   try {
-    const auth = await authorizeGooglePublisher(google, serviceAccount);
-    const publisher = google.androidpublisher({ version: "v3", auth, timeout: GOOGLE_REQUEST_TIMEOUT_MS, retry: false });
-    const insertRes = await withGoogleRetry("edits.insert", () =>
-      publisher.edits.insert({ packageName: resolvedPackageName })
-    );
-    const editId = insertRes.data.id;
+    return await withGoogleEdit(
+      { packageName: resolvedPackageName, credentials: cred.serviceAccount, readOnly: true, retryInsert: true },
+      async ({ publisher, editId, discardEdit }) => {
+        const bundlesRes = await withGoogleRetry("bundles.list", () =>
+          publisher.edits.bundles.list({ packageName: resolvedPackageName, editId })
+        );
+        const tracksRes = await withGoogleRetry("tracks.list", () =>
+          publisher.edits.tracks.list({ packageName: resolvedPackageName, editId })
+        ).catch((err) => {
+          const status = err?.code || err?.response?.status;
+          if (status === 404) return { data: { tracks: [] } };
+          throw err;
+        });
+        await discardEdit();
 
-    // 读失败直接报错:曾吞成空,轨道读失败会被判成「从未发布(首发)」,把已上线应用的提交按钮禁掉
-    let bundlesRes;
-    let tracksRes;
-    try {
-      bundlesRes = await withGoogleRetry("bundles.list", () =>
-        publisher.edits.bundles.list({ packageName: resolvedPackageName, editId })
-      );
-      // 交叉 tracks 拿版本名（仅已挂 release 的 versionCode 有名字）；全新应用 404 视作空轨道
-      tracksRes = await withGoogleRetry("tracks.list", () =>
-        publisher.edits.tracks.list({ packageName: resolvedPackageName, editId })
-      ).catch((err) => {
-        const status = err?.code || err?.response?.status;
-        if (status === 404) return { data: { tracks: [] } };
-        throw err;
-      });
-    } catch (err) {
-      await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
-      throw err;
-    }
-    const nameByCode = new Map();
-    // 首发判定：仅非 internal 轨（production / beta / alpha / closed）有「非 draft 且带 versionCode」的 release，
-    // 才算已正式发布；仅发过 internal 测试轨的仍是 draft app，不能经 API 提审。
-    let hasPublishedRelease = false;
-    for (const track of tracksRes?.data?.tracks || []) {
-      const isReviewedTrack = track?.track !== "internal";
-      for (const release of track.releases || []) {
-        if (isReviewedTrack && release.status && release.status !== "draft" && (release.versionCodes?.length || 0) > 0) {
-          hasPublishedRelease = true;
+        const nameByCode = new Map();
+        let hasPublishedRelease = false;
+        for (const track of tracksRes?.data?.tracks || []) {
+          const isReviewedTrack = track?.track !== "internal";
+          for (const release of track.releases || []) {
+            if (isReviewedTrack && release.status && release.status !== "draft" && (release.versionCodes?.length || 0) > 0) {
+              hasPublishedRelease = true;
+            }
+            const nm = googleMarketingVersion(release.name, release.versionCodes || []);
+            for (const code of release.versionCodes || []) {
+              if (nm && !nameByCode.has(String(code))) nameByCode.set(String(code), nm);
+            }
+          }
         }
-        const nm = googleMarketingVersion(release.name, release.versionCodes || []);
-        for (const code of release.versionCodes || []) {
-          if (nm && !nameByCode.has(String(code))) nameByCode.set(String(code), nm);
+        const isFirstSubmission = !hasPublishedRelease;
+        const localNames = await readAabNameCache(resolvedPackageName).catch(() => ({}));
+        const bundles = (bundlesRes?.data?.bundles || [])
+          .map((b) => ({ versionCode: Number(b.versionCode) }))
+          .filter((b) => Number.isFinite(b.versionCode))
+          .sort((a, b) => b.versionCode - a.versionCode)
+          .slice(0, Math.max(1, limit))
+          .map((b) => {
+            const code = String(b.versionCode);
+            const nm = localNames[code] || nameByCode.get(code);
+            return nm && String(nm) !== code ? { ...b, name: String(nm) } : b;
+          });
+        const capture = {};
+        for (const [code, nm] of nameByCode) {
+          if (nm && !localNames[code] && String(nm) !== code) capture[code] = nm;
         }
+        await writeAabNames(resolvedPackageName, capture).catch(() => {});
+        return { ok: true, bundles, isFirstSubmission };
       }
-    }
-    const isFirstSubmission = !hasPublishedRelease;
-    // 读完即弃（read-only edit）
-    await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
-
-    // 版本名优先级:本地映射(经本客户端上传时从 manifest 解析,权威) → release 反推 → 无(前端显示 —)
-    const localNames = await readAabNameCache(resolvedPackageName).catch(() => ({}));
-    const bundles = (bundlesRes?.data?.bundles || [])
-      .map((b) => ({ versionCode: Number(b.versionCode) }))
-      .filter((b) => Number.isFinite(b.versionCode))
-      .sort((a, b) => b.versionCode - a.versionCode)
-      .slice(0, Math.max(1, limit))
-      .map((b) => {
-        const code = String(b.versionCode);
-        const nm = localNames[code] || nameByCode.get(code);
-        return nm && String(nm) !== code ? { ...b, name: String(nm) } : b;
-      });
-    // 反哺:release 反推到而本地映射缺的名字顺手记下——release 被替换后旧 code 名字不再丢失
-    const capture = {};
-    for (const [code, nm] of nameByCode) {
-      if (nm && !localNames[code] && String(nm) !== code) capture[code] = nm;
-    }
-    await writeAabNames(resolvedPackageName, capture).catch(() => {});
-    return { ok: true, bundles, isFirstSubmission };
+    );
   } catch (err) {
-    const message =
-      err?.errors?.[0]?.message || err?.response?.data?.error?.message || err?.message || String(err);
-    return { ok: false, reason: `Google Play bundle list failed: ${message}`, bundles: [] };
-  } finally {
-    releaseEdit();
+    return { ok: false, reason: `Google Play bundle list failed: ${googleErrorMessage(err)}`, bundles: [] };
   }
 }
 

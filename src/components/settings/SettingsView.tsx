@@ -59,6 +59,17 @@ export function SettingsView(props: SettingsViewProps) {
   const [aiTesting, setAiTesting] = useState(false);
   const [aiFeedback, setAiFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
+  const refreshKeyStatusForUrl = async (nextBaseUrl: string) => {
+    const api = window.releasy;
+    if (!api?.getAiConfig) return;
+    try {
+      const cfg = await api.getAiConfig({ baseUrl: nextBaseUrl });
+      if (cfg) setAiConfig(cfg);
+    } catch {
+      // ignore while typing incomplete URL
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     const api = window.releasy;
@@ -130,7 +141,7 @@ export function SettingsView(props: SettingsViewProps) {
         setTranslateErrors(Boolean(saved.config.translateErrors));
         setApiKeyInput("");
       }
-      const res = await api.testAiConfig();
+      const res = await api.testAiConfig({ baseUrl, model });
       if (res.ok) {
         setAiFeedback({
           kind: "ok",
@@ -259,7 +270,9 @@ export function SettingsView(props: SettingsViewProps) {
                 onClick={() => {
                   setBaseUrl(preset.baseUrl);
                   setModel(preset.model);
+                  setApiKeyInput("");
                   setAiFeedback(null);
+                  void refreshKeyStatusForUrl(preset.baseUrl);
                 }}
               >
                 {preset.label}
@@ -275,6 +288,7 @@ export function SettingsView(props: SettingsViewProps) {
                 value={baseUrl}
                 placeholder="https://api.openai.com/v1"
                 onChange={(e) => setBaseUrl(e.target.value)}
+                onBlur={(e) => void refreshKeyStatusForUrl(e.target.value)}
               />
             </label>
             <label>

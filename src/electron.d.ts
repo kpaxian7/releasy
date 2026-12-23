@@ -559,7 +559,7 @@ declare global {
         versionName?: string;
         reason?: string;
       }>;
-      getAiConfig: () => Promise<AiTranslationConfig>;
+      getAiConfig: (payload?: { baseUrl?: string }) => Promise<AiTranslationConfig>;
       saveAiConfig: (payload: {
         baseUrl?: string;
         model?: string;
@@ -567,7 +567,7 @@ declare global {
         clearApiKey?: boolean;
         translateErrors?: boolean;
       }) => Promise<AiTranslationSaveResult>;
-      testAiConfig: () => Promise<AiTranslationTestResult>;
+      testAiConfig: (payload?: { baseUrl?: string; model?: string }) => Promise<AiTranslationTestResult>;
     };
   }
 }

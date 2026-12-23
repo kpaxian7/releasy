@@ -1,11 +1,15 @@
 import fs from "node:fs/promises";
-import { google } from "googleapis";
+import { androidpublisher } from "@googleapis/androidpublisher";
+import { playdeveloperreporting } from "@googleapis/playdeveloperreporting";
+import { JWT } from "google-auth-library";
+import { GOOGLE_FIELD_LIMITS, sliceUnicode } from "../../../shared/limits.js";
 import {
   PLAY_SUPPORTED_LANGS,
   fromPlayLanguage,
   toPlayLanguage
 } from "../../../shared/locales.js";
 import { readJson, updateJson } from "../../services/storage.js";
+import { readSecret } from "../../services/vault.js";
 
 /**
  * 按包名串行化 Google Play 的 edit 操作。Google 对同一 app 只允许一个进行中的 edit：
@@ -234,7 +238,7 @@ export async function probeGoogleServingState(google, auth, packageName, { check
 
   const servingProductionCodes = new Set();
   const servingReviewedCodes = new Set();
-  let reportingStatus = "unavailable";
+  let reportingStatus;
 
   try {
     const reporting = google.playdeveloperreporting({ version: "v1beta1", auth });
@@ -330,10 +334,10 @@ export async function commitGoogleEdit(publisher, { packageName, editId }, { can
       return { ...result, changesNotSentForReview: true };
     }
     if (!isGoogleChangesInReviewError(err)) throw err;
-    // 界面按这个错误码换成本地化提示;其余展示路径也能读懂
     throw new Error(
       `${GOOGLE_CHANGES_IN_REVIEW}: this app already has changes in review, so nothing was submitted. ` +
-        "Wait for the review to finish, or cancel it in Play Console, then try again."
+        "Wait for the review to finish, or cancel it in Play Console, then try again.",
+      { cause: err }
     );
   }
 }
@@ -402,7 +406,7 @@ export function buildLocalizedReleaseNotes(
   if (primaryText) {
     const language = toPlayLanguage(primaryLocale);
     if (isSupported(language)) {
-      notes.push({ language, text: primaryText.slice(0, 500) });
+      notes.push({ language, text: sliceUnicode(primaryText, GOOGLE_FIELD_LIMITS.releaseNotes) });
       seen.add(language);
     }
   }
@@ -414,7 +418,7 @@ export function buildLocalizedReleaseNotes(
       if (!text) continue;
       const language = toPlayLanguage(code);
       if (seen.has(language) || !isSupported(language)) continue;
-      notes.push({ language, text: text.slice(0, 500) });
+      notes.push({ language, text: sliceUnicode(text, GOOGLE_FIELD_LIMITS.releaseNotes) });
       seen.add(language);
     }
   }
@@ -446,8 +450,145 @@ export async function fileExists(p) {
   }
 }
 
+const googleApis = {
+  androidpublisher,
+  playdeveloperreporting,
+  auth: { JWT }
+};
+
 export function getGoogleApis() {
-  return google;
+  return googleApis;
+}
+
+/**
+ * 读取 Google 服务账号凭据，明确区分「凭据未配置」与「钥匙串解密失败」（不静默吞掉解密异常）。
+ */
+export async function readGoogleServiceAccount(accountId, explicitCredentials) {
+  if (explicitCredentials) {
+    if (!explicitCredentials?.client_email || !explicitCredentials?.private_key) {
+      return { ok: false, code: "MISSING_CREDENTIALS", reason: "missing service-account credential" };
+    }
+    return { ok: true, serviceAccount: explicitCredentials };
+  }
+  let credential;
+  try {
+    credential = await readSecret("google", "service-account", { accountId });
+  } catch (err) {
+    return {
+      ok: false,
+      code: "VAULT_DECRYPT_FAILED",
+      reason: `Credential vault decryption failed: ${err?.message || String(err)}`
+    };
+  }
+  const serviceAccount = credential?.value || null;
+  if (!serviceAccount?.client_email || !serviceAccount?.private_key) {
+    return { ok: false, code: "MISSING_CREDENTIALS", reason: "missing service-account credential" };
+  }
+  return { ok: true, serviceAccount };
+}
+
+/**
+ * Google Play Edit 事务统一生命周期包装器：
+ * 「按包名加锁 → JWT 授权 → edits.insert → 执行业务回调 → 只读或异常时自动 edits.delete → finally 解锁」。
+ */
+export async function withGoogleEdit(
+  {
+    packageName,
+    accountId,
+    credentials,
+    readOnly = false,
+    retryInsert = false,
+    logs = [],
+    publisherOverride
+  },
+  fn
+) {
+  const resolvedPackageName = String(packageName || "").trim();
+  if (!resolvedPackageName) {
+    throw new Error("missing packageName / selected app");
+  }
+  let serviceAccount = credentials || null;
+  if (!serviceAccount && !publisherOverride) {
+    const cred = await readGoogleServiceAccount(accountId);
+    if (!cred.ok) {
+      const err = new Error(cred.reason);
+      err.code = cred.code;
+      throw err;
+    }
+    serviceAccount = cred.serviceAccount;
+  }
+
+  const releaseLock = await acquireGoogleEditLock(resolvedPackageName);
+  let publisher = publisherOverride || null;
+  let editId = "";
+  let finalized = false;
+  const markFinalized = () => {
+    finalized = true;
+  };
+  const discardEdit = async () => {
+    if (publisher && editId && !finalized) {
+      finalized = true;
+      await publisher.edits.delete({ packageName: resolvedPackageName, editId }).catch(() => {});
+    }
+  };
+
+  try {
+    const google = getGoogleApis();
+    let auth = null;
+    if (!publisher) {
+      auth = await authorizeGooglePublisher(google, serviceAccount);
+      if (serviceAccount?.client_email) {
+        logs.push(`Authorized as ${serviceAccount.client_email}.`);
+      }
+      publisher = google.androidpublisher({
+        version: "v3",
+        auth,
+        timeout: GOOGLE_REQUEST_TIMEOUT_MS,
+        retry: false
+      });
+    }
+    const insertCall = () => publisher.edits.insert({ packageName: resolvedPackageName });
+    const insertRes = retryInsert
+      ? await withGoogleRetry("edits.insert", insertCall, { logs })
+      : await insertCall();
+    editId = insertRes.data.id;
+    logs.push(readOnly ? `Opened read-only edit ${editId} for ${resolvedPackageName}.` : `Opened edit ${editId}.`);
+
+    const commit = async (commitOpts = {}) => {
+      const res = await commitGoogleEdit(
+        publisher,
+        { packageName: resolvedPackageName, editId },
+        commitOpts
+      );
+      finalized = true;
+      logs.push(`Committed edit ${res?.data?.id || editId}.`);
+      return res;
+    };
+
+    const result = await fn({
+      google,
+      auth,
+      publisher,
+      editId,
+      packageName: resolvedPackageName,
+      serviceAccount,
+      logs,
+      commit,
+      discardEdit,
+      markFinalized
+    });
+
+    if (readOnly && !finalized) {
+      await discardEdit();
+      logs.push(`Discarded read-only edit ${editId}.`);
+    }
+    return result;
+  } catch (err) {
+    await discardEdit();
+    throw err;
+  } finally {
+    releaseLock();
+  }
 }
 
 /**
@@ -477,7 +618,7 @@ export function pickTrackRelease(tracks = [], trackId, versionCodes = []) {
   if (!selectedTrack) return { track: null, release: null };
   const releases = selectedTrack.releases || [];
   const hasCodes = Array.isArray(versionCodes) && versionCodes.length > 0;
-  let release = null;
+  let release;
   if (hasCodes) {
     // 精确匹配构建;匹配不到时不拿别的 release 的说明顶替
     release = releases.find((item) => sameVersionCodes(item.versionCodes || [], versionCodes)) || null;

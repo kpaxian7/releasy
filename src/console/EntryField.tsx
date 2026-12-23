@@ -11,7 +11,7 @@ import {
 } from "./unified";
 
 /**
- * Entry 条目组件（spec §3）：一条审核信息，组件内同时容纳两端内容。
+ * Entry 条目组件：一条审核信息，组件内同时容纳两端内容。
  * 双端字段恒展示两行（App Store / Google Play 各一行），右上角一个 lock 按钮：
  *   - 锁定（数据上「两端一致」/ !split）：改任一行镜像写两端（target="sync"）；
  *   - 解锁（分端 / split）：两行各写各端，互不影响；
@@ -27,7 +27,7 @@ interface EntryFieldProps {
   mode: BindingMode;
   locale: string;
   split: boolean;
-  /** 当前语言待翻译 → 空值显示占位文案（spec §4.1） */
+  /** 当前语言待翻译 → 空值显示占位文案 */
   pendingLocale?: boolean;
   readOnly?: boolean;
   /** 按端只读（该端选中的版本不可编辑时,条目里该端的行为只读态） */

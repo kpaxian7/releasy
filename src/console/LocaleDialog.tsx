@@ -7,7 +7,7 @@ import type { LocaleStatus } from "./bindings";
 import { useBackdropDismiss } from "../components/shared/useBackdropDismiss";
 
 /**
- * 管理语言弹窗（spec §4.2，全局唯一）：
+ * 管理语言弹窗（全局唯一）：
  * 上半区已添加（每行含三步骤完成度，主语言不可删），下半区搜索 + 语言池 chips。
  */
 

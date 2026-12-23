@@ -1,3 +1,4 @@
+import { APPLE_FIELD_LIMITS } from "../../../shared/limits.js";
 import {
   ASC_BASE_URL,
   appleError,
@@ -9,26 +10,18 @@ import {
   createAppStoreConnectToken,
   findLocalizationByLocalCode,
   fromAppleLocale,
-  imageAssetFrom,
   imageAssetUrl,
-  imageAssetUrlFromResource,
-  includedById,
   isAlreadyExistsConflict,
   isCreateRelationshipBlocked,
-  isUnsupportedQueryParam,
   pickBuildIconUrl,
   pickLocalization,
-  putScreenshotChunks,
   readAppleApiCredentials,
-  relatedIconUrl,
-  relationshipItems,
-  sleep,
   stringAttr,
   toAppleLocale,
   withoutNull,
   withoutUndefined
 } from "./client.js";
-import { APPLE_DISTRIBUTABLE_STATES, APPLE_EDITABLE_STATES } from "./apps.js";
+import { APPLE_EDITABLE_STATES } from "./apps.js";
 import { sortActiveBuilds } from "./builds.js";
 
 const SCREENSHOT_MAX_DIM = 1200;
@@ -68,7 +61,7 @@ async function readVersionScreenshotAssets({ token, versionLocalizations, primar
     const locId = localization?.id;
     const locale = localization?.attributes?.locale;
     if (!locId) return results;
-    let sets = [];
+    let sets;
     try {
       const setsUrl = new URL(
         `/v1/appStoreVersionLocalizations/${locId}/appScreenshotSets`,
@@ -125,7 +118,7 @@ async function readVersionPreviewAssets({ token, versionLocalizations, primaryLo
     const locId = localization?.id;
     const locale = localization?.attributes?.locale;
     if (!locId) return results;
-    let sets = [];
+    let sets;
     try {
       const setsUrl = new URL(
         `/v1/appStoreVersionLocalizations/${locId}/appPreviewSets`,
@@ -594,8 +587,8 @@ async function upsertAppInfoLocalization({ token, appInfoId, existing, localCode
   const locale = found?.attributes?.locale || toAppleLocale(localCode);
   const remote = found?.attributes || {};
   const attributes = withoutUndefined({
-    name: stringAttr(localeData.appName, 30),
-    subtitle: clearableAttr(localeData.subtitle, remote.subtitle, 30),
+    name: stringAttr(localeData.appName, APPLE_FIELD_LIMITS.appName),
+    subtitle: clearableAttr(localeData.subtitle, remote.subtitle, APPLE_FIELD_LIMITS.subtitle),
     privacyPolicyUrl: stringAttr(localeData.privacyUrl),
     // 界面没有这个字段的入口,本地值只是载入时的快照:线上已有值就不写(有人在 ASC 网页改过也不会被改回),
     // 线上为空时才补(新增语言沿用主语言的值);本地为空不清线上
@@ -770,14 +763,14 @@ export async function upsertVersionLocalization({
   const marketingUrl = localeData.websiteUrl !== undefined ? localeData.websiteUrl : metadata?.websiteUrl;
   const supportUrl = localeData.supportUrl !== undefined ? localeData.supportUrl : metadata?.supportUrl;
   // 分区同步:"basic" 不带 whatsNew,"releaseNotes" 只带 whatsNew;首个版本一律不带(见 isFirstAppleVersion)
-  const whatsNew = skipWhatsNew ? undefined : stringAttr(localeData.releaseNotes, 4000);
+  const whatsNew = skipWhatsNew ? undefined : stringAttr(localeData.releaseNotes, APPLE_FIELD_LIMITS.releaseNotes);
   const attributes = withoutUndefined(
     section === "releaseNotes"
       ? { whatsNew }
       : {
-          description: stringAttr(localeData.description, 4000),
-          keywords: stringAttr(localeData.keywords, 100),
-          promotionalText: clearableAttr(promotionalText, remote.promotionalText, 170),
+          description: stringAttr(localeData.description, APPLE_FIELD_LIMITS.description),
+          keywords: stringAttr(localeData.keywords, APPLE_FIELD_LIMITS.keywords),
+          promotionalText: clearableAttr(promotionalText, remote.promotionalText, APPLE_FIELD_LIMITS.promotionalText),
           marketingUrl: clearableAttr(marketingUrl || "", remote.marketingUrl),
           supportUrl: stringAttr(supportUrl),
           ...(section === "basic" ? {} : { whatsNew })
@@ -1004,6 +997,41 @@ export async function pushAppleMetadata({ appleId, appStoreVersionId, metadata, 
           const reason = `Localization ${localCode} push failed: ${err?.message || String(err)}`;
           logs.push(reason);
           localePartials.push(reason);
+        }
+      }
+    }
+
+    // 删除用户在本地明确移除的远端本地化（主语言受保护不删；仅在非 releaseNotes 分区同步时执行）
+    if (touchAppInfo && Array.isArray(metadata.removedLocales) && metadata.removedLocales.length > 0) {
+      const primaryApple = toAppleLocale(primaryCode).toLowerCase();
+      const activeAppleLocales = new Set([
+        primaryApple,
+        ...Object.keys(metadata.translations || {}).map((code) => toAppleLocale(code).toLowerCase())
+      ]);
+      for (const removedCode of metadata.removedLocales) {
+        const targetApple = toAppleLocale(removedCode).toLowerCase();
+        if (!removedCode || activeAppleLocales.has(targetApple)) continue;
+        const foundVer = findLocalizationByLocalCode(versionLocalizations, removedCode);
+        if (foundVer?.id) {
+          try {
+            await ascDelete(`${ASC_BASE_URL}/v1/appStoreVersionLocalizations/${foundVer.id}`, token);
+            logs.push(`Deleted App Store version localization ${foundVer.attributes?.locale || removedCode}.`);
+          } catch (err) {
+            const reason = `Delete version localization ${removedCode} failed: ${err?.message || String(err)}`;
+            logs.push(reason);
+            localePartials.push(reason);
+          }
+        }
+        if (appInfoId) {
+          const foundInfo = findLocalizationByLocalCode(appInfoLocalizations, removedCode);
+          if (foundInfo?.id) {
+            try {
+              await ascDelete(`${ASC_BASE_URL}/v1/appInfoLocalizations/${foundInfo.id}`, token);
+              logs.push(`Deleted App Store app info localization ${foundInfo.attributes?.locale || removedCode}.`);
+            } catch (err) {
+              logs.push(`App info localization ${removedCode} delete skipped: ${err?.message || String(err)}.`);
+            }
+          }
         }
       }
     }

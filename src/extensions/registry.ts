@@ -3,15 +3,14 @@ import type { MetadataPair } from "../console/unified";
 import type { StoreKind } from "../types";
 
 /**
- * Open-Core 工作台插件扩展点注册表：
- * Apache-2.0 开源核心保持零商业耦合；外部或商业版（如 Releasy Pro 的 ASO 优化建议、商店截图工坊）
- * 可在应用启动入口通过 registerWorkbenchExtension 挂载可选能力面板，无需侵入核心四步发布组件。
+ * 工作台通用扩展插槽注册表：
+ * 核心保持中立，外部扩展或可选插件可在应用入口通过 registerWorkbenchExtension 向四步工作台挂载附加面板。
  */
 export type WorkbenchExtensionSlot =
-  | "step1:aso-advisor"
-  | "step2:notes-assistant"
-  | "step3:graphics-studio"
-  | "step4:preflight-extra";
+  | "step1:extra"
+  | "step2:extra"
+  | "step3:extra"
+  | "step4:extra";
 
 export interface WorkbenchExtensionContext {
   activeLocale: string;
@@ -28,11 +27,26 @@ export interface WorkbenchExtension {
 }
 
 const registry = new Map<string, WorkbenchExtension>();
+const listeners = new Set<() => void>();
+
+function notifyListeners() {
+  for (const listener of listeners) listener();
+}
 
 export function registerWorkbenchExtension(extension: WorkbenchExtension): () => void {
   registry.set(extension.id, extension);
+  notifyListeners();
   return () => {
-    registry.delete(extension.id);
+    if (registry.delete(extension.id)) {
+      notifyListeners();
+    }
+  };
+}
+
+export function subscribeWorkbenchExtensions(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
   };
 }
 

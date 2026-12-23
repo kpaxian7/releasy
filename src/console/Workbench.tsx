@@ -4,7 +4,7 @@ import { useT, type TranslationKey } from "../i18n";
 import { bindingDisplay, type AppBinding } from "./bindings";
 
 /**
- * 统一工作台主区（spec §2）：页头（发布版本 + 双端版本徽标）+ 4 步页签 + 步骤面板。
+ * 统一工作台主区：页头（发布版本 + 双端版本徽标）+ 4 步页签 + 步骤面板。
  * 两端各自独立选版本（侧边栏 ReleaseRail 的 switch 切换列表）;
  * 页头同时显示两端当前选中的版本,主区左黑右米白、无第二层侧栏。
  */

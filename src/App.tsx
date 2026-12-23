@@ -1,5 +1,6 @@
 import { Check, CircleAlert, RefreshCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { defaultReviewDetail } from "./constants";
 import { applyTheme, DEFAULT_THEME, normalizeTheme, type ThemeMode } from "./app/theme";
 import { useAppBindings } from "./app/useAppBindings";
 import { useArtifactBuilds } from "./app/useArtifactBuilds";
@@ -32,6 +33,7 @@ import { Step3Screenshots } from "./console/Step3Screenshots";
 import { Step4Submit } from "./console/Step4Submit";
 import { Workbench } from "./console/Workbench";
 import { WorkbenchSyncOverlay } from "./console/WorkbenchSyncOverlay";
+import { ExtensionSlot } from "./extensions/ExtensionSlot";
 import { DEFAULT_UI_LANGUAGE, I18nProvider, useT, type UiLanguage } from "./i18n";
 import type { StoreKind } from "./types";
 
@@ -372,6 +374,24 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                         onEntryChange={locales.handleEntryChange}
                         onToggleSplit={locales.handleToggleSplit}
                         onMetaPatch={updateMetadata}
+                         appleReviewDetail={deploy.apple.reviewDetail}
+                        onAppleReviewDetailChange={(patch) =>
+                          updateDeploy("apple", {
+                            reviewDetail: { ...(deploy.apple.reviewDetail || defaultReviewDetail), ...patch },
+                            reviewDetailDirty: true
+                          })
+                        }
+                        extensionSlot={
+                          <ExtensionSlot
+                            slot="step1:extra"
+                            context={{
+                              activeLocale: consoleUi.activeLocale,
+                              presentStores: ucPresentStores,
+                              pair: metadataPair,
+                              readOnly: ucReadOnly
+                            }}
+                          />
+                        }
                         unsynced={metadataSync.ucUnsyncedBasic}
                         busy={
                           metadataSync.metaSyncing ||
@@ -405,6 +425,17 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                         }
                         onEntryChange={locales.handleEntryChange}
                         onToggleSplit={locales.handleToggleSplit}
+                        extensionSlot={
+                          <ExtensionSlot
+                            slot="step2:extra"
+                            context={{
+                              activeLocale: consoleUi.activeLocale,
+                              presentStores: ucPresentStores,
+                              pair: metadataPair,
+                              readOnly: ucReadOnly
+                            }}
+                          />
+                        }
                         onPrev={() => setUnifiedStep(1)}
                         unsynced={metadataSync.ucUnsyncedNotes}
                         busy={
@@ -448,6 +479,17 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                             onToggleRemoteDelete={screenshots.toggleRemoteDelete}
                             pendingRemoteOrders={pendingRemoteOrders}
                             onStageRemoteOrder={screenshots.stageRemoteOrder}
+                            extensionSlot={
+                              <ExtensionSlot
+                                slot="step3:extra"
+                                context={{
+                                  activeLocale: consoleUi.activeLocale,
+                                  presentStores: ucPresentStores,
+                                  pair: metadataPair,
+                                  readOnly: ucReadOnly
+                                }}
+                              />
+                            }
                             onSyncCloud={() => void screenshots.ucShotsSyncCloud(shotsStore)}
                             onPrev={() => setUnifiedStep(2)}
                             onNext={() => setUnifiedStep(4)}
@@ -497,6 +539,17 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                             window.open("https://play.google.com/console", "_blank", "noreferrer")
                           }
                           lockedInfo={ucLockedInfo}
+                          extensionSlot={
+                            <ExtensionSlot
+                              slot="step4:extra"
+                              context={{
+                                activeLocale: consoleUi.activeLocale,
+                                presentStores: ucPresentStores,
+                                pair: metadataPair,
+                                readOnly: ucReadOnly
+                              }}
+                            />
+                          }
                           onPrev={() => setUnifiedStep(3)}
                         />
                         {artifactBuilds.complianceBuild ? (

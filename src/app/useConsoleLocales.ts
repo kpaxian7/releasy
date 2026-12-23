@@ -408,7 +408,8 @@ export function useConsoleLocales({
         [store]: {
           ...meta,
           translations: { ...meta.translations, [code]: seed },
-          availableLanguages: available.includes(code) ? available : [...available, code]
+          availableLanguages: available.includes(code) ? available : [...available, code],
+          removedLocales: (meta.removedLocales || []).filter((item) => item !== code)
         }
       };
     });
@@ -420,12 +421,14 @@ export function useConsoleLocales({
       if (code === meta.defaultLocale) return current;
       const translations = { ...meta.translations };
       delete translations[code];
+      const nextRemoved = Array.from(new Set([...(meta.removedLocales || []), code]));
       return {
         ...current,
         [store]: {
           ...meta,
           translations,
-          availableLanguages: (meta.availableLanguages || []).filter((item) => item !== code)
+          availableLanguages: (meta.availableLanguages || []).filter((item) => item !== code),
+          removedLocales: nextRemoved
         }
       };
     });

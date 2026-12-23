@@ -15,6 +15,15 @@ const AI_VAULT_KEY = "ai-translation-key";
 export const DEFAULT_AI_BASE_URL = "https://api.openai.com/v1";
 export const DEFAULT_AI_MODEL = "gpt-4o-mini";
 
+export function isLoopbackBaseUrl(baseUrl) {
+  try {
+    const { hostname } = new URL(baseUrl);
+    return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1" || hostname === "[::1]";
+  } catch {
+    return false;
+  }
+}
+
 export function normalizeBaseUrl(raw) {
   let trimmed = String(raw || "").trim();
   if (!trimmed) return DEFAULT_AI_BASE_URL;
@@ -28,8 +37,8 @@ export function normalizeBaseUrl(raw) {
   } catch {
     throw new Error(
       msg(
-        "Base URL 格式不正确，请填写完整的 http:// 或 https:// 地址",
-        "Invalid Base URL format; enter a full http:// or https:// URL"
+        "Base URL 格式不正确，请填写完整的 https://（或本机 http://127.0.0.1）地址",
+        "Invalid Base URL format; enter a full https:// (or local http://127.0.0.1) URL"
       )
     );
   }
@@ -38,15 +47,23 @@ export function normalizeBaseUrl(raw) {
       msg(`不支持的协议：${parsed.protocol}`, `Unsupported URL protocol: ${parsed.protocol}`)
     );
   }
+  // 禁止向非本机明文 http:// 端点发送 API Key
+  if (parsed.protocol === "http:" && !isLoopbackBaseUrl(trimmed)) {
+    throw new Error(
+      msg(
+        "非本机 AI 接口必须使用 https:// 加密连接，以防明文泄露 API Key",
+        "Remote AI endpoints must use https:// to prevent sending your API Key in plaintext"
+      )
+    );
+  }
   return trimmed;
 }
 
-export function isLoopbackBaseUrl(baseUrl) {
+export function baseUrlOrigin(baseUrl) {
   try {
-    const { hostname } = new URL(baseUrl);
-    return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1" || hostname === "[::1]";
+    return new URL(normalizeBaseUrl(baseUrl)).origin.toLowerCase();
   } catch {
-    return false;
+    return "";
   }
 }
 
@@ -71,46 +88,81 @@ async function readStoredMeta() {
   return { baseUrl, model, translateErrors };
 }
 
-async function readStoredKey() {
+/**
+ * 按服务商 origin 隔离读取密钥：
+ * - 新结构：{ keysByOrigin: { "https://api.openai.com": "sk-..." } }
+ * - 兼容旧结构：{ apiKey: "sk-..." } 仅归属于当时已保存的 storedBaseUrl origin，绝不跨域名发送给其他预设服务商。
+ */
+async function readKeysByOrigin(storedBaseUrl, storage) {
   try {
-    const secret = await readSecret(AI_VAULT_STORE, AI_VAULT_KEY);
-    const key = typeof secret?.value?.apiKey === "string" ? secret.value.apiKey.trim() : "";
-    return key;
+    const secret = await readSecret(AI_VAULT_STORE, AI_VAULT_KEY, { storage });
+    const val = secret?.value;
+    if (!val || typeof val !== "object") return {};
+    if (val.keysByOrigin && typeof val.keysByOrigin === "object") {
+      return { ...val.keysByOrigin };
+    }
+    if (typeof val.apiKey === "string" && val.apiKey.trim()) {
+      const origin = baseUrlOrigin(storedBaseUrl);
+      return origin ? { [origin]: val.apiKey.trim() } : {};
+    }
+    return {};
   } catch {
-    return "";
+    return {};
   }
 }
 
-/** 仅供主进程内部翻译适配器读取真实密钥，绝不直接暴露给渲染进程。 */
-export async function readAiTranslationRuntime() {
-  const { baseUrl, model, translateErrors } = await readStoredMeta();
-  const apiKey = await readStoredKey();
+/** 仅供主进程内部翻译适配器读取真实密钥，严格按目标 baseUrl origin 匹配，绝不跨服务商混用密钥。 */
+export async function readAiTranslationRuntime(override = {}) {
+  const stored = await readStoredMeta();
+  let baseUrl = stored.baseUrl;
+  if (override.baseUrl !== undefined) {
+    baseUrl = normalizeBaseUrl(override.baseUrl);
+  }
+  const model =
+    override.model !== undefined && String(override.model || "").trim()
+      ? String(override.model).trim()
+      : stored.model;
+  const origin = baseUrlOrigin(baseUrl);
+  const keysByOrigin = await readKeysByOrigin(stored.baseUrl, override.storage);
+  const apiKey = origin && typeof keysByOrigin[origin] === "string" ? keysByOrigin[origin].trim() : "";
   const configured = Boolean(baseUrl && model && (apiKey || isLoopbackBaseUrl(baseUrl)));
-  return { baseUrl, model, apiKey, configured, translateErrors };
+  return { baseUrl, model, apiKey, configured, translateErrors: stored.translateErrors };
 }
 
-/** 返回渲染层可安全展示的脱敏配置。 */
-export async function getAiTranslationConfig() {
-  const { baseUrl, model, apiKey, configured, translateErrors } = await readAiTranslationRuntime();
+/** 返回渲染层可安全展示的脱敏配置；支持传入 baseUrl 以查询对应服务商域名下是否已保存专属密钥。 */
+export async function getAiTranslationConfig(payload = {}) {
+  const stored = await readStoredMeta();
+  let targetBaseUrl = stored.baseUrl;
+  if (typeof payload?.baseUrl === "string" && payload.baseUrl.trim()) {
+    try {
+      targetBaseUrl = normalizeBaseUrl(payload.baseUrl);
+    } catch {
+      targetBaseUrl = payload.baseUrl.trim();
+    }
+  }
+  const origin = baseUrlOrigin(targetBaseUrl);
+  const keysByOrigin = await readKeysByOrigin(stored.baseUrl, payload.storage);
+  const apiKey = origin && typeof keysByOrigin[origin] === "string" ? keysByOrigin[origin].trim() : "";
+  const configured = Boolean(targetBaseUrl && stored.model && (apiKey || isLoopbackBaseUrl(targetBaseUrl)));
   return {
-    baseUrl,
-    model,
+    baseUrl: targetBaseUrl,
+    model: stored.model,
     hasApiKey: Boolean(apiKey),
     apiKeyPreview: maskApiKey(apiKey),
     configured,
-    encryptionAvailable: isStrongEncryptionAvailable(),
-    encryptionBackend: getEncryptionBackend(),
-    translateErrors
+    encryptionAvailable: isStrongEncryptionAvailable(payload.storage),
+    encryptionBackend: getEncryptionBackend(payload.storage),
+    translateErrors: stored.translateErrors
   };
 }
 
-/** 保存 AI 翻译配置；支持部分字段更新，apiKey 为空且未传 clearApiKey 时保留已保存的密钥。 */
+/** 保存 AI 翻译配置；API Key 严格绑定到当前 baseUrl 的 origin，clearApiKey 仅清除当前 origin 的密钥。 */
 export async function saveAiTranslationConfig(payload = {}) {
   const stored = await readStoredMeta();
   let baseUrl;
   try {
     baseUrl =
-      payload.baseUrl !== undefined ? normalizeBaseUrl(payload.baseUrl) : stored.baseUrl;
+      payload.baseUrl !== undefined ? normalizeBaseUrl(payload.baseUrl) : normalizeBaseUrl(stored.baseUrl);
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : String(err) };
   }
@@ -130,24 +182,44 @@ export async function saveAiTranslationConfig(payload = {}) {
   const translateErrors =
     payload.translateErrors !== undefined ? Boolean(payload.translateErrors) : stored.translateErrors;
 
-  await writeJson(AI_CONFIG_FILE, { baseUrl, model, translateErrors });
+  const origin = baseUrlOrigin(baseUrl);
+  const keysByOrigin = await readKeysByOrigin(stored.baseUrl, payload.storage);
 
   if (payload.clearApiKey) {
-    await deleteSecret(AI_VAULT_STORE, AI_VAULT_KEY);
+    if (origin) delete keysByOrigin[origin];
+    if (Object.keys(keysByOrigin).length === 0) {
+      await deleteSecret(AI_VAULT_STORE, AI_VAULT_KEY);
+    } else {
+      try {
+        await saveSecret(
+          AI_VAULT_STORE,
+          AI_VAULT_KEY,
+          { keysByOrigin },
+          { label: "AI Translation API Keys", detail: `${Object.keys(keysByOrigin).length} provider(s)` },
+          { storage: payload.storage }
+        );
+      } catch (err) {
+        return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+      }
+    }
   } else if (typeof payload.apiKey === "string" && payload.apiKey.trim()) {
     const nextKey = payload.apiKey.trim();
+    if (origin) keysByOrigin[origin] = nextKey;
     try {
       await saveSecret(
         AI_VAULT_STORE,
         AI_VAULT_KEY,
-        { apiKey: nextKey },
-        { label: "AI Translation API Key", detail: maskApiKey(nextKey) }
+        { keysByOrigin },
+        { label: "AI Translation API Keys", detail: `${origin}: ${maskApiKey(nextKey)}` },
+        { storage: payload.storage }
       );
     } catch (err) {
       return { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }
   }
 
-  const config = await getAiTranslationConfig();
+  await writeJson(AI_CONFIG_FILE, { baseUrl, model, translateErrors });
+
+  const config = await getAiTranslationConfig({ baseUrl, storage: payload.storage });
   return { ok: true, config };
 }

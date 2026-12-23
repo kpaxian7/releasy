@@ -5,7 +5,7 @@ import type { LocaleStatus } from "./bindings";
 import { localeNameOf } from "./LocaleDialog";
 
 /**
- * 本地化栏（spec §4.1）：语言 chips（主语言「主」/ 待翻译 ◌ / 已翻译无角标）+ 翻译全部 + 管理语言。
+ * 本地化栏：语言 chips（主语言「主」/ 待翻译 ◌ / 已翻译无角标）+ 翻译全部 + 管理语言。
  * 主语言恒定最左；最多 5 个按钮，超出则第 5 个为聚合按钮（hover 弹出其余语言）。
  * 点击 chip 全局切换当前编辑语言。
  */

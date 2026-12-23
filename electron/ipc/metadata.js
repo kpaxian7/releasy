@@ -11,19 +11,23 @@ import {
   pushGoogleMetadata
 } from "../adapters/google/index.js";
 import {
-  FORBIDDEN_KEYS,
   errorMessage,
   loadAccountAppCache,
   resolveAccountId,
   saveAccountAppCache
 } from "../services/appCache.js";
-import { readJson, updateJson } from "../services/storage.js";
-import { authorizeFilePath, handleIpc } from "./security.js";
-
-const DRAFTS_FILE = "metadata-drafts.json";
+import {
+  clearDraftEntriesByPrefix,
+  clearDraftEntry,
+  getDraftEntry,
+  saveDraftEntry
+} from "../services/drafts.js";
+import { handleIpc } from "./security.js";
 
 export function registerMetadataIpc() {
-  handleIpc("store:app-cache", async () => loadAccountAppCache());
+  handleIpc("store:app-cache", async () => loadAccountAppCache(), {
+    onError: () => ({})
+  });
 
   handleIpc("store:list-apps", async (_event, payload) => {
     const store = payload?.store === "apple" ? "apple" : "google";
@@ -163,58 +167,22 @@ export function registerMetadataIpc() {
     });
   });
 
-  handleIpc("metadata:save-draft", async (_event, payload) => {
-    const key = String(payload?.key || "").trim();
-    if (!key || FORBIDDEN_KEYS.has(key)) return { ok: false, reason: "invalid draft key" };
-    // 若保存的是截图队列草稿，把其中已在当前会话验证过的路径同步留存在授权集合中
-    if (key.startsWith("shots:") && Array.isArray(payload?.data)) {
-      for (const shot of payload.data) {
-        if (typeof shot?.filePath === "string" && shot.filePath.trim()) {
-          authorizeFilePath(shot.filePath);
-        }
-      }
-    }
-    const savedAt = new Date().toISOString();
-    await updateJson(DRAFTS_FILE, {}, (drafts) => {
-      drafts[key] = { data: payload?.data ?? null, savedAt };
-      return drafts;
-    });
-    return { ok: true, savedAt };
-  });
+  // 注意：save-draft 绝不调用 authorizeFilePath，渲染层写入任何草稿内容都无法绕过主进程文件路径白名单
+  handleIpc("metadata:save-draft", async (_event, payload) =>
+    saveDraftEntry(payload?.key, payload?.data)
+  );
 
-  handleIpc("metadata:get-draft", async (_event, payload) => {
-    const key = String(payload?.key || "").trim();
-    if (!key || FORBIDDEN_KEYS.has(key)) return null;
-    const drafts = await readJson(DRAFTS_FILE, {});
-    return Object.hasOwn(drafts, key) ? drafts[key] || null : null;
-  });
+  handleIpc(
+    "metadata:get-draft",
+    async (_event, payload) => getDraftEntry(payload?.key),
+    { onError: () => null }
+  );
 
-  handleIpc("metadata:clear-draft", async (_event, payload) => {
-    const key = String(payload?.key || "").trim();
-    if (!key || FORBIDDEN_KEYS.has(key)) return { ok: false, reason: "invalid draft key" };
-    await updateJson(DRAFTS_FILE, {}, (drafts) => {
-      if (!Object.hasOwn(drafts, key)) return undefined;
-      delete drafts[key];
-      return drafts;
-    });
-    return { ok: true };
-  });
+  handleIpc("metadata:clear-draft", async (_event, payload) =>
+    clearDraftEntry(payload?.key)
+  );
 
-  handleIpc("metadata:clear-drafts-by-prefix", async (_event, payload) => {
-    const prefixes = Array.isArray(payload?.prefixes)
-      ? payload.prefixes.map((item) => String(item || "").trim()).filter(Boolean)
-      : [];
-    if (prefixes.length === 0) return { ok: false, reason: "missing prefixes", removed: 0 };
-    let removed = 0;
-    await updateJson(DRAFTS_FILE, {}, (drafts) => {
-      for (const key of Object.keys(drafts)) {
-        if (prefixes.some((prefix) => key.startsWith(prefix))) {
-          delete drafts[key];
-          removed += 1;
-        }
-      }
-      return removed > 0 ? drafts : undefined;
-    });
-    return { ok: true, removed };
-  });
+  handleIpc("metadata:clear-drafts-by-prefix", async (_event, payload) =>
+    clearDraftEntriesByPrefix(payload?.prefixes)
+  );
 }

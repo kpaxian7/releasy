@@ -28,10 +28,21 @@
 - [x] **沙盒与 IPC 边界加固**：`BrowserWindow` 显式开启 `sandbox: true`；`electron/ipc/security.js` 统一校验 `event.senderFrame` 来源、捕获未处理异常，并对所有文件读取/上传 IPC 实施本机路径授权白名单拦截
 - [x] **CSP 与 AI 隐私默认保护**：`img-src` 收窄至 Apple / Google 官方图标截图 CDN；原始商店报错的 AI 翻译默认关闭（支持在设置中显式开启或在报错弹窗手动点击翻译）
 
-### 跨进程收敛与自动化测试
-- [x] 收敛单一语种注册表 `shared/locales.js`（统一 Apple、Google 语种映射与中英文显示名），`googleapis` 改为静态导入，主进程用户提示支持中英双语
-- [x] 建立 Open-Core 工作台插件扩展点注册表 `src/extensions/registry.ts`
-- [x] 新增 `node:test` 单元测试集（覆盖 ZIP/ZIP64、XML/二进制 Plist、AAB Protobuf Manifest、PNG 去透明通道与色彩块保留、JPEG 尺寸、ES256 JWT、Linux 密钥环检查、Fail-Closed 账号解析与文件路径白名单），并升级沙盒 Preload 冒烟测试
+### 跨进程收敛、深度安全加固与自动化测试
+- [x] 收敛单一语种注册表 `shared/locales.js` 与单一 Unicode 码点字段上限/安全裁剪模块 `shared/limits.js`（统一 Apple / Google 标题 30 码点上限，杜绝 UTF-16 截断孤立代理项）
+- [x] 升级 `electron` 45 与 `vite` 6.4（消除全部 `npm audit` 漏洞），并将 196 MB `googleapis` 单体包替换为轻量子包 `@googleapis/androidpublisher` + `@googleapis/playdeveloperreporting` + `google-auth-library`
+- [x] 接入 ESLint 10（`npm run lint` 覆盖主进程、共享层、渲染层与测试，并纳入 GitHub Actions CI），修复 `pollAppleBuild` 轮询作用域崩溃并清理废弃的 `publishApple`（`altool`）残留链路
+- [x] **安全纵深加固**：
+  - BYOK AI API Key 按服务商 Origin 隔离存储（`keysByOrigin`），且非本机回环地址强制要求 `https://`
+  - 本机文件路径授权白名单独立至仅主进程写入的 `authorized-paths.json`（彻底封堵通过 `metadata:save-draft` 注入未授权路径）
+  - 打包态（`app.isPackaged`）强制忽略 `VITE_DEV_SERVER_URL`，IPC 异常按 `src/electron.d.ts` 声明返回精确回退类型，凭据库解密失败明确区分 `VAULT_DECRYPT_FAILED`
+- [x] **核心功能闭环与事务收敛**：
+  - 实现双端移除语言的远端同步删除（ASC `DELETE` 版本/应用信息本地化 + Google Play `edits.listings.delete`，主语言受保护）
+  - 步骤 01 补齐 App Store 审核联系信息与演示账号编辑卡片，并改为仅 `reviewDetailDirty` 时回写（避免旧快照覆盖团队网页端修改）
+  - Google Play 适配器提炼统一事务辅助函数 `withGoogleEdit()`（串行锁 + 自动 `edits.delete` 清理）
+- [x] **分域本地持久化与崩溃草稿恢复**：按命名空间拆分为带 `schemaVersion` 的 `bindings.json`、`binding-ui.json`、`screenshot-queues.json` 与 `metadata-drafts.json`（平滑兼容旧文件读取），并补齐未同步文本改动的防抖自动保存与启动恢复
+- [x] 建立通用中立的工作台扩展插槽 `src/extensions/`（`step1:extra`–`step4:extra`）并在四步工作台挂载 `<ExtensionSlot>`
+- [x] 自动按系统/浏览器语言匹配默认中英界面、清理冗余 CSS 与内部注释、完整披露 `play.google.com` 公开页只读请求，并补齐 Apple / Google 适配器、安全护栏与持久化单元测试集
 
 ---
 
@@ -41,7 +52,6 @@
 - [ ] 接入 `electron-builder` 或 `Electron Forge` 桌面安装包构建流水线（`.dmg` / `.exe` / `.AppImage`）
 - [ ] 配置 macOS Developer ID 代码签名与 Notarization、Windows 代码签名
 - [ ] 接入 `electron-updater` 与 GitHub Releases 自动更新
-- [ ] 按需将 `googleapis` 整包拆分为独立子包 `@googleapis/androidpublisher` + `@googleapis/playdeveloperreporting` + `google-auth-library` 以减小安装包体积
 
 ---
 
@@ -60,7 +70,6 @@
 ### 4. 长任务 Job 进度流与可取消机制
 - [ ] 主进程引入 Job 模型（`jobId` + `webContents.send` 进度事件 + `AbortController` 取消），为大体积 `.ipa` / `.aab` 上传和构建处理轮询提供实时进度条与中途取消能力，替代整窗阻塞遮罩
 
-### 5. 渲染层外部 Store 与本地持久化演进
+### 5. 渲染层外部 Store 与国际化包拆分
 - [ ] 引入轻量外部状态库（如 Zustand）按领域拆分 slice，消除 hooks 间大对象循环传参与手写 ref 镜像，将 `loadingKey` 改为按操作维度管理
-- [ ] 拆分 `metadata-drafts.json`（绑定关系、截图草稿、界面状态独立存储），为本地持久化文件引入 `schemaVersion` 与迁移机制
 - [ ] 将 `src/i18n/dictionary.ts` 拆分为按语种独立的 JSON 语言包，进一步降低社区贡献多语言翻译的门槛

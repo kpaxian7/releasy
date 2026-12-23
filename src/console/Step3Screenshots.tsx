@@ -10,7 +10,7 @@ import {
   Upload,
   X
 } from "lucide-react";
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import type { LocalShot, MetadataState, RemoteAsset, StoreKind, StoreVersion } from "../types";
 import { useI18n } from "../i18n";
 import { versionStatusKey } from "./checklist";
@@ -65,6 +65,7 @@ interface Step3ScreenshotsProps {
   pendingRemoteOrders: Record<StoreKind, Record<string, RemoteAsset[]>>;
   /** 暂存/清除某组线上截图的新顺序（orderedAssets 为 null 表示恢复原序）。 */
   onStageRemoteOrder: (store: StoreKind, orderKey: string, orderedAssets: RemoteAsset[] | null) => void;
+  extensionSlot?: ReactNode;
   onSyncCloud: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -790,6 +791,7 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
           </>
         )}
       </section>
+      {props.extensionSlot}
       </div>
 
       <div className="uc-panel-footer">

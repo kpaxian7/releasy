@@ -31,7 +31,16 @@ import { dialogParentFor } from "../window.js";
 import { authorizeFilePath, handleIpc } from "./security.js";
 
 export function registerAccountsIpc() {
-  handleIpc("accounts:list", async () => listAccounts());
+  handleIpc(
+    "accounts:list",
+    async () => listAccounts(),
+    {
+      onError: () => ({
+        google: { accounts: [], activeAccountId: "" },
+        apple: { accounts: [], activeAccountId: "" }
+      })
+    }
+  );
 
   handleIpc("accounts:remove", async (_event, payload) => {
     const store = payload?.store;
@@ -107,7 +116,7 @@ export function registerAccountsIpc() {
       };
     }
 
-    let accountId = "";
+    let accountId;
     try {
       accountId = deriveGoogleAccountId(value);
     } catch (err) {
@@ -278,5 +287,7 @@ export function registerAccountsIpc() {
     };
   });
 
-  handleIpc("credentials:summary", async (_event, store) => listSecretSummaries(store));
+  handleIpc("credentials:summary", async (_event, store) => listSecretSummaries(store), {
+    onError: () => []
+  });
 }

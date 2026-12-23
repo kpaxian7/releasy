@@ -2,9 +2,9 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import zlib from "node:zlib";
 import { promisify } from "node:util";
-import electron from "electron";
+import { getElectronModule } from "./electronRuntime.js";
 
-const nativeImage = typeof electron === "object" && electron ? electron.nativeImage : null;
+const nativeImage = getElectronModule()?.nativeImage || null;
 
 /**
  * 截图文件的读取与上传前处理。步骤 03 上传的是用户在别处做好的图片文件:

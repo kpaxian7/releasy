@@ -1,6 +1,10 @@
-export const DEFAULT_UI_LANGUAGE = "zh-CN";
+export function detectSystemUiLanguage(rawLocale) {
+  const locale = String(rawLocale || process.env.LANG || "").trim().toLowerCase();
+  if (!locale) return "zh-CN";
+  return locale.startsWith("zh") ? "zh-CN" : "en";
+}
 
-let currentUiLanguage = DEFAULT_UI_LANGUAGE;
+let currentUiLanguage = detectSystemUiLanguage();
 
 export function getUiLanguage() {
   return currentUiLanguage;

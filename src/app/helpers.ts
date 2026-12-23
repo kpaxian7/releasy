@@ -1,4 +1,11 @@
-import type { AppleBuildOption, DeployState, GoogleBundleOption, StoreKind } from "../types";
+import type {
+  AppleBuildOption,
+  DeployState,
+  GoogleBundleOption,
+  MetadataLocale,
+  MetadataState,
+  StoreKind
+} from "../types";
 import type { UnifiedFieldSpec } from "../console/fields";
 
 /**
@@ -89,11 +96,134 @@ export function suggestNextVersionString(versions: { versionString?: string }[] 
   return bumped.join(".");
 }
 
-// Local-draft key (SharedPreferences-style): one slot per app + version, so a
-// "临时保存" can be resumed after the app is restarted. The app identifier is the
-// package name (Google) / Apple ID; the version uses its stable id.
+// Local-draft key (SharedPreferences-style): one slot per app + version, so an
+// unsynced local text draft can be resumed after the app is restarted. The app
+// identifier is the package name (Google) / Apple ID; the version uses its stable id.
 export function draftKey(store: StoreKind, appIdentifier: string, versionId: string): string {
   return `${store}::${String(appIdentifier || "").trim()}::${String(versionId || "").trim()}`;
+}
+
+export interface LocalMetadataDraft {
+  defaultLocale: string;
+  primary: MetadataLocale;
+  translations: Record<string, MetadataLocale>;
+  availableLanguages?: string[];
+  removedLocales?: string[];
+  websiteUrl?: string;
+  supportUrl?: string;
+  privacyUrl?: string;
+  privacyChoicesUrl?: string;
+  copyright?: string;
+  primaryCategoryId?: string;
+  secondaryCategoryId?: string;
+  contactEmail?: string;
+  contactPhone?: string;
+  contactWebsite?: string;
+  releaseType?: MetadataState["releaseType"];
+}
+
+export function extractMetadataDraft(meta: MetadataState): LocalMetadataDraft {
+  const translations: Record<string, MetadataLocale> = {};
+  for (const [code, locale] of Object.entries(meta.translations || {})) {
+    translations[code] = { ...locale };
+  }
+  return {
+    defaultLocale: meta.defaultLocale,
+    primary: { ...meta.primary },
+    translations,
+    availableLanguages: [...(meta.availableLanguages || [])],
+    removedLocales: [...(meta.removedLocales || [])],
+    websiteUrl: meta.websiteUrl,
+    supportUrl: meta.supportUrl,
+    privacyUrl: meta.privacyUrl,
+    privacyChoicesUrl: meta.privacyChoicesUrl,
+    copyright: meta.copyright,
+    primaryCategoryId: meta.primaryCategoryId,
+    secondaryCategoryId: meta.secondaryCategoryId,
+    contactEmail: meta.contactEmail,
+    contactPhone: meta.contactPhone,
+    contactWebsite: meta.contactWebsite,
+    releaseType: meta.releaseType
+  };
+}
+
+function sanitizeLocaleRecord(input: unknown, fallback: MetadataLocale): MetadataLocale {
+  if (!input || typeof input !== "object") return { ...fallback };
+  const src = input as Partial<Record<keyof MetadataLocale, unknown>>;
+  const str = (key: keyof MetadataLocale): string =>
+    typeof src[key] === "string" ? (src[key] as string) : fallback[key] ?? "";
+  return {
+    appName: str("appName"),
+    subtitle: str("subtitle"),
+    promotionalText: str("promotionalText"),
+    description: str("description"),
+    keywords: str("keywords"),
+    releaseNotes: str("releaseNotes"),
+    websiteUrl: str("websiteUrl"),
+    supportUrl: str("supportUrl"),
+    privacyUrl: str("privacyUrl"),
+    privacyChoicesUrl: str("privacyChoicesUrl")
+  };
+}
+
+const EMPTY_LOCALE: MetadataLocale = {
+  appName: "",
+  subtitle: "",
+  promotionalText: "",
+  description: "",
+  keywords: "",
+  releaseNotes: "",
+  websiteUrl: "",
+  supportUrl: "",
+  privacyUrl: "",
+  privacyChoicesUrl: ""
+};
+
+export function applyMetadataDraft(cloudMeta: MetadataState, raw: unknown): MetadataState | null {
+  if (!raw || typeof raw !== "object") return null;
+  const draft = raw as Partial<LocalMetadataDraft>;
+  if (!draft.primary || typeof draft.primary !== "object") return null;
+  if (draft.defaultLocale && draft.defaultLocale !== cloudMeta.defaultLocale) {
+    return null;
+  }
+  const translations: Record<string, MetadataLocale> = {};
+  if (draft.translations && typeof draft.translations === "object") {
+    for (const [code, locale] of Object.entries(draft.translations)) {
+      if (!code) continue;
+      const cloudLocale = cloudMeta.translations?.[code] || EMPTY_LOCALE;
+      translations[code] = sanitizeLocaleRecord(locale, cloudLocale);
+    }
+  } else {
+    for (const [code, locale] of Object.entries(cloudMeta.translations || {})) {
+      translations[code] = { ...locale };
+    }
+  }
+  const pickStr = (val: unknown, fallback?: string) => (typeof val === "string" ? val : fallback);
+  return {
+    ...cloudMeta,
+    primary: sanitizeLocaleRecord(draft.primary, cloudMeta.primary),
+    translations,
+    availableLanguages: Array.isArray(draft.availableLanguages)
+      ? draft.availableLanguages.filter((c): c is string => typeof c === "string" && Boolean(c))
+      : cloudMeta.availableLanguages,
+    removedLocales: Array.isArray(draft.removedLocales)
+      ? draft.removedLocales.filter((c): c is string => typeof c === "string" && Boolean(c))
+      : cloudMeta.removedLocales,
+    websiteUrl: pickStr(draft.websiteUrl, cloudMeta.websiteUrl) ?? cloudMeta.websiteUrl,
+    supportUrl: pickStr(draft.supportUrl, cloudMeta.supportUrl) ?? cloudMeta.supportUrl,
+    privacyUrl: pickStr(draft.privacyUrl, cloudMeta.privacyUrl) ?? cloudMeta.privacyUrl,
+    privacyChoicesUrl: pickStr(draft.privacyChoicesUrl, cloudMeta.privacyChoicesUrl),
+    copyright: pickStr(draft.copyright, cloudMeta.copyright) ?? cloudMeta.copyright,
+    primaryCategoryId: pickStr(draft.primaryCategoryId, cloudMeta.primaryCategoryId),
+    secondaryCategoryId: pickStr(draft.secondaryCategoryId, cloudMeta.secondaryCategoryId),
+    contactEmail: pickStr(draft.contactEmail, cloudMeta.contactEmail),
+    contactPhone: pickStr(draft.contactPhone, cloudMeta.contactPhone),
+    contactWebsite: pickStr(draft.contactWebsite, cloudMeta.contactWebsite),
+    releaseType:
+      draft.releaseType === "MANUAL" || draft.releaseType === "AFTER_APPROVAL" || draft.releaseType === "SCHEDULED"
+        ? draft.releaseType
+        : cloudMeta.releaseType
+  };
 }
 
 // 把本地化代码归并到「语言」维度，用于翻译去重。

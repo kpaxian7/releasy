@@ -17,7 +17,7 @@ import type {
 } from "../types";
 import type { StoreAccountsState } from "./useStoreAccounts";
 
-const appApi = window.releasy;
+type ReleasyApi = NonNullable<Window["releasy"]>;
 
 export type SyncBaseline = { metadata: string; deploy: string; base?: MetadataState };
 
@@ -214,7 +214,7 @@ export function useReleaseStoreState({ accounts }: UseReleaseStoreStateDeps) {
 
   const loadedVersionIdRef = useRef<Record<StoreKind, string>>({ google: "", apple: "" });
   const inflightMetaRef = useRef<
-    Record<string, Promise<Awaited<ReturnType<NonNullable<typeof appApi>["fetchRemoteMetadata"]>> | null>>
+    Record<string, Promise<Awaited<ReturnType<ReleasyApi["fetchRemoteMetadata"]>> | null>>
   >({});
   const partialFetchRef = useRef<Record<string, string[]>>({});
 

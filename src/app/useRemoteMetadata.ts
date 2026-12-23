@@ -3,7 +3,7 @@ import { defaultMetadata, defaultReviewDetail, storeLabels } from "../constants"
 import { useT } from "../i18n";
 import type { AppReviewDetailDraft, MetadataState, StoreKind, StoreVersion } from "../types";
 import { updateTempSnapshot } from "../utils/validation";
-import { mergeGoogleBundleList } from "./helpers";
+import { applyMetadataDraft, draftKey, mergeGoogleBundleList } from "./helpers";
 import type { ReleaseStoreState, SyncBaseline } from "./useReleaseStoreState";
 import type { StatusBridge } from "./useStatusBridge";
 import type { StoreAccountsState } from "./useStoreAccounts";
@@ -27,7 +27,9 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
   const { apps, selectedApps, setSelectedApps, selectedAppsRef } = accounts;
   const {
     workspace,
+    activeBinding,
     accountOf,
+    resolveGooglePackageName,
     metadata,
     setMetadata,
     metadataRef,
@@ -254,6 +256,7 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
           contactWebsite: remote.contactWebsite ?? currentStore.contactWebsite,
           lockedFields: remote.lockedFields ?? currentStore.lockedFields,
           availableLanguages: remote.availableLanguages ?? currentStore.availableLanguages,
+          removedLocales: [],
           remoteAssets: remote.remoteAssets
             ? { ...remote.remoteAssets, fetchedAt: requestedAt }
             : currentStore.remoteAssets,
@@ -304,12 +307,47 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
             : hydratedGoogleDeploy ?? deployRef.current[store];
         const remoteSnap = updateTempSnapshot(newMetadata, effectiveDeploy);
         const tempSnap: SyncBaseline = { ...remoteSnap, base: newMetadata };
+
+        let effectiveMetadata = newMetadata;
+        if (intendedVersionId && !options.assetsOnly && !options.afterWrite && !isSameVersion && appApi.getMetadataDraft) {
+          const targetVer =
+            store === "google"
+              ? storeVersion || versionsRef.current.google.find((v) => v.id === intendedVersionId)
+              : versionsRef.current.apple.find((v) => v.id === intendedVersionId);
+          const isVersionEditable = !targetVer || targetVer.editable;
+          const draftAppIdentifier =
+            store === "google"
+              ? selectedApp?.packageName || resolveGooglePackageName() || appId
+              : selectedApp?.appleId || activeBinding?.apple?.appleId || appId;
+          if (draftAppIdentifier) {
+            const key = draftKey(store, draftAppIdentifier, intendedVersionId);
+            try {
+              const savedDraft = await appApi.getMetadataDraft({ key });
+              if (savedDraft?.data) {
+                if (isVersionEditable) {
+                  const overlaid = applyMetadataDraft(newMetadata, savedDraft.data);
+                  if (overlaid) {
+                    effectiveMetadata = overlaid;
+                  }
+                } else if (appApi.clearMetadataDraft) {
+                  void appApi.clearMetadataDraft({ key });
+                }
+              }
+            } catch (err) {
+              console.warn("[metadata:get-draft] restore failed", err);
+            }
+          }
+          if (selectedVersionIdsRef.current[store] !== intendedVersionId || selectedAppsRef.current[store] !== appId) {
+            return result;
+          }
+        }
+
         tempSnapshotsRef.current = { ...tempSnapshotsRef.current, [store]: tempSnap };
         remoteSnapshotsRef.current = { ...remoteSnapshotsRef.current, [store]: remoteSnap };
         if (intendedVersionId) {
           const existingCached = versionDataCache.current[store][intendedVersionId];
           versionDataCache.current[store][intendedVersionId] = {
-            metadata: newMetadata,
+            metadata: effectiveMetadata,
             deploy: effectiveDeploy,
             temp: tempSnap,
             remote: remoteSnap,
@@ -321,7 +359,7 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
               : null)
           };
         }
-        setMetadata((current) => ({ ...current, [store]: newMetadata }));
+        setMetadata((current) => ({ ...current, [store]: effectiveMetadata }));
         setTempSnapshots((snap) => ({ ...snap, [store]: tempSnap }));
         setRemoteSnapshots((snap) => ({ ...snap, [store]: remoteSnap }));
         if (intendedVersionId) loadedVersionIdRef.current[store] = intendedVersionId;
@@ -347,6 +385,7 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
     },
     [
       accountOf,
+      activeBinding,
       apps,
       deployRef,
       inflightMetaRef,
@@ -354,6 +393,7 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
       metadataRef,
       partialFetchRef,
       remoteSnapshotsRef,
+      resolveGooglePackageName,
       selectedAppsRef,
       selectedVersionIdsRef,
       setDeploy,
@@ -364,7 +404,8 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
       showUcToast,
       t,
       tempSnapshotsRef,
-      versionDataCache
+      versionDataCache,
+      versionsRef
     ]
   );
 
@@ -459,6 +500,7 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
         if (selectedVersionIdsRef.current.apple !== id) return;
         const data = result.data;
         setDeploy((current) => {
+          if (current.apple.reviewDetailDirty) return current;
           const previous = current.apple.reviewDetail || { ...defaultReviewDetail };
           const next: AppReviewDetailDraft = data
             ? {
@@ -477,7 +519,8 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
             apple: {
               ...current.apple,
               reviewDetail: { ...previous, ...next },
-              reviewDetailId: data?.id || ""
+              reviewDetailId: data?.id || "",
+              reviewDetailDirty: false
             }
           };
         });
