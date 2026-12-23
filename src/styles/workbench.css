@@ -1012,4 +1012,81 @@ p.uc-entry-hint {
   display: contents;
 }
 
+.uc-rollout-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.uc-rollout-preset {
+  min-height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.uc-rollout-preset:hover:not(:disabled) {
+  color: var(--foreground);
+  border-color: var(--foreground);
+}
+
+.uc-rollout-preset.is-on {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+.uc-rollout-input-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.uc-rollout-input {
+  width: 56px;
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--foreground);
+  text-align: right;
+}
+
+.uc-confirm-list {
+  display: grid;
+  gap: 10px;
+}
+
+.uc-confirm-item {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--muted) 45%, transparent);
+}
+
+.uc-confirm-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--foreground);
+}
+
+.uc-confirm-item-meta {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+
 

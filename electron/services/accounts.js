@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { readJson, updateJson, withFileLock, writeJson } from "./storage.js";
-import { readSecret } from "./vault.js";
+import { encryptValue, readSecret } from "./vault.js";
 
 const ACCOUNTS_FILE = "accounts.json";
 const ACCOUNT_APP_CACHE_FILE = "account-app-cache.json";
@@ -62,6 +62,83 @@ async function readIndex({ strict = false } = {}) {
 async function writeIndex(index) {
   await writeJson(ACCOUNTS_FILE, index);
   return index;
+}
+
+/**
+ * 原子保存或更新账号凭据与索引：
+ * 1) 先在内存中完成全部密钥加密（任何加密异常均不会改动磁盘已有凭据）；
+ * 2) 快照该账号原有的加密记录，单次原子更新 secure-vault.json；
+ * 3) 更新 accounts.json 并激活该账号；若索引落盘失败，自动恢复原有凭据快照（绝不误删重导入前可用的旧凭据）。
+ */
+export async function persistAccountWithSecrets({
+  store,
+  accountId,
+  accountSummary,
+  secrets,
+  storage = undefined,
+  writeIndexOverride = undefined
+}) {
+  if (!store || !accountId) throw new Error("persistAccountWithSecrets requires store and accountId");
+  const list = Array.isArray(secrets) ? secrets : [];
+  const now = new Date().toISOString();
+  const preparedRecords = list.map((item) => ({
+    vaultKey: `${store}:${accountId}:${item.key}`,
+    record: {
+      serviceName: "releasy",
+      updatedAt: now,
+      cipherText: encryptValue(item.value, storage),
+      summary: item.summary,
+      accountId
+    }
+  }));
+
+  return withFileLock(ACCOUNTS_FILE, async () => {
+    const prevIndex = await readIndex({ strict: true });
+    /** @type {Record<string, any>} */
+    const previousVaultRecords = {};
+    await updateJson(VAULT_FILE, {}, (vault) => {
+      for (const { vaultKey, record } of preparedRecords) {
+        previousVaultRecords[vaultKey] = Object.hasOwn(vault, vaultKey) ? vault[vaultKey] : undefined;
+        vault[vaultKey] = record;
+      }
+      return vault;
+    });
+
+    try {
+      const nextIndex = structuredClone(prevIndex);
+      if (!nextIndex[store]) nextIndex[store] = { accounts: [], activeAccountId: "" };
+      const accounts = nextIndex[store].accounts;
+      const idx = accounts.findIndex((item) => item.id === accountId);
+      const nextAccount = {
+        id: accountId,
+        label: accountSummary?.label || accountId,
+        detail: accountSummary?.detail || "",
+        createdAt: accounts[idx]?.createdAt || now,
+        updatedAt: now
+      };
+      if (idx >= 0) accounts[idx] = nextAccount;
+      else accounts.push(nextAccount);
+      nextIndex[store].activeAccountId = accountId;
+      if (typeof writeIndexOverride === "function") {
+        await writeIndexOverride(nextIndex);
+      } else {
+        await writeIndex(nextIndex);
+      }
+      return { index: nextIndex, account: nextAccount };
+    } catch (err) {
+      await updateJson(VAULT_FILE, {}, (vault) => {
+        for (const { vaultKey } of preparedRecords) {
+          if (previousVaultRecords[vaultKey] === undefined) {
+            delete vault[vaultKey];
+          } else {
+            vault[vaultKey] = previousVaultRecords[vaultKey];
+          }
+        }
+        return vault;
+      }).catch(() => {});
+      throw err;
+    }
+  });
 }
 
 export async function listAccounts() {

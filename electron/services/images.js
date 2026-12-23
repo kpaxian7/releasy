@@ -355,29 +355,37 @@ function flattenOnWhite(image) {
 // 失败时带一个 code,渲染层据此显示本地化的提示:
 // extension = 不是 PNG/JPEG 扩展名;missing = 文件不在了;tooLarge = 超过 30 MB;invalid = 内容不是 PNG/JPEG
 async function readStoreImage(filePath) {
-  if (!filePath || typeof filePath !== "string") return { ok: false, code: "missing", reason: "missing file path" };
+  if (!filePath || typeof filePath !== "string") {
+    return { ok: /** @type {const} */ (false), code: "missing", reason: "missing file path", missing: false };
+  }
   const extension = path.extname(filePath).toLowerCase().replace(".", "");
   if (!STORE_IMAGE_EXTENSIONS.has(extension)) {
-    return { ok: false, code: "extension", reason: "only PNG and JPEG files can be uploaded" };
+    return { ok: /** @type {const} */ (false), code: "extension", reason: "only PNG and JPEG files can be uploaded", missing: false };
   }
   const stat = await fs.stat(filePath).catch(() => null);
   if (!stat?.isFile()) {
-    return { ok: false, code: "missing", reason: "file not found (moved or deleted?)", missing: true };
+    return { ok: /** @type {const} */ (false), code: "missing", reason: "file not found (moved or deleted?)", missing: true };
   }
-  if (stat.size > MAX_STORE_IMAGE_BYTES) return { ok: false, code: "tooLarge", reason: "file is larger than 30 MB" };
+  if (stat.size > MAX_STORE_IMAGE_BYTES) {
+    return { ok: /** @type {const} */ (false), code: "tooLarge", reason: "file is larger than 30 MB", missing: false };
+  }
   let bytes;
   try {
     bytes = await fs.readFile(filePath);
   } catch (err) {
     if (err?.code === "ENOENT") {
-      return { ok: false, code: "missing", reason: "file not found (moved or deleted?)", missing: true };
+      return { ok: /** @type {const} */ (false), code: "missing", reason: "file not found (moved or deleted?)", missing: true };
     }
-    return { ok: false, code: "invalid", reason: err?.message || "failed to read image file" };
+    return { ok: /** @type {const} */ (false), code: "invalid", reason: err?.message || "failed to read image file", missing: false };
   }
-  if (bytes.length > MAX_STORE_IMAGE_BYTES) return { ok: false, code: "tooLarge", reason: "file is larger than 30 MB" };
+  if (bytes.length > MAX_STORE_IMAGE_BYTES) {
+    return { ok: /** @type {const} */ (false), code: "tooLarge", reason: "file is larger than 30 MB", missing: false };
+  }
   const info = readImageInfo(bytes);
-  if (!info) return { ok: false, code: "invalid", reason: "not a valid PNG or JPEG image" };
-  return { ok: true, bytes, info, size: bytes.length };
+  if (!info) {
+    return { ok: /** @type {const} */ (false), code: "invalid", reason: "not a valid PNG or JPEG image", missing: false };
+  }
+  return { ok: /** @type {const} */ (true), bytes, info, size: bytes.length };
 }
 
 /** 读一张待上传图片的尺寸并生成缩略图(渲染层用来展示和按尺寸归类)。 */
@@ -424,22 +432,24 @@ export async function prepareStoreImage(filePath) {
   const { bytes, info } = read;
   const baseName = path.basename(filePath, path.extname(filePath));
   if (info.format === "jpeg") {
-    return { ok: true, bytes, fileName: `${baseName}.jpg`, mimeType: "image/jpeg", width: info.width, height: info.height };
+    return { ok: /** @type {const} */ (true), bytes, fileName: `${baseName}.jpg`, mimeType: "image/jpeg", width: info.width, height: info.height };
   }
   if (!info.hasAlpha) {
-    return { ok: true, bytes, fileName: `${baseName}.png`, mimeType: "image/png", width: info.width, height: info.height };
+    return { ok: /** @type {const} */ (true), bytes, fileName: `${baseName}.png`, mimeType: "image/png", width: info.width, height: info.height };
   }
   const stripped = await stripPngAlpha(bytes).catch(() => null);
   if (stripped) {
-    return { ok: true, bytes: stripped, fileName: `${baseName}.png`, mimeType: "image/png", width: info.width, height: info.height };
+    return { ok: /** @type {const} */ (true), bytes: stripped, fileName: `${baseName}.png`, mimeType: "image/png", width: info.width, height: info.height };
   }
   if (!nativeImage) {
-    return { ok: false, reason: "could not decode this PNG to remove its alpha channel" };
+    return { ok: /** @type {const} */ (false), reason: "could not decode this PNG to remove its alpha channel", missing: false };
   }
   const image = nativeImage.createFromBuffer(bytes);
-  if (image.isEmpty()) return { ok: false, reason: "could not decode this PNG to remove its alpha channel" };
+  if (image.isEmpty()) {
+    return { ok: /** @type {const} */ (false), reason: "could not decode this PNG to remove its alpha channel", missing: false };
+  }
   return {
-    ok: true,
+    ok: /** @type {const} */ (true),
     bytes: flattenOnWhite(image).toJPEG(95),
     fileName: `${baseName}.jpg`,
     mimeType: "image/jpeg",

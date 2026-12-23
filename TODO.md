@@ -30,16 +30,20 @@
 
 ### 跨进程收敛、深度安全加固与自动化测试
 - [x] 收敛单一语种注册表 `shared/locales.js` 与单一 Unicode 码点字段上限/安全裁剪模块 `shared/limits.js`（统一 Apple / Google 标题 30 码点上限，杜绝 UTF-16 截断孤立代理项）
-- [x] 升级 `electron` 45 与 `vite` 6.4（消除全部 `npm audit` 漏洞），并将 196 MB `googleapis` 单体包替换为轻量子包 `@googleapis/androidpublisher` + `@googleapis/playdeveloperreporting` + `google-auth-library`
-- [x] 接入 ESLint 10（`npm run lint` 覆盖主进程、共享层、渲染层与测试，并纳入 GitHub Actions CI），修复 `pollAppleBuild` 轮询作用域崩溃并清理废弃的 `publishApple`（`altool`）残留链路
+- [x] 升级 `electron` 45 与 `vite` 6.4（消除全部 `npm audit` 漏洞），约束 Node `>=20.0.0 <26.0.0`（附 `.nvmrc` 锁定 LTS `22`，规避 Node 26 下 Electron 解压问题），并将 196 MB `googleapis` 单体包替换为轻量子包 `@googleapis/androidpublisher` + `@googleapis/playdeveloperreporting` + `google-auth-library`
+- [x] 接入 ESLint 10（`npm run lint`）与主进程 TypeScript `checkJs: true` 类型检查（`tsconfig.main.json` / `npm run typecheck`），修复 `pollAppleBuild` 轮询作用域崩溃并清理废弃的 `publishApple`（`altool`）残留链路
 - [x] **安全纵深加固**：
   - BYOK AI API Key 按服务商 Origin 隔离存储（`keysByOrigin`），且非本机回环地址强制要求 `https://`
   - 本机文件路径授权白名单独立至仅主进程写入的 `authorized-paths.json`（彻底封堵通过 `metadata:save-draft` 注入未授权路径）
+  - 外部浏览器跳转严格校验 `ALLOWED_EXTERNAL_HOSTS`（仅放行 Apple / Google 官方后台与项目 GitHub 的 `https://` 链接）
+  - 账号凭据导入/重绑采用内存预加密与旧凭据快照回滚（`persistAccountWithSecrets`），杜绝重绑保存异常误删既有可用凭据
   - 打包态（`app.isPackaged`）强制忽略 `VITE_DEV_SERVER_URL`，IPC 异常按 `src/electron.d.ts` 声明返回精确回退类型，凭据库解密失败明确区分 `VAULT_DECRYPT_FAILED`
 - [x] **核心功能闭环与事务收敛**：
   - 实现双端移除语言的远端同步删除（ASC `DELETE` 版本/应用信息本地化 + Google Play `edits.listings.delete`，主语言受保护）
   - 步骤 01 补齐 App Store 审核联系信息与演示账号编辑卡片，并改为仅 `reviewDetailDirty` 时回写（避免旧快照覆盖团队网页端修改）
-  - Google Play 适配器提炼统一事务辅助函数 `withGoogleEdit()`（串行锁 + 自动 `edits.delete` 清理）
+  - 步骤 04 补齐 Google Play 分阶段灰度发布比例控件（`1%–100%`）与提审前二次确认弹窗
+  - App Store 提审前检查开放 `reviewSubmissions` 内的全部条目，存在其他待审内购/活动/自定义页时自动中止以防误提
+  - Google Play 适配器提炼统一事务辅助函数 `withGoogleEdit()`，并在元数据、截图、AAB 与草稿全链路透传 `changesNotSentForReview` 状态提示
 - [x] **分域本地持久化与崩溃草稿恢复**：按命名空间拆分为带 `schemaVersion` 的 `bindings.json`、`binding-ui.json`、`screenshot-queues.json` 与 `metadata-drafts.json`（平滑兼容旧文件读取），并补齐未同步文本改动的防抖自动保存与启动恢复
 - [x] 建立通用中立的工作台扩展插槽 `src/extensions/`（`step1:extra`–`step4:extra`）并在四步工作台挂载 `<ExtensionSlot>`
 - [x] 自动按系统/浏览器语言匹配默认中英界面、清理冗余 CSS 与内部注释、完整披露 `play.google.com` 公开页只读请求，并补齐 Apple / Google 适配器、安全护栏与持久化单元测试集

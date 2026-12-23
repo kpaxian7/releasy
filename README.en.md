@@ -19,8 +19,8 @@
    - **`02` What's New**: Manage multi-locale release notes in one place with one-click BYOK AI translation and per-store character limit validation.
    - **`03` Screenshots**: Drag-and-drop PNG / JPEG dimension validation, automatic alpha-channel stripping on white background for iOS screenshots (preserving ICC/sRGB color profiles), remote reordering, deletion, and cross-store reuse.
    - **`04` Binary & Submit**:
-     - **App Store**: Local `.ipa` `Info.plist` inspection (XML & binary plist, ZIP64 supported), chunked direct upload via the App Store Connect Build Upload API, export compliance configuration, manual/automatic release selection, and review submission.
-     - **Google Play**: Local `.aab` protobuf `AndroidManifest.xml` inspection, App Bundle upload with SHA-256 deduplication, safe edit commits (`ERROR_IF_IN_REVIEW` by default so active reviews are never silently canceled), and Managed Publishing support.
+     - **App Store**: Local `.ipa` `Info.plist` inspection (XML & binary plist, ZIP64 supported), chunked direct upload via the App Store Connect Build Upload API, export compliance configuration, manual/automatic release selection, and confirmation-gated review submission (automatically guarding against open `reviewSubmissions` that contain other staged IAPs, events, or custom pages).
+     - **Google Play**: Local `.aab` protobuf `AndroidManifest.xml` inspection, App Bundle upload with SHA-256 deduplication, `1%–100%` staged rollout controls, Managed Publishing support, safe edit commits (`ERROR_IF_IN_REVIEW` by default), and transparent `changesNotSentForReview` status reporting across all write operations.
 3. **Instant Store Error Classification**
    - Built-in classifier recognizes common submission blockers (compliance 409/419, duplicate build numbers, first-release draft restrictions, in-review conflicts) with direct deep links to the exact App Store Connect or Play Console page.
 
@@ -64,7 +64,7 @@ releasy/
 
 ### Prerequisites
 
-- **Node.js** `>= 20` (LTS 20 or 22 recommended)
+- **Node.js** `>= 20.0.0 < 26.0.0` (LTS `22` recommended via `.nvmrc`; Node 26 is currently unsupported due to an upstream Electron zip-extraction issue)
 - **OS**: macOS, Windows, or Linux (on Linux, an active Secret Service keyring such as `gnome-keyring` or `kwallet` is required)
 
 ### Commands
@@ -80,7 +80,7 @@ npm run dev
 npm run lint
 npm test
 
-# 4. Type-check and build the renderer bundle
+# 4. Type-check (renderer + main process checkJs) and build the renderer bundle
 npm run build
 
 # 5. Run headless Electron sandbox smoke tests (requires npm run build first)

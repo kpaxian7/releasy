@@ -8,11 +8,10 @@ import {
   deriveGoogleAccountId,
   findSupersededAppleAccounts,
   listAccounts,
+  persistAccountWithSecrets,
   removeAccount,
-  setActiveAccountId,
   summarizeAppleAccount,
-  summarizeGoogleAccount,
-  upsertAccount
+  summarizeGoogleAccount
 } from "../services/accounts.js";
 import { MAX_CREDENTIAL_FILE_BYTES, errorMessage, saveAccountAppCache } from "../services/appCache.js";
 import {
@@ -22,9 +21,7 @@ import {
 } from "../services/credentials.js";
 import { msg } from "../services/uiLanguage.js";
 import {
-  deleteSecret,
   listSecretSummaries,
-  saveSecret,
   summarizeCredential
 } from "../services/vault.js";
 import { dialogParentFor } from "../window.js";
@@ -68,6 +65,7 @@ export function registerAccountsIpc() {
     }
 
     const parent = dialogParentFor(event);
+    /** @type {import("electron").OpenDialogOptions} */
     const dialogOptions = {
       title: payload?.title || msg("导入凭证文件", "Import credential file"),
       properties: ["openFile"],
@@ -133,11 +131,13 @@ export function registerAccountsIpc() {
     const summary = summarizeCredential(store, key, value, filePath);
     const accountSummary = summarizeGoogleAccount(value);
     try {
-      await saveSecret(store, key, value, summary, { accountId });
-      await upsertAccount("google", { id: accountId, ...accountSummary });
-      await setActiveAccountId("google", accountId);
+      await persistAccountWithSecrets({
+        store,
+        accountId,
+        accountSummary,
+        secrets: [{ key, value, summary }]
+      });
     } catch (err) {
-      await deleteSecret(store, key, { accountId }).catch(() => {});
       return {
         error: {
           code: "SAVE_FAILED",
@@ -161,7 +161,7 @@ export function registerAccountsIpc() {
       apps: appList?.apps || [],
       listOk: Boolean(appList?.ok),
       listReason: appList?.ok ? undefined : appList?.reason,
-      publisherIssue: appList?.publisherIssue,
+      publisherIssue: "publisherIssue" in (appList || {}) ? /** @type {any} */ (appList).publisherIssue : undefined,
       updatedAt: new Date().toISOString()
     };
   });
@@ -184,6 +184,7 @@ export function registerAccountsIpc() {
 
     if (!rawP8) {
       const parent = dialogParentFor(event);
+      /** @type {import("electron").OpenDialogOptions} */
       const dialogOptions = {
         title: msg("导入 App Store Connect .p8 私钥", "Import App Store Connect .p8 private key"),
         properties: ["openFile"],
@@ -251,13 +252,16 @@ export function registerAccountsIpc() {
 
     const accountSummary = summarizeAppleAccount({ issuerId, keyId });
     try {
-      await saveSecret("apple", "api-fields", { issuerId, keyId }, fieldsSummary, { accountId });
-      await saveSecret("apple", "p8-key", p8Value, p8Summary, { accountId });
-      await upsertAccount("apple", { id: accountId, ...accountSummary });
-      await setActiveAccountId("apple", accountId);
+      await persistAccountWithSecrets({
+        store: "apple",
+        accountId,
+        accountSummary,
+        secrets: [
+          { key: "api-fields", value: { issuerId, keyId }, summary: fieldsSummary },
+          { key: "p8-key", value: p8Value, summary: p8Summary }
+        ]
+      });
     } catch (err) {
-      await deleteSecret("apple", "api-fields", { accountId }).catch(() => {});
-      await deleteSecret("apple", "p8-key", { accountId }).catch(() => {});
       return {
         error: {
           code: "SAVE_FAILED",

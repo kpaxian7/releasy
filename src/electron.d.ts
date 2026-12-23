@@ -60,7 +60,14 @@ type ShotFileInfo =
       reason: string;
     };
 type UploadResult =
-  | { ok: true; partial?: boolean; reason?: string; results: UploadShotResult[]; logs: string[] }
+  | {
+      ok: true;
+      partial?: boolean;
+      changesNotSentForReview?: boolean;
+      reason?: string;
+      results: UploadShotResult[];
+      logs: string[];
+    }
   | { ok: false; reason: string; results?: UploadShotResult[]; logs: string[] };
 
 declare global {
@@ -160,6 +167,7 @@ declare global {
         remote: boolean;
         partial?: boolean;
         fallback?: boolean;
+        changesNotSentForReview?: boolean;
         reason?: string;
         logs: string[];
       }>;
@@ -423,6 +431,8 @@ declare global {
           }
         | {
             ok: false;
+            code?: string;
+            extraItems?: string[];
             stage?: string;
             buildId?: string;
             reason: string;
@@ -485,7 +495,7 @@ declare global {
         imageId: string;
         imageUrl?: string;
         accountId?: string;
-      }) => Promise<{ ok: boolean; reason?: string }>;
+      }) => Promise<{ ok: boolean; changesNotSentForReview?: boolean; reason?: string }>;
       reorderGooglePlayScreenshots: (payload: {
         selectedAppId?: string;
         packageName?: string;
@@ -494,7 +504,7 @@ declare global {
         orderedIds: string[];
         orderedUrls?: string[];
         accountId?: string;
-      }) => Promise<{ ok: boolean; reason?: string }>;
+      }) => Promise<{ ok: boolean; changesNotSentForReview?: boolean; reason?: string }>;
       uploadAppStoreScreenshots: (payload: {
         selectedAppId?: string;
         appleId?: string;
@@ -519,7 +529,13 @@ declare global {
         /** create:已有草稿时拒绝(code=draft_exists);rename:只改已有草稿名,保留构建与说明 */
         mode?: "create" | "rename";
         previousName?: string;
-      }) => Promise<{ ok: boolean; code?: string; reason?: string; logs?: string[] }>;
+      }) => Promise<{
+        ok: boolean;
+        code?: string;
+        changesNotSentForReview?: boolean;
+        reason?: string;
+        logs?: string[];
+      }>;
       uploadGooglePlayBundle: (payload: {
         selectedAppId?: string;
         packageName?: string;
@@ -528,8 +544,10 @@ declare global {
       }) => Promise<{
         ok: boolean;
         versionCode?: number;
+        versionName?: string;
         /** versionCode 已被占用,且库里那个包与本地文件内容一致:没有重新上传,直接沿用 */
         alreadyUploaded?: boolean;
+        changesNotSentForReview?: boolean;
         reason?: string;
         logs?: string[];
       }>;

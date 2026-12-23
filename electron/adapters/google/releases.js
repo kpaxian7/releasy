@@ -30,7 +30,7 @@ export async function publishGoogle({
   versionCode: uploadedVersionCode,
   manualRelease,
   metadata,
-  publisherOverride
+  publisherOverride = undefined
 }) {
   const resolvedPackageName = (packageName || "").trim();
   const aabExists = await fileExists(artifactPath);
@@ -282,7 +282,7 @@ export async function createGoogleDraftRelease({
   mode = "create",
   previousName = "",
   publisherOverride
-} = {}) {
+} = /** @type {any} */ ({})) {
   const resolvedPackageName = (packageName || "").trim();
   const name = (releaseName || "").trim();
   if (!resolvedPackageName) {
@@ -371,8 +371,12 @@ export async function createGoogleDraftRelease({
         });
         logs.push(`Set draft release "${name}" on track "${track}".`);
 
-        await commit();
-        return { ok: true, logs };
+        const commitRes = await commit();
+        return {
+          ok: true,
+          ...(commitRes?.changesNotSentForReview ? { changesNotSentForReview: true } : {}),
+          logs
+        };
       }
     );
   } catch (err) {

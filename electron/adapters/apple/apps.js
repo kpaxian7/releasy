@@ -10,7 +10,7 @@ import {
   relatedIconUrl
 } from "./client.js";
 
-export async function listAppleApps({ manualId, credentials, accountId } = {}) {
+export async function listAppleApps({ manualId, credentials, accountId } = /** @type {any} */ ({})) {
   const trimmedManual = manualId?.trim();
   const resolvedCredentials = credentials || (await readAppleApiCredentials(accountId));
   if (!resolvedCredentials.ok) {
@@ -109,7 +109,7 @@ export const APPLE_DISTRIBUTABLE_STATES = new Set([
   "REPLACED_WITH_NEW_VERSION"
 ]);
 
-export async function listAppleVersions({ appleId, accountId } = {}) {
+export async function listAppleVersions({ appleId, accountId } = /** @type {any} */ ({})) {
   const appId = String(appleId || "").trim();
   if (!appId) return { ok: false, reason: "missing App Store app id" };
 
@@ -167,7 +167,7 @@ export async function createAppleVersion({
   releaseType = "MANUAL",
   usesIdfa,
   accountId
-} = {}) {
+} = /** @type {any} */ ({})) {
   const appId = String(appleId || "").trim();
   const resolvedVersion = String(versionString || "").trim();
   if (!appId) return { ok: false, reason: "missing App Store app id / selected app" };
@@ -214,7 +214,7 @@ export async function createAppleVersion({
   }
 }
 
-export async function renameAppleVersion({ appleId: _appleId, appStoreVersionId, versionString, accountId } = {}) {
+export async function renameAppleVersion({ appleId: _appleId, appStoreVersionId, versionString, accountId } = /** @type {any} */ ({})) {
   const versionId = String(appStoreVersionId || "").trim();
   const nextVersion = String(versionString || "").trim();
   if (!versionId) return { ok: false, reason: "missing appStoreVersionId" };

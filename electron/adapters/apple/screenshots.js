@@ -74,17 +74,8 @@ async function pollScreenshotComplete({ token, screenshotId, logs }) {
   }
 }
 
-// 从 IPA(zip)解析 CFBundleShortVersionString / CFBundleVersion —— buildUploads 要求声明且需与包一致。
-// 纯 JS 读 zip 中央目录 + 解析二进制/XML plist,不依赖系统 unzip/plutil(此前 Windows 上必然失败)。
-// 导出供 artifact:inspect 拖入即识别使用（上传流程内部也会再次解析,只读目标条目、开销很小）。
-
-/**
- * 上传截图到 App Store Connect。
- * @param images 扁平数组：[{ shotId, appleDisplayType, fileName, bytes(Buffer) }]，内部按 displayType 聚合成 appScreenshotSet。
- * @returns { ok, results:[{shotId,ok,reason}], logs }
- */
 /** 删除线上一张截图（立即生效；仅可编辑版本可用，ASC 对锁定版本会拒绝）。 */
-export async function deleteAppleScreenshot({ screenshotId, accountId } = {}) {
+export async function deleteAppleScreenshot({ screenshotId, accountId } = /** @type {any} */ ({})) {
   const id = String(screenshotId || "").trim();
   if (!id) return { ok: false, reason: "missing screenshotId" };
   const credentials = await readAppleApiCredentials(accountId);
@@ -99,7 +90,7 @@ export async function deleteAppleScreenshot({ screenshotId, accountId } = {}) {
 }
 
 /** 重排某截图集（locale × displayType）内的顺序：整组替换 relationships 排序，立即生效。 */
-export async function reorderAppleScreenshots({ screenshotSetId, orderedIds, accountId } = {}) {
+export async function reorderAppleScreenshots({ screenshotSetId, orderedIds, accountId } = /** @type {any} */ ({})) {
   const setId = String(screenshotSetId || "").trim();
   const ids = (Array.isArray(orderedIds) ? orderedIds : []).map((v) => String(v || "").trim()).filter(Boolean);
   if (!setId || ids.length === 0) return { ok: false, reason: "missing screenshotSetId/orderedIds" };
@@ -150,7 +141,7 @@ export async function uploadAppleScreenshots({
   accountId,
   images = [],
   logs = []
-} = {}) {
+} = /** @type {any} */ ({})) {
   const vId = String(versionId || "").trim();
   if (!vId && !localizationId) {
     return { ok: false, reason: "missing appStoreVersionId/localizationId", results: [], logs };

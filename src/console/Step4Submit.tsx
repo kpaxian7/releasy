@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { versionStatusKey, type ChecklistResult } from "./checklist";
 import type { BindingMode, MetadataPair } from "./unified";
 import { isComplianceMissing } from "../components/shared/ComplianceModal";
+import { useBackdropDismiss } from "../components/shared/useBackdropDismiss";
 import { sortBuildsNewestFirst } from "../app/helpers";
 
 /**
@@ -67,6 +68,19 @@ export function Step4Submit(props: Step4SubmitProps) {
   const { pair, deploy, checklist } = props;
   // 整页文件拖入:>0 时显示全页虚线接收层(计数器抵消子元素 enter/leave 抖动)
   const [pageDrag, setPageDrag] = useState(0);
+  const [confirmTarget, setConfirmTarget] = useState<"apple" | "google" | "both" | null>(null);
+  const confirmBackdrop = useBackdropDismiss(() => {
+    if (!props.submitting) setConfirmTarget(null);
+  });
+
+  useEffect(() => {
+    if (!confirmTarget) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !props.submitting) setConfirmTarget(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmTarget, props.submitting]);
 
   useEffect(() => {
     const resetDrag = () => setPageDrag(0);
@@ -462,6 +476,51 @@ export function Step4Submit(props: Step4SubmitProps) {
             />
           </span>
         </div>
+
+        {!google.googleManualRelease ? (
+          <>
+            <div className="uc-toggle-row">
+              <span>{t("uc.gpRolloutLabel")}</span>
+              <span className="uc-rollout-controls">
+                {([10, 20, 50, 100] as const).map((pct) => {
+                  const active = (google.rollout || 100) === pct;
+                  return (
+                    <button
+                      key={pct}
+                      type="button"
+                      className={`uc-rollout-preset uc-mono${active ? " is-on" : ""}`}
+                      disabled={props.readOnly || props.readOnlyByStore.google}
+                      onClick={() => props.onDeployPatch("google", { rollout: pct })}
+                    >
+                      {pct}%
+                    </button>
+                  );
+                })}
+                <span className="uc-rollout-input-wrap">
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    className="uc-rollout-input uc-mono"
+                    aria-label={t("uc.gpRolloutLabel")}
+                    disabled={props.readOnly || props.readOnlyByStore.google}
+                    value={google.rollout || 100}
+                    onChange={(event) => {
+                      const raw = Number.parseInt(event.target.value, 10);
+                      if (!Number.isFinite(raw)) return;
+                      const clamped = Math.max(1, Math.min(100, raw));
+                      props.onDeployPatch("google", { rollout: clamped });
+                    }}
+                  />
+                  <span>%</span>
+                </span>
+              </span>
+            </div>
+            {(google.rollout || 100) < 100 ? (
+              <p className="uc-build-hint">{t("uc.gpRolloutHint", { pct: google.rollout || 100 })}</p>
+            ) : null}
+          </>
+        ) : null}
         </>
         )}
       </div>
@@ -574,7 +633,7 @@ export function Step4Submit(props: Step4SubmitProps) {
                     type="button"
                     className="uc-ghost-button"
                     disabled={!checklist.appleReady || props.submitting || props.readOnly || props.readOnlyByStore.apple}
-                    onClick={props.onSubmitApple}
+                    onClick={() => setConfirmTarget("apple")}
                   >
                     {t("uc.submitAppleOnly")}
                   </button>
@@ -594,7 +653,7 @@ export function Step4Submit(props: Step4SubmitProps) {
                       type="button"
                       className="uc-ghost-button"
                       disabled={!checklist.googleReady || props.submitting || props.readOnly || props.readOnlyByStore.google}
-                      onClick={props.onSubmitGoogle}
+                      onClick={() => setConfirmTarget("google")}
                     >
                       {t("uc.submitGoogleOnly")}
                     </button>
@@ -604,7 +663,7 @@ export function Step4Submit(props: Step4SubmitProps) {
                     className="uc-primary-button uc-submit-main"
                     // 首发时 GP 不能在此提交 → 禁用双端，用户走「仅 App Store」+「去 Console」
                     disabled={!checklist.appleReady || !checklist.googleReady || props.googleFirstSubmission || props.submitting || props.readOnly || props.readOnlyByStore.apple || props.readOnlyByStore.google}
-                    onClick={props.onSubmitBoth}
+                    onClick={() => setConfirmTarget("both")}
                   >
                     {props.submitting ? t("uc.submitting") : t("uc.submitBoth")}
                     <ArrowRight size={15} />
@@ -630,7 +689,7 @@ export function Step4Submit(props: Step4SubmitProps) {
                     props.submitting ||
                     props.readOnly
                   }
-                  onClick={appleEditable ? props.onSubmitApple : props.onSubmitGoogle}
+                  onClick={() => setConfirmTarget(appleEditable ? "apple" : "google")}
                 >
                   {props.submitting
                     ? t("uc.submitting")
@@ -664,6 +723,87 @@ export function Step4Submit(props: Step4SubmitProps) {
         </button>
         <span className="uc-entry-hint">{t("uc.afterSubmitHint")}</span>
       </div>
+
+      {confirmTarget ? (
+        <div className="modal-overlay" role="dialog" aria-modal="true" {...confirmBackdrop}>
+          <div className="modal" onClick={(event) => event.stopPropagation()}>
+            <header className="modal-head">
+              <strong>{t("uc.confirmSubmitTitle")}</strong>
+              <span>{t("uc.confirmSubmitSubtitle")}</span>
+            </header>
+            <div className="modal-body">
+              <div className="uc-confirm-list">
+                {(confirmTarget === "apple" || confirmTarget === "both") && pair.apple ? (
+                  <div className="uc-confirm-item">
+                    <div className="uc-confirm-item-head">
+                      <span>App Store</span>
+                      <span className="uc-mono">
+                        {selectedBuild
+                          ? `v${selectedBuild.versionString.replace(/^v/i, "")} (${selectedBuild.buildVersion})`
+                          : apple.appleBuildId || "—"}
+                      </span>
+                    </div>
+                    <div className="uc-confirm-item-meta">
+                      {pair.apple.releaseType === "MANUAL"
+                        ? t("uc.confirmReleaseManual")
+                        : t("uc.confirmReleaseAuto")}
+                    </div>
+                  </div>
+                ) : null}
+                {(confirmTarget === "google" || confirmTarget === "both") && pair.google ? (
+                  <div className="uc-confirm-item">
+                    <div className="uc-confirm-item-head">
+                      <span>Google Play</span>
+                      <span className="uc-mono">
+                        {(() => {
+                          const selectedGpBundle = (google.googleBundles || []).find(
+                            (b) => b.versionCode === google.googleVersionCode
+                          );
+                          const name = selectedGpBundle?.name?.replace(/^v/i, "");
+                          return name
+                            ? `v${name} (${google.googleVersionCode})`
+                            : String(google.googleVersionCode || "—");
+                        })()}
+                      </span>
+                    </div>
+                    <div className="uc-confirm-item-meta">
+                      {google.googleManualRelease
+                        ? t("uc.confirmGpDraft")
+                        : (google.rollout || 100) < 100
+                          ? t("uc.confirmGpStaged", { pct: google.rollout || 100 })
+                          : t("uc.confirmGpFull")}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="secondary"
+                disabled={props.submitting}
+                onClick={() => setConfirmTarget(null)}
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                className="primary"
+                disabled={props.submitting}
+                onClick={() => {
+                  const target = confirmTarget;
+                  setConfirmTarget(null);
+                  if (target === "apple") props.onSubmitApple();
+                  else if (target === "google") props.onSubmitGoogle();
+                  else props.onSubmitBoth();
+                }}
+              >
+                {t("uc.confirmSubmitAction")}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {/* 整页文件接收层:拖入任意位置皆可,自动按扩展名分流到对应商店 */}
       {pageDrag > 0 ? (

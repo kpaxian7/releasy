@@ -9,9 +9,39 @@ import {
   readAppleApiCredentials,
   withoutUndefined
 } from "./client.js";
+import { msg } from "../../services/uiLanguage.js";
 import { PUBLISH_STAGE, linkEncryptionDeclaration, lookupBuild } from "./builds.js";
 
-export async function fetchAppleReviewDetail({ appStoreVersionId, accountId } = {}) {
+const SUBMISSION_ITEM_RELATIONSHIPS = [
+  "appStoreVersion",
+  "appCustomProductPageVersion",
+  "appStoreVersionExperiment",
+  "appStoreVersionExperimentV2",
+  "appEvent",
+  "backgroundAssetVersion",
+  "gameCenterAchievementVersion",
+  "gameCenterActivityVersion",
+  "gameCenterChallengeVersion",
+  "gameCenterLeaderboardSetVersion",
+  "gameCenterLeaderboardVersion",
+  "inAppPurchaseV2",
+  "subscription"
+];
+
+function describeSubmissionItem(item) {
+  const rels = item?.relationships || {};
+  for (const key of SUBMISSION_ITEM_RELATIONSHIPS) {
+    const data = rels[key]?.data;
+    if (data?.id) return `${key}:${data.id}`;
+  }
+  for (const [key, rel] of Object.entries(rels)) {
+    if (key === "reviewSubmission") continue;
+    if (rel?.data?.id) return `${key}:${rel.data.id}`;
+  }
+  return `reviewSubmissionItem:${item?.id || "unknown"}`;
+}
+
+export async function fetchAppleReviewDetail({ appStoreVersionId, accountId } = /** @type {any} */ ({})) {
   const versionId = String(appStoreVersionId || "").trim();
   if (!versionId) return { ok: false, reason: "missing App Store version id", logs: [] };
 
@@ -57,7 +87,7 @@ export async function fetchAppleReviewDetail({ appStoreVersionId, accountId } = 
   }
 }
 
-export async function upsertAppleReviewDetail({ appStoreVersionId, draft, existingId, accountId } = {}) {
+export async function upsertAppleReviewDetail({ appStoreVersionId, draft, existingId, accountId } = /** @type {any} */ ({})) {
   const versionId = String(appStoreVersionId || "").trim();
   if (!versionId) return { ok: false, reason: "missing App Store version id", logs: [] };
   if (!draft || typeof draft !== "object") {
@@ -157,8 +187,9 @@ export async function submitAppleForReview({
   buildId,
   platform = "IOS",
   exportCompliance,
-  accountId
-} = {}) {
+  accountId,
+  allowNonVersionItems = false
+} = /** @type {any} */ ({})) {
   const id = String(appleId || "").trim();
   const versionId = String(appStoreVersionId || "").trim();
   const buildIdStr = String(buildId || "").trim();
@@ -253,22 +284,59 @@ export async function submitAppleForReview({
     let submissionState = "";
     let itemId = "";
     let existingItemState = "";
+    /** @type {{ id: string, state: string, activeItems: any[], otherItems: string[] }[]} */
+    const inspectedOpen = [];
 
     for (const sub of openSubmissions) {
       const subId = sub?.id;
       if (!subId) continue;
+      const subState = String(sub?.attributes?.state || "").toUpperCase();
       try {
         const itemsUrl = new URL(`/v1/reviewSubmissions/${subId}/items`, ASC_BASE_URL);
-        itemsUrl.searchParams.set("include", "appStoreVersion");
-        itemsUrl.searchParams.set("fields[reviewSubmissionItems]", "state,appStoreVersion");
+        itemsUrl.searchParams.set(
+          "include",
+          "appStoreVersion,appCustomProductPageVersion,appStoreVersionExperiment,appEvent"
+        );
         itemsUrl.searchParams.set("limit", "50");
-        const itemsRes = await ascGet(itemsUrl.toString(), token);
-        const foundItem = (itemsRes?.data || []).find(
+        const itemsRes = await ascGet(itemsUrl.toString(), token).catch(async () => {
+          // 某些账号角色或未来 ASC 版本若不支持部分 include，回退为不限字段的全量关系读取
+          const plainItemsUrl = new URL(`/v1/reviewSubmissions/${subId}/items`, ASC_BASE_URL);
+          plainItemsUrl.searchParams.set("limit", "50");
+          return ascGet(plainItemsUrl.toString(), token);
+        });
+        const allItems = Array.isArray(itemsRes?.data) ? itemsRes.data : [];
+        const activeItems = allItems.filter(
+          (item) => String(item?.attributes?.state || "").toUpperCase() !== "REMOVED"
+        );
+        const foundItem = activeItems.find(
           (item) => item?.relationships?.appStoreVersion?.data?.id === versionId
         );
+        const otherItems = activeItems
+          .filter((item) => item !== foundItem)
+          .map((item) => describeSubmissionItem(item));
+
+        inspectedOpen.push({ id: subId, state: subState, activeItems, otherItems });
+
         if (foundItem?.id) {
+          if (otherItems.length > 0 && !allowNonVersionItems) {
+            const extraDesc = otherItems.join(", ");
+            const reason = msg(
+              `当前 App Store Connect 开放审核单（${subId}）中除本版本外还包含其他待审条目（${extraDesc}）。为避免误提交团队其他成员暂存的内购、活动或自定义产品页，已中止自动送审；请先在 App Store Connect 网页端确认或清理该审核单。`,
+              `Open App Store Connect review submission (${subId}) also contains other staged items (${extraDesc}). Automatic submission was halted to avoid unintentionally submitting someone else's items; please review or clear that submission in App Store Connect first.`
+            );
+            logs.push(`Aborted: reviewSubmission ${subId} contains extra items (${extraDesc}).`);
+            return {
+              ok: false,
+              code: "SUBMISSION_HAS_OTHER_ITEMS",
+              stage,
+              buildId: buildIdStr,
+              extraItems: otherItems,
+              reason,
+              logs
+            };
+          }
           submissionId = subId;
-          submissionState = String(sub?.attributes?.state || "").toUpperCase();
+          submissionState = subState;
           itemId = foundItem.id;
           existingItemState = String(foundItem?.attributes?.state || "").toUpperCase();
           logs.push(
@@ -282,13 +350,34 @@ export async function submitAppleForReview({
     }
 
     if (!submissionId) {
-      const readyDraft = openSubmissions.find(
-        (sub) => String(sub?.attributes?.state || "").toUpperCase() === "READY_FOR_REVIEW"
+      const emptyReadyDraft = inspectedOpen.find(
+        (sub) => sub.state === "READY_FOR_REVIEW" && sub.activeItems.length === 0
       );
-      if (readyDraft?.id) {
-        submissionId = readyDraft.id;
+      if (emptyReadyDraft) {
+        submissionId = emptyReadyDraft.id;
         submissionState = "READY_FOR_REVIEW";
-        logs.push(`Reusing open READY_FOR_REVIEW reviewSubmission ${submissionId}.`);
+        logs.push(`Reusing empty READY_FOR_REVIEW reviewSubmission ${submissionId}.`);
+      } else {
+        const occupiedReadyDraft = inspectedOpen.find(
+          (sub) => sub.state === "READY_FOR_REVIEW" && sub.otherItems.length > 0
+        );
+        if (occupiedReadyDraft && !allowNonVersionItems) {
+          const extraDesc = occupiedReadyDraft.otherItems.join(", ");
+          const reason = msg(
+            `App Store Connect 中已存在包含其他待审条目（${extraDesc}）的开放审核单（${occupiedReadyDraft.id}）。为防止将这些条目连同本版本一并送审，请先在 App Store Connect 网页端处理该审核单后再试。`,
+            `An open App Store Connect review submission (${occupiedReadyDraft.id}) already contains other staged items (${extraDesc}). To avoid submitting them together with this version, please submit or clear that review submission in App Store Connect first.`
+          );
+          logs.push(`Aborted: open READY_FOR_REVIEW submission ${occupiedReadyDraft.id} has items (${extraDesc}).`);
+          return {
+            ok: false,
+            code: "SUBMISSION_HAS_OTHER_ITEMS",
+            stage,
+            buildId: buildIdStr,
+            extraItems: occupiedReadyDraft.otherItems,
+            reason,
+            logs
+          };
+        }
       }
     }
 

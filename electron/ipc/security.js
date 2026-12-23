@@ -49,7 +49,7 @@ function persistAuthorizedPathsAsync(pathsToPersist) {
   }).catch(() => {});
 }
 
-export function authorizeFilePath(filePath, { persist = true } = {}) {
+export function authorizeFilePath(filePath, { persist = true } = /** @type {any} */ ({})) {
   const normalized = normalizeHostPath(filePath);
   if (normalized) {
     authorizedFilePaths.add(normalized);
@@ -58,7 +58,7 @@ export function authorizeFilePath(filePath, { persist = true } = {}) {
   return normalized;
 }
 
-export function authorizeFilePaths(filePaths, { persist = true } = {}) {
+export function authorizeFilePaths(filePaths, { persist = true } = /** @type {any} */ ({})) {
   if (!Array.isArray(filePaths)) return [];
   const added = filePaths.map((item) => normalizeHostPath(item)).filter(Boolean);
   for (const p of added) authorizedFilePaths.add(p);
@@ -100,7 +100,7 @@ export async function assertAuthorizedFilePath(filePath) {
   throw new UnauthorizedPathError(filePath);
 }
 
-export function isTrustedSenderFrame(event, { isPackaged } = {}) {
+export function isTrustedSenderFrame(event, { isPackaged } = /** @type {any} */ ({})) {
   const frameUrl = String(event?.senderFrame?.url || event?.sender?.getURL?.() || "");
   if (!frameUrl) return false;
   const packaged =

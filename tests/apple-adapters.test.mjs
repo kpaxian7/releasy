@@ -302,3 +302,55 @@ test("submitAppleForReview binds build, creates reviewSubmission and item, and s
     );
   });
 });
+
+test("submitAppleForReview refuses to silently submit an open reviewSubmission containing other staged items", async () => {
+  await withTempAppleVault(async () => {
+    const calls = [];
+    globalThis.fetch = async (url, init = {}) => {
+      const parsed = new URL(String(url));
+      const method = init.method || "GET";
+      const body = init.body ? JSON.parse(init.body) : null;
+      calls.push({ method, pathname: parsed.pathname, body });
+
+      if (method === "GET" && parsed.pathname === "/v1/builds/build_9") {
+        return jsonResponse({
+          data: { id: "build_9", attributes: { usesNonExemptEncryption: false } }
+        });
+      }
+      if (method === "GET" && parsed.pathname === "/v1/reviewSubmissions") {
+        return jsonResponse({
+          data: [{ id: "sub_shared", attributes: { state: "READY_FOR_REVIEW", platform: "IOS" } }]
+        });
+      }
+      if (method === "GET" && parsed.pathname === "/v1/reviewSubmissions/sub_shared/items") {
+        return jsonResponse({
+          data: [
+            {
+              id: "item_iap",
+              attributes: { state: "READY_FOR_REVIEW" },
+              relationships: {
+                inAppPurchaseV2: { data: { type: "inAppPurchases", id: "iap_pro_tier" } }
+              }
+            }
+          ]
+        });
+      }
+      return jsonResponse({ data: { id: "ok" } });
+    };
+
+    const blocked = await submitAppleForReview({
+      appleId: "app_1",
+      appStoreVersionId: "ver_1",
+      buildId: "build_9",
+      exportCompliance: { usesNonExemptEncryption: false }
+    });
+
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.code, "SUBMISSION_HAS_OTHER_ITEMS");
+    assert.deepEqual(blocked.extraItems, ["inAppPurchaseV2:iap_pro_tier"]);
+    assert.equal(
+      calls.some((c) => c.method === "PATCH" && c.pathname.startsWith("/v1/reviewSubmissions/")),
+      false
+    );
+  });
+});

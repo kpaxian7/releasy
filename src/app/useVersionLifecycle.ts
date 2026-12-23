@@ -152,7 +152,7 @@ export function useVersionLifecycle({ accounts, release, remote, status }: UseVe
     let ok = false;
     let createdId = "";
     await withLoading("create-version", async () => {
-      let result: { ok: boolean; reason?: string } | undefined;
+      let result: { ok: boolean; changesNotSentForReview?: boolean; reason?: string } | undefined;
       try {
         result = await appApi?.createGooglePlayDraftRelease?.({
           packageName: pkg,
@@ -173,7 +173,11 @@ export function useVersionLifecycle({ accounts, release, remote, status }: UseVe
         openStoreError(t("status.createVersionFailed", { reason }), "google");
         return;
       }
-      setStatusText(t("status.versionCreated", { version: nextVersion }), { level: "success" });
+      if (result.changesNotSentForReview) {
+        setStatusText(t("uc.gpSavedNotSentForReview"), { level: "warning" });
+      } else {
+        setStatusText(t("status.versionCreated", { version: nextVersion }), { level: "success" });
+      }
       const list = await refreshVersionsForStore("google");
       const norm = (value: string) => String(value || "").trim().replace(/^v/i, "");
       const created = Array.isArray(list)
@@ -360,6 +364,7 @@ export function useVersionLifecycle({ accounts, release, remote, status }: UseVe
       const startBindingId = activeBindingIdRef.current;
       const startAppId = selectedAppsRef.current.google || selectedApps.google;
       const pkg = resolveGooglePackageName();
+      let gpRenameNotSent = false;
       await withLoading("rename-version", async () => {
         try {
           const draftResult = await appApi?.createGooglePlayDraftRelease?.({
@@ -374,6 +379,7 @@ export function useVersionLifecycle({ accounts, release, remote, status }: UseVe
             openStoreError(t("uc.gpRenameRemoteFailed", { reason: draftResult.reason || "unknown" }), "google");
             return;
           }
+          if (draftResult?.changesNotSentForReview) gpRenameNotSent = true;
         } catch (err) {
           const reason = err instanceof Error ? err.message : String(err);
           openStoreError(t("uc.gpRenameRemoteFailed", { reason }), "google");
@@ -385,7 +391,11 @@ export function useVersionLifecycle({ accounts, release, remote, status }: UseVe
         ) {
           return;
         }
-        setStatusText(t("status.versionRenamed", { version: nextVersion }), { level: "success" });
+        if (gpRenameNotSent) {
+          setStatusText(t("uc.gpSavedNotSentForReview"), { level: "warning" });
+        } else {
+          setStatusText(t("status.versionRenamed", { version: nextVersion }), { level: "success" });
+        }
         const renamedFrom = prompt.versionId;
         const list = await refreshVersionsForStore("google");
         if (

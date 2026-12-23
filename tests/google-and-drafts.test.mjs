@@ -5,6 +5,8 @@ import path from "node:path";
 import test from "node:test";
 import { withGoogleEdit } from "../electron/adapters/google/client.js";
 import { pushGoogleMetadata } from "../electron/adapters/google/metadata.js";
+import { createGoogleDraftRelease } from "../electron/adapters/google/releases.js";
+import { deleteGoogleScreenshot } from "../electron/adapters/google/screenshots.js";
 import {
   assertAuthorizedFilePath,
   isTrustedSenderFrame,
@@ -310,5 +312,77 @@ test("domain-split drafts isolate storage files, never authorize file paths, and
       if (prevDevUrl === undefined) delete process.env.VITE_DEV_SERVER_URL;
       else process.env.VITE_DEV_SERVER_URL = prevDevUrl;
     }
+  });
+});
+
+test("Google Play metadata, screenshot, and draft write flows propagate changesNotSentForReview when automatic review is refused", async () => {
+  await withTempUserData(async () => {
+    const commitCalls = [];
+    const makeRefusingCommit = () => async (args) => {
+      commitCalls.push(args);
+      if (!args.changesNotSentForReview) {
+        const err = new Error("Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true.");
+        err.code = 400;
+        throw err;
+      }
+      return { data: { id: args.editId } };
+    };
+
+    const mockPublisher = {
+      edits: {
+        insert: async () => ({ data: { id: "e_nsfr" } }),
+        delete: async () => ({}),
+        commit: makeRefusingCommit(),
+        listings: {
+          list: async () => ({ data: { listings: [] } }),
+          update: async ({ requestBody }) => ({ data: requestBody })
+        },
+        details: {
+          get: async () => ({ data: {} }),
+          patch: async () => ({ data: {} })
+        },
+        tracks: {
+          get: async () => ({ data: { releases: [] } }),
+          list: async () => ({ data: { tracks: [{ track: "production", releases: [{ status: "draft" }] }] } }),
+          update: async () => ({ data: {} })
+        },
+        images: {
+          list: async () => ({ data: { images: [{ id: "img_1", url: "https://play-lh.googleusercontent.com/a" }] } }),
+          delete: async () => ({})
+        }
+      }
+    };
+
+    const metaRes = await pushGoogleMetadata({
+      packageName: "com.acme.nsfr",
+      track: "production",
+      publisherOverride: mockPublisher,
+      metadata: {
+        defaultLocale: "en-US",
+        primary: { appName: "Acme", subtitle: "Sub", description: "Desc", releaseNotes: "Notes" },
+        translations: {}
+      }
+    });
+    assert.equal(metaRes.ok, true);
+    assert.equal(metaRes.changesNotSentForReview, true);
+
+    const delShotRes = await deleteGoogleScreenshot({
+      packageName: "com.acme.nsfr",
+      language: "en-US",
+      imageType: "phoneScreenshots",
+      imageId: "img_1",
+      publisherOverride: mockPublisher
+    });
+    assert.equal(delShotRes.ok, true);
+    assert.equal(delShotRes.changesNotSentForReview, true);
+
+    const draftRes = await createGoogleDraftRelease({
+      packageName: "com.acme.nsfr",
+      releaseName: "1.2.0",
+      track: "production",
+      publisherOverride: mockPublisher
+    });
+    assert.equal(draftRes.ok, true);
+    assert.equal(draftRes.changesNotSentForReview, true);
   });
 });

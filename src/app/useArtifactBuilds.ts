@@ -480,7 +480,14 @@ export function useArtifactBuilds({ uiLanguage, accounts, release, status }: Use
       patchLocalUpload("google", seq, entry);
 
       let result:
-        | { ok: boolean; versionCode?: number; versionName?: string; reason?: string; alreadyUploaded?: boolean }
+        | {
+            ok: boolean;
+            versionCode?: number;
+            versionName?: string;
+            reason?: string;
+            alreadyUploaded?: boolean;
+            changesNotSentForReview?: boolean;
+          }
         | undefined;
       try {
         result = await appApi?.uploadGooglePlayBundle?.({
@@ -524,7 +531,11 @@ export function useArtifactBuilds({ uiLanguage, accounts, release, status }: Use
             };
           }
         }
-        setStatusText(t("status.aabUploaded", { code: codeLabel }), { level: "success" });
+        if (result.changesNotSentForReview) {
+          setStatusText(t("uc.gpSavedNotSentForReview"), { level: "warning" });
+        } else {
+          setStatusText(t("status.aabUploaded", { code: codeLabel }), { level: "success" });
+        }
         await refreshGoogleBundlesRef.current(
           numericCode && Number.isFinite(numericCode)
             ? { preserveBundle: { versionCode: numericCode, ...(resolvedName ? { name: resolvedName } : {}) } }

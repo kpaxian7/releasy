@@ -13,7 +13,7 @@ import { errorMessage, resolveAccountId } from "../services/appCache.js";
 import { inspectStoreImage, prepareStoreImage } from "../services/images.js";
 import { assertAuthorizedFilePath, handleIpc } from "./security.js";
 
-async function uploadShotFiles(images, upload, { maxBytes } = {}) {
+async function uploadShotFiles(images, upload, { maxBytes } = /** @type {any} */ ({})) {
   const prepared = [];
   const failures = [];
   for (const image of Array.isArray(images) ? images : []) {
@@ -29,8 +29,9 @@ async function uploadShotFiles(images, upload, { maxBytes } = {}) {
       continue;
     }
     const file = await prepareStoreImage(safePath).catch((err) => ({
-      ok: false,
-      reason: errorMessage(err)
+      ok: /** @type {const} */ (false),
+      reason: errorMessage(err),
+      missing: false
     }));
     const sizeChanged =
       file.ok &&

@@ -19,7 +19,7 @@ export async function deleteGoogleScreenshot({
   imageUrl,
   accountId,
   publisherOverride
-} = {}) {
+} = /** @type {any} */ ({})) {
   const id = String(imageId || "").trim();
   const url = String(imageUrl || "").trim();
   const resolvedPackageName = String(packageName || "").trim();
@@ -52,8 +52,11 @@ export async function deleteGoogleScreenshot({
           imageType,
           imageId: String(target.id)
         });
-        await commit();
-        return { ok: true };
+        const commitRes = await commit();
+        return {
+          ok: true,
+          ...(commitRes?.changesNotSentForReview ? { changesNotSentForReview: true } : {})
+        };
       }
     );
   } catch (err) {
@@ -73,7 +76,7 @@ export async function reorderGoogleScreenshots({
   orderedUrls,
   accountId,
   publisherOverride
-} = {}) {
+} = /** @type {any} */ ({})) {
   const resolvedPackageName = String(packageName || "").trim();
   const ids = (Array.isArray(orderedIds) ? orderedIds : []).map((v) => String(v || "").trim());
   const urls = (Array.isArray(orderedUrls) ? orderedUrls : []).map((v) => String(v || "").trim());
@@ -164,8 +167,11 @@ export async function reorderGoogleScreenshots({
             { timeout: GOOGLE_IMAGE_UPLOAD_TIMEOUT_MS }
           );
         }
-        await commit();
-        return { ok: true };
+        const commitRes = await commit();
+        return {
+          ok: true,
+          ...(commitRes?.changesNotSentForReview ? { changesNotSentForReview: true } : {})
+        };
       }
     );
   } catch (err) {
@@ -189,7 +195,7 @@ export async function uploadGoogleScreenshots({
   accountId,
   logs = [],
   publisherOverride
-} = {}) {
+} = /** @type {any} */ ({})) {
   const resolvedPackageName = (packageName || "").trim();
   if (!resolvedPackageName) return { ok: false, reason: "missing packageName / selected app", results: [], logs };
   if (!Array.isArray(images) || images.length === 0) {
@@ -338,11 +344,24 @@ export async function uploadGoogleScreenshots({
             : { ok: true, results, logs };
         }
 
-        await commit();
+        const commitRes = await commit();
+        const notSent = commitRes?.changesNotSentForReview === true;
         const failed = results.filter((r) => !r.ok);
         return failed.length
-          ? { ok: true, partial: true, reason: failed[0]?.reason, results, logs }
-          : { ok: true, results, logs };
+          ? {
+              ok: true,
+              partial: true,
+              ...(notSent ? { changesNotSentForReview: true } : {}),
+              reason: failed[0]?.reason,
+              results,
+              logs
+            }
+          : {
+              ok: true,
+              ...(notSent ? { changesNotSentForReview: true } : {}),
+              results,
+              logs
+            };
       }
     );
   } catch (err) {

@@ -158,12 +158,13 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
 
         // 1. 先执行「待删除」草稿
         let deletedOk = 0;
+        let gpNotSentForReview = false;
         const deleteFailures: string[] = [];
         const deletedIds: Record<StoreKind, Set<string>> = { apple: new Set(), google: new Set() };
         for (const p of activeTargets) {
           for (const asset of pendingRemoteDeletes[p.store]) {
             if (!asset.id) continue;
-            let result: { ok: boolean; reason?: string } | undefined;
+            let result: { ok: boolean; changesNotSentForReview?: boolean; reason?: string } | undefined;
             try {
               result =
                 p.store === "apple"
@@ -180,6 +181,7 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
               result = { ok: false, reason: err instanceof Error ? err.message : String(err) };
             }
             if (result?.ok) {
+              if (p.store === "google" && result.changesNotSentForReview) gpNotSentForReview = true;
               deletedOk += 1;
               deletedIds[p.store].add(asset.id);
               setPendingRemoteDeletes((current) => ({
@@ -243,7 +245,7 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
                   continue;
                 }
               }
-              let result: { ok: boolean; reason?: string } | undefined;
+              let result: { ok: boolean; changesNotSentForReview?: boolean; reason?: string } | undefined;
               try {
                 result =
                   p.store === "apple"
@@ -262,6 +264,9 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
                       });
               } catch (err) {
                 result = { ok: false, reason: err instanceof Error ? err.message : String(err) };
+              }
+              if (result?.ok && p.store === "google" && result.changesNotSentForReview) {
+                gpNotSentForReview = true;
               }
               if (!result?.ok) {
                 allOk = false;
@@ -339,6 +344,7 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
             }));
             let result: {
               ok: boolean;
+              changesNotSentForReview?: boolean;
               reason?: string;
               results?: {
                 shotId: string;
@@ -369,6 +375,9 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
                     });
             } catch (err) {
               result = { ok: false, reason: err instanceof Error ? err.message : String(err) };
+            }
+            if (result.ok && p.store === "google" && result.changesNotSentForReview) {
+              gpNotSentForReview = true;
             }
             const prefix = `[${storeName(p.store)}/${locale}]`;
             const failedResults = new Map(
@@ -426,12 +435,16 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
           });
         }
         if (failedCount === 0) {
-          setStatusText(
-            items.length > 0
-              ? t("shot.syncUploaded", { count: items.length })
-              : t("s3.remoteChangesDone", { count: deletedOk + ordersOk }),
-            { level: "success" }
-          );
+          if (gpNotSentForReview) {
+            setStatusText(t("uc.gpSavedNotSentForReview"), { level: "warning" });
+          } else {
+            setStatusText(
+              items.length > 0
+                ? t("shot.syncUploaded", { count: items.length })
+                : t("s3.remoteChangesDone", { count: deletedOk + ordersOk }),
+              { level: "success" }
+            );
+          }
         } else {
           openStoreError(
             firstReason

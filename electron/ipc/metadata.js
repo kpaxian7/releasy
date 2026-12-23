@@ -134,6 +134,7 @@ export function registerMetadataIpc() {
         ...baseResult,
         remote: true,
         partial: pushed.partial || undefined,
+        ...(pushed.changesNotSentForReview ? { changesNotSentForReview: true } : {}),
         reason: pushed.reason || undefined,
         logs: [...baseResult.logs, ...(pushed.logs || [])]
       };

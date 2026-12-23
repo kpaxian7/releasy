@@ -11,12 +11,15 @@ import {
   authorizeFilePath,
   resetAuthorizedFilePathsForTests
 } from "../electron/ipc/security.js";
-import { upsertAccount } from "../electron/services/accounts.js";
+import { upsertAccount, persistAccountWithSecrets } from "../electron/services/accounts.js";
 import { AccountResolutionError, resolveAccountId } from "../electron/services/appCache.js";
 import { parseAppleP8, parseGoogleServiceAccount } from "../electron/services/credentials.js";
+import { isAllowedExternalUrl } from "../electron/services/externalLinks.js";
 import {
   encryptValue,
-  isStrongEncryptionAvailable
+  isStrongEncryptionAvailable,
+  readSecret,
+  setSafeStorageForTests
 } from "../electron/services/vault.js";
 import {
   STORE_LOCALES,
@@ -166,6 +169,87 @@ test("file path guard blocks unauthorized host files and allows registered paths
     assert.equal(await assertAuthorizedFilePath(allowed), path.resolve(allowed));
   } finally {
     resetAuthorizedFilePathsForTests();
+    if (prevEnv === undefined) delete process.env.RELEASY_USER_DATA_DIR;
+    else process.env.RELEASY_USER_DATA_DIR = prevEnv;
+    await fs.rm(tempUserData, { recursive: true, force: true });
+  }
+});
+
+test("isAllowedExternalUrl strictly permits https:// links on official store and project hosts", () => {
+  assert.equal(isAllowedExternalUrl("https://appstoreconnect.apple.com/apps/123"), true);
+  assert.equal(isAllowedExternalUrl("https://developer.apple.com/documentation/security"), true);
+  assert.equal(isAllowedExternalUrl("https://play.google.com/console/u/0/developers"), true);
+  assert.equal(isAllowedExternalUrl("https://console.cloud.google.com/iam-admin/serviceaccounts"), true);
+  assert.equal(isAllowedExternalUrl("https://github.com/kpaxian7/releasy"), true);
+
+  assert.equal(isAllowedExternalUrl("http://appstoreconnect.apple.com/apps/123"), false);
+  assert.equal(isAllowedExternalUrl("https://evil.example.com/phish"), false);
+  assert.equal(isAllowedExternalUrl("file:///etc/passwd"), false);
+  assert.equal(isAllowedExternalUrl("javascript:alert(1)"), false);
+});
+
+test("persistAccountWithSecrets preserves existing working credentials when re-import fails mid-save", async () => {
+  const tempUserData = await fs.mkdtemp(path.join(os.tmpdir(), "releasy-test-cred-rollback-"));
+  const prevEnv = process.env.RELEASY_USER_DATA_DIR;
+  process.env.RELEASY_USER_DATA_DIR = tempUserData;
+  const mockStorage = {
+    isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => "keychain",
+    encryptString: (s) => Buffer.from(`enc:${s}`, "utf8"),
+    decryptString: (b) => b.toString("utf8").replace(/^enc:/, "")
+  };
+  setSafeStorageForTests(mockStorage);
+  try {
+    // 1. Initial successful import
+    await persistAccountWithSecrets({
+      store: "apple",
+      accountId: "a_team1",
+      accountSummary: { label: "Key OLD", detail: "Issuer 1111" },
+      secrets: [
+        { key: "api-fields", value: { issuerId: "1111", keyId: "OLDKEY" }, summary: { label: "API" } },
+        { key: "p8-key", value: "WORKING-PRIVATE-KEY-V1", summary: { label: "AuthKey.p8" } }
+      ]
+    });
+
+    // 2. Re-import for the same accountId fails when writing accounts.json
+    await assert.rejects(
+      () =>
+        persistAccountWithSecrets({
+          store: "apple",
+          accountId: "a_team1",
+          accountSummary: { label: "Key NEW", detail: "Issuer 1111" },
+          secrets: [
+            { key: "api-fields", value: { issuerId: "1111", keyId: "OLDKEY" }, summary: { label: "API" } },
+            { key: "p8-key", value: "UNCOMMITTED-KEY-V2", summary: { label: "AuthKey.p8" } }
+          ],
+          writeIndexOverride: async () => {
+            throw new Error("simulated EBUSY on accounts.json");
+          }
+        }),
+      /EBUSY/
+    );
+
+    // Working V1 credential MUST still be intact (not deleted and not left at V2!)
+    const preserved = await readSecret("apple", "p8-key", { accountId: "a_team1" });
+    assert.equal(preserved?.value, "WORKING-PRIVATE-KEY-V1");
+
+    // 3. Brand-new account failing mid-save cleans up its new vault entry without leaving orphans
+    await assert.rejects(
+      () =>
+        persistAccountWithSecrets({
+          store: "google",
+          accountId: "g_brandnew",
+          accountSummary: { label: "sa@demo" },
+          secrets: [{ key: "service-account", value: { client_email: "sa@demo" }, summary: { label: "sa.json" } }],
+          writeIndexOverride: async () => {
+            throw new Error("simulated disk full");
+          }
+        }),
+      /disk full/
+    );
+    assert.equal(await readSecret("google", "service-account", { accountId: "g_brandnew" }), null);
+  } finally {
+    setSafeStorageForTests(null);
     if (prevEnv === undefined) delete process.env.RELEASY_USER_DATA_DIR;
     else process.env.RELEASY_USER_DATA_DIR = prevEnv;
     await fs.rm(tempUserData, { recursive: true, force: true });

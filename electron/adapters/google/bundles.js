@@ -118,7 +118,7 @@ export async function readAabNameCache(packageName) {
 }
 
 /** 记录 versionCode → versionName。overwrite=true 用于 manifest 解析结果(权威),否则不覆盖已有键。 */
-export async function writeAabNames(packageName, entries, { overwrite = false } = {}) {
+export async function writeAabNames(packageName, entries, { overwrite = false } = /** @type {any} */ ({})) {
   if (!packageName || !entries) return;
   const pairs = Object.entries(entries).filter(([, name]) => Boolean(name));
   if (pairs.length === 0) return;
@@ -159,7 +159,7 @@ export async function readAabVersions(aabPath) {
  * 不挂轨道、只入库，所以不会触发审核；与 IPA 一拖即传到 ASC 对称。
  * @returns {Promise<{ ok:boolean, versionCode?:number, reason?:string, logs:string[] }>}
  */
-export async function uploadGoogleBundle({ packageName, artifactPath, accountId } = {}) {
+export async function uploadGoogleBundle({ packageName, artifactPath, accountId } = /** @type {any} */ ({})) {
   const resolvedPackageName = (packageName || "").trim();
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app", logs: [] };
@@ -189,7 +189,8 @@ export async function uploadGoogleBundle({ packageName, artifactPath, accountId 
           );
           const versionCode = uploadRes.data.versionCode;
           logs.push(`Uploaded bundle versionCode=${versionCode} (${path.basename(artifactPath)}).`);
-          await commit();
+          const commitRes = await commit();
+          const notSent = commitRes?.changesNotSentForReview === true;
           let versionName = "";
           if (versionCode != null) {
             const meta = await readAabVersions(artifactPath).catch(() => null);
@@ -198,7 +199,13 @@ export async function uploadGoogleBundle({ packageName, artifactPath, accountId 
               await writeAabNames(resolvedPackageName, { [String(versionCode)]: meta.versionName }, { overwrite: true }).catch(() => {});
             }
           }
-          return { ok: true, versionCode, versionName, logs };
+          return {
+            ok: true,
+            versionCode,
+            versionName,
+            ...(notSent ? { changesNotSentForReview: true } : {}),
+            logs
+          };
         } catch (err) {
           const message = googleErrorMessage(err);
           let uploadedCode = null;

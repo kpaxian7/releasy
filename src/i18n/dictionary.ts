@@ -1611,6 +1611,46 @@ export const dictionary = {
   "guidePage.google.faq8.a": {
     "zh-CN": "这把密钥没有保存，处理后重新选择文件\n在服务账号的「密钥」标签页确认密钥没有被删除或停用\n检查电脑时间是否准确\n刚创建的密钥可能要等一两分钟才能用，稍后再试",
     "en": "The key wasn't saved. Fix the cause, then pick the file again\nCheck the service account's “Keys” tab to confirm the key hasn't been deleted or disabled\nCheck that your computer's clock is correct\nA new key can take a minute or two to start working, so try again shortly"
+  },
+  "uc.gpRolloutLabel": {
+    "zh-CN": "分阶段发布比例",
+    "en": "Staged rollout"
+  },
+  "uc.gpRolloutHint": {
+    "zh-CN": "当前按 {pct}% 灰度发布（inProgress）；设为 100% 则全量上线",
+    "en": "Staged rollout at {pct}% (inProgress); set to 100% for a full rollout"
+  },
+  "uc.confirmSubmitTitle": {
+    "zh-CN": "确认提交审核",
+    "en": "Confirm review submission"
+  },
+  "uc.confirmSubmitSubtitle": {
+    "zh-CN": "即将推送未同步内容并向商店正式提交审核，请核对本次发布配置：",
+    "en": "Unsynced changes will be pushed and the selected release(s) submitted for store review:"
+  },
+  "uc.confirmSubmitAction": {
+    "zh-CN": "确认并提交",
+    "en": "Confirm & Submit"
+  },
+  "uc.confirmReleaseAuto": {
+    "zh-CN": "过审后自动发布",
+    "en": "Automatic release after approval"
+  },
+  "uc.confirmReleaseManual": {
+    "zh-CN": "过审后手动发布",
+    "en": "Manual release after approval"
+  },
+  "uc.confirmGpDraft": {
+    "zh-CN": "保存为草稿（受控手动发布）",
+    "en": "Save as draft (manual release)"
+  },
+  "uc.confirmGpStaged": {
+    "zh-CN": "分阶段灰度发布（{pct}%）",
+    "en": "Staged rollout ({pct}%)"
+  },
+  "uc.confirmGpFull": {
+    "zh-CN": "全量发布（100%）",
+    "en": "Full rollout (100%)"
   }
 } satisfies Record<string, Entry>;
 

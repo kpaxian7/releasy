@@ -42,7 +42,7 @@ export async function readAppleApiCredentials(accountId) {
     p8 = await readSecret("apple", "p8-key", { accountId });
   } catch (err) {
     return {
-      ok: false,
+      ok: /** @type {const} */ (false),
       code: "VAULT_DECRYPT_FAILED",
       reason: `Credential vault decryption failed: ${err?.message || String(err)}`
     };
@@ -52,13 +52,17 @@ export async function readAppleApiCredentials(accountId) {
   const privateKey = typeof p8?.value === "string" ? p8.value.trim() : "";
 
   if (!issuerId || !keyId) {
-    return { ok: false, code: "MISSING_CREDENTIALS", reason: "missing App Store Connect API fields (issuerId/keyId)" };
+    return {
+      ok: /** @type {const} */ (false),
+      code: "MISSING_CREDENTIALS",
+      reason: "missing App Store Connect API fields (issuerId/keyId)"
+    };
   }
   if (!privateKey) {
-    return { ok: false, code: "MISSING_CREDENTIALS", reason: "missing .p8 private key" };
+    return { ok: /** @type {const} */ (false), code: "MISSING_CREDENTIALS", reason: "missing .p8 private key" };
   }
 
-  return { ok: true, issuerId, keyId, privateKey };
+  return { ok: /** @type {const} */ (true), issuerId, keyId, privateKey };
 }
 
 export async function ascGet(url, token) {
@@ -345,7 +349,12 @@ async function readChunkFromHandle(fileHandle, offset, length) {
 
 // 预签名上传：必须用原生 fetch —— 不能带 Authorization、不能被强制 application/json（ascRequestRaw 会两者皆为）。
 // 支持 Buffer（截图）与 fileHandle（大 IPA 按片流式读取，避免 >=2 GiB 时 fs.readFile 崩溃）；带超时、重试与 body 释放。
-export async function putScreenshotChunks({ uploadOperations, bytes, fileHandle, fileSize }) {
+export async function putScreenshotChunks({
+  uploadOperations,
+  bytes = undefined,
+  fileHandle = undefined,
+  fileSize = undefined
+}) {
   const totalSize = fileHandle ? Number(fileSize) || 0 : bytes.length;
   for (const op of uploadOperations || []) {
     if (!op?.url || !op?.method) continue;
@@ -354,9 +363,10 @@ export async function putScreenshotChunks({ uploadOperations, bytes, fileHandle,
     const chunk = fileHandle
       ? await readChunkFromHandle(fileHandle, offset, length)
       : bytes.subarray(offset, offset + length);
+    /** @type {Record<string, string>} */
     const headers = {};
     for (const header of op.requestHeaders || []) {
-      if (header?.name) headers[header.name] = header.value;
+      if (header?.name) headers[header.name] = String(header.value ?? "");
     }
 
     let lastErr = null;

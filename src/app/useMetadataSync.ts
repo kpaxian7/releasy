@@ -362,7 +362,11 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
             else setStatusTextState(partialMsg);
           } else if (result?.remote) {
             if (sameVersion) markLocaleLocalized(ucStore, filledMeta.defaultLocale);
-            setStatusText(t("status.metaPushedRemote", { store: storeLabels[ucStore] }), { level: "success" });
+            if (ucStore === "google" && result.changesNotSentForReview) {
+              setStatusText(t("uc.gpSavedNotSentForReview"), { level: "warning" });
+            } else {
+              setStatusText(t("status.metaPushedRemote", { store: storeLabels[ucStore] }), { level: "success" });
+            }
             if (!section && sameVersion) {
               const remoteSnap = updateTempSnapshot(filledMeta, deployRef.current[ucStore]);
               remoteSnapshotsRef.current = { ...remoteSnapshotsRef.current, [ucStore]: remoteSnap };

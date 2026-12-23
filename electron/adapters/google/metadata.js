@@ -147,7 +147,7 @@ export async function fetchGoogleMetadata({
   accountId,
   credentials,
   publisherOverride
-} = {}) {
+} = /** @type {any} */ ({})) {
   const resolvedPackageName = (packageName || "").trim();
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app" };
@@ -300,7 +300,7 @@ export async function pushGoogleMetadata({
   accountId,
   section,
   publisherOverride
-} = {}) {
+} = /** @type {any} */ ({})) {
   const resolvedPackageName = (packageName || "").trim();
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app" };
@@ -539,12 +539,23 @@ export async function pushGoogleMetadata({
             : { ok: true, logs };
         }
 
-        await commit();
+        const commitRes = await commit();
+        const notSent = commitRes?.changesNotSentForReview === true;
 
         if (failureReasons.length) {
-          return { ok: true, partial: true, reason: failureReasons.join(" | "), logs };
+          return {
+            ok: true,
+            partial: true,
+            ...(notSent ? { changesNotSentForReview: true } : {}),
+            reason: failureReasons.join(" | "),
+            logs
+          };
         }
-        return { ok: true, logs };
+        return {
+          ok: true,
+          ...(notSent ? { changesNotSentForReview: true } : {}),
+          logs
+        };
       }
     );
   } catch (err) {

@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, nativeTheme, session as electronSession, sh
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJson } from "./services/storage.js";
+import { isAllowedExternalUrl } from "./services/externalLinks.js";
 import { detectSystemUiLanguage, getUiLanguage, setUiLanguage } from "./services/uiLanguage.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -114,7 +115,7 @@ async function createWindow() {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//i.test(url)) {
+    if (isAllowedExternalUrl(url)) {
       shell.openExternal(url).catch(() => {});
     }
     return { action: "deny" };
@@ -122,13 +123,13 @@ async function createWindow() {
   win.webContents.on("will-navigate", (event, url) => {
     if (url === win.webContents.getURL()) return;
     event.preventDefault();
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+    if (isAllowedExternalUrl(url)) shell.openExternal(url).catch(() => {});
   });
   win.webContents.on("will-frame-navigate", (event, details) => {
     const url = typeof details === "string" ? details : details?.url || "";
     if (!url || url === win.webContents.getURL()) return;
     event.preventDefault();
-    if (/^https?:\/\//i.test(url)) shell.openExternal(url).catch(() => {});
+    if (isAllowedExternalUrl(url)) shell.openExternal(url).catch(() => {});
   });
   win.webContents.on("will-prevent-unload", (event) => {
     if (win.isDestroyed()) return;

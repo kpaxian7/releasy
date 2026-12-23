@@ -28,8 +28,9 @@ Releasy is a local-first, open-source (**Apache-2.0**) Electron desktop release 
 
 - `npm run dev` — starts Vite and Electron together.
 - `npm run lint` — runs ESLint across `electron/`, `shared/`, `src/`, `scripts/`, and `tests/`.
+- `npm run typecheck` — runs `tsc --noEmit` (renderer) and `tsc -p tsconfig.main.json --noEmit` (`checkJs: true` across `electron/`, `shared/`, and `scripts/`).
 - `npm test` — runs unit tests via Node's built-in test runner.
-- `npm run build` — runs `tsc --noEmit` and builds the Vite renderer bundle into `dist/`.
+- `npm run build` — runs `npm run typecheck` and builds the Vite renderer bundle into `dist/`.
 - `npm run smoke` — launches headless Electron against `dist/` (testing both standalone and sandboxed preload modes) and verifies clean rendering without errors.
 - `npm start` — launches Electron against the built output.
 
@@ -42,12 +43,13 @@ Releasy is a local-first, open-source (**Apache-2.0**) Electron desktop release 
   - Register all IPC handlers via `handleIpc` (`electron/ipc/security.js`) so sender frames are verified (honoring `VITE_DEV_SERVER_URL` strictly when `!app.isPackaged`), return shapes match `src/electron.d.ts` on error, and file paths are checked against the main-process-only `authorized-paths.json` registry (never hydrate path authorization from renderer-writable drafts).
   - Encrypt all store credentials and AI API keys via `electron/services/vault.js` (`Electron safeStorage`, rejecting Linux `basic_text` fallback). Keep BYOK AI API keys isolated per provider origin (`keysByOrigin`) and require `https://` for non-loopback AI endpoints. Never log or expose raw secrets to the renderer.
 - **Store Safety Guards**:
-  - Account resolution (`resolveAccountId`) must remain **fail-closed** when an explicit `accountId` is provided.
-  - Google Play edit commits (`commitGoogleEdit`) must default to `ERROR_IF_IN_REVIEW` and never silently cancel an active review without explicit user confirmation.
+  - Account resolution (`resolveAccountId`) must remain **fail-closed** when an explicit `accountId` is provided, and credential re-imports (`persistAccountWithSecrets`) must snapshot and roll back existing vault entries on write failure.
+  - Google Play edit commits (`commitGoogleEdit`) must default to `ERROR_IF_IN_REVIEW`, never silently cancel an active review, and propagate `changesNotSentForReview` across all write flows.
+  - App Store review submissions (`submitAppleForReview`) must inspect open `reviewSubmissions` items and refuse to silently submit non-version items staged by teammates.
 - **UI, i18n & Styling**:
   - Design tokens live in `src/styles/tokens.css` (light default, dark via `<html data-theme="dark">` + `.dark`).
   - Use `:where(:root[data-theme="dark"])` (`0` specificity) for dark-mode control tinting.
   - Maintain full `zh-CN` and `en` parity across `src/i18n/dictionary.ts` and main-process user-facing error messages.
 - **Validation**:
-  - `tsconfig.json` enforces `strict`, `noUnusedLocals`, and `noUnusedParameters`, and `eslint.config.mjs` enforces clean static analysis across JS and TS.
+  - `tsconfig.json` enforces `strict`, `noUnusedLocals`, and `noUnusedParameters` on `src/`, `tsconfig.main.json` enforces `checkJs: true` across `electron/`, `shared/`, and `scripts/`, and `eslint.config.mjs` enforces clean static analysis across JS and TS.
   - Always run `npm run lint`, `npm test`, `npm run build`, and `npm run smoke` after modifying TypeScript, CSS, Electron startup, preload, or IPC handlers.

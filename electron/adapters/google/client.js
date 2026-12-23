@@ -77,7 +77,7 @@ export function isPreSendGoogleError(err) {
 }
 
 /** 对单次 Google Play API 调用做退避重试（仅瞬时网络/429/5xx）。fn 每次重试都重新执行（含重建上传流）。 */
-export async function withGoogleRetry(label, fn, { attempts = 3, logs, retryIf = isTransientGoogleError } = {}) {
+export async function withGoogleRetry(label, fn, { attempts = 3, logs, retryIf = isTransientGoogleError } = /** @type {any} */ ({})) {
   let lastError;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
@@ -230,7 +230,7 @@ export async function probePlayStoreLiveStatus(packageName) {
   }
 }
 
-export async function probeGoogleServingState(google, auth, packageName, { checkPlayStore = true } = {}) {
+export async function probeGoogleServingState(google, auth, packageName, { checkPlayStore = true } = /** @type {any} */ ({})) {
   const cached = servingStateCache.get(packageName);
   if (cached && Date.now() - cached.at < SERVING_STATE_CACHE_TTL_MS && (!checkPlayStore || cached.checkedStore)) {
     return cached.value;
@@ -304,7 +304,7 @@ export function isProductionReleaseServing(versionCodes, serving, persisted) {
   return true;
 }
 
-export async function commitGoogleEdit(publisher, { packageName, editId }, { cancelInReview = false } = {}) {
+export async function commitGoogleEdit(publisher, { packageName, editId }, { cancelInReview = false } = /** @type {any} */ ({})) {
   // 默认严格采用 ERROR_IF_IN_REVIEW，绝不凭本地进程记忆静默撤回可能由团队成员在 Play Console 发起的审核；
   // 仅当上层显式传入 cancelInReview: true（用户明确确认覆盖当前审核）时才使用 CANCEL_IN_REVIEW_AND_SUBMIT。
   const changesInReviewBehavior =
@@ -393,7 +393,7 @@ export const TRACK_MAP = {
 export function buildLocalizedReleaseNotes(
   metadataForStore,
   defaultLocale,
-  { includeTranslations = true, extraSupportedLangs } = {}
+  { includeTranslations = true, extraSupportedLangs = undefined } = /** @type {any} */ ({})
 ) {
   if (!metadataForStore) return [];
   const seen = new Set();
@@ -494,12 +494,12 @@ export async function readGoogleServiceAccount(accountId, explicitCredentials) {
 export async function withGoogleEdit(
   {
     packageName,
-    accountId,
-    credentials,
+    accountId = undefined,
+    credentials = undefined,
     readOnly = false,
     retryInsert = false,
     logs = [],
-    publisherOverride
+    publisherOverride = undefined
   },
   fn
 ) {

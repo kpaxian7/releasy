@@ -20,7 +20,7 @@ import { readAabNameCache, writeAabNames } from "./bundles.js";
 import { fetchGoogleMetadata } from "./metadata.js";
 
 // credentials:绑定时先验证后保存,直接传刚解析的服务账号,此时保险库里还没有它
-export async function listGoogleApps({ manualId, accountId, credentials } = {}) {
+export async function listGoogleApps({ manualId, accountId, credentials } = /** @type {any} */ ({})) {
   const cred = await readGoogleServiceAccount(accountId, credentials);
   const trimmedManual = manualId?.trim();
   if (!cred.ok) {
@@ -308,7 +308,7 @@ export function googleMarketingVersion(name, versionCodes = []) {
   return raw || versionCodes.join(",");
 }
 
-export async function listGoogleVersions({ packageName, accountId } = {}) {
+export async function listGoogleVersions({ packageName, accountId } = /** @type {any} */ ({})) {
   const resolvedPackageName = (packageName || "").trim();
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app" };
@@ -405,7 +405,7 @@ export async function listGoogleVersions({ packageName, accountId } = {}) {
   }
 }
 
-export async function listGoogleBundles({ packageName, accountId, limit = 3 } = {}) {
+export async function listGoogleBundles({ packageName, accountId, limit = 3 } = /** @type {any} */ ({})) {
   const resolvedPackageName = (packageName || "").trim();
   if (!resolvedPackageName) {
     return { ok: false, reason: "missing packageName / selected app", bundles: [] };

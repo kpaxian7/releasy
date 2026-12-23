@@ -184,7 +184,7 @@ export async function findLatestBuild({ token, appleId, versionString, buildVers
   return builds[0];
 }
 
-export async function listAppleBuilds({ appleId, versionString, limit = 3, accountId } = {}) {
+export async function listAppleBuilds({ appleId, versionString, limit = 3, accountId } = /** @type {any} */ ({})) {
   const id = String(appleId || "").trim();
   if (!id) return { ok: false, reason: "missing App Store app id", builds: [], logs: [] };
 
@@ -271,7 +271,7 @@ export async function pollAppleBuild({
   pollIntervalMs = DEFAULT_POLL_INTERVAL_MS,
   pollMaxMs = DEFAULT_POLL_MAX_MS,
   accountId
-} = {}) {
+} = /** @type {any} */ ({})) {
   const id = String(appleId || "").trim();
   const targetBuildId = String(buildId || "").trim();
   if (!id && !targetBuildId) {
@@ -405,7 +405,7 @@ export async function pollAppleBuild({
   }
 }
 
-export async function listAppleEncryptionDeclarations({ appleId, accountId } = {}) {
+export async function listAppleEncryptionDeclarations({ appleId, accountId } = /** @type {any} */ ({})) {
   const id = String(appleId || "").trim();
   if (!id) return { ok: false, reason: "missing App Store app id", declarations: [], logs: [] };
 
@@ -484,7 +484,7 @@ export async function linkEncryptionDeclaration({ token, buildId, declarationId,
   }
 }
 
-export async function setAppleBuildCompliance({ buildId, exportCompliance, accountId } = {}) {
+export async function setAppleBuildCompliance({ buildId, exportCompliance, accountId } = /** @type {any} */ ({})) {
   const buildIdStr = String(buildId || "").trim();
   if (!buildIdStr) return { ok: false, reason: "missing build id", logs: [] };
 
@@ -602,7 +602,7 @@ export async function uploadAppleBuild({
   appleId,
   platform,
   accountId
-} = {}) {
+} = /** @type {any} */ ({})) {
   if (!artifactPath) return { ok: false, reason: "no IPA path provided" };
   const appAscId = String(appleId || "").trim();
   if (!appAscId) return { ok: false, reason: "missing App Store app id (appleId)" };

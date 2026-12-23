@@ -173,7 +173,7 @@ async function readVersionPreviewAssets({ token, versionLocalizations, primaryLo
 }
 
 
-export async function fetchAppleMetadata({ appleId, defaultLocale, appStoreVersionId, accountId } = {}) {
+export async function fetchAppleMetadata({ appleId, defaultLocale, appStoreVersionId, accountId } = /** @type {any} */ ({})) {
   const appId = String(appleId || "").trim();
   const requestedVersionId = String(appStoreVersionId || "").trim();
   if (!appId) return { ok: false, reason: "missing App Store app id / selected app" };
@@ -872,7 +872,7 @@ async function patchAppStoreVersionAttributes({ token, versionId, attributes, lo
 }
 
 // section: "basic" 同步除 whatsNew 外的全部字段,"releaseNotes" 只同步 whatsNew;不传则全量
-export async function pushAppleMetadata({ appleId, appStoreVersionId, metadata, accountId, section } = {}) {
+export async function pushAppleMetadata({ appleId, appStoreVersionId, metadata, accountId, section } = /** @type {any} */ ({})) {
   const appId = String(appleId || metadata?.selectedAppId || "").trim();
   const versionId = String(appStoreVersionId || metadata?.appStoreVersionId || "").trim();
   if (!appId) return { ok: false, reason: "missing App Store app id / selected app" };

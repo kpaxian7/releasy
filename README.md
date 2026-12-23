@@ -19,8 +19,8 @@
    - **`02` 更新内容**：多语言版本更新日志集中维护，一键 AI 批量翻译缺失语种并自动校验各商店字数限制。
    - **`03` 截图素材**：拖拽批量校验 PNG / JPEG 尺寸规范，iOS 截图上传前自动剥离 Alpha 透明通道（按白底合成并保留色彩配置），支持远端截图排序、替换与双端复用。
    - **`04` 安装包与提交**：
-     - **App Store**：本地解析 `.ipa` 版本信息，通过 App Store Connect Build Upload API 分片直传构建、配置出口合规声明、选择自动或手动发布并提交审核。
-     - **Google Play**：本地解析 `.aab` Protobuf Manifest 版本信息，上传 App Bundle、识别草稿/待审轨道状态（默认严格保护审核中变更，绝不静默撤回）、支持自动发布与受控手动发布（Managed Publishing）。
+     - **App Store**：本地解析 `.ipa` 版本信息，通过 App Store Connect Build Upload API 分片直传构建、配置出口合规声明、选择自动或手动发布，并在二次确认后提交审核（自动检测开放审核单中是否混有其他待审内购/活动条目，防止误提团队其他成员的暂存项）。
+     - **Google Play**：本地解析 `.aab` Protobuf Manifest 版本信息，上传 App Bundle、配置 `1%–100%` 分阶段灰度发布或受控手动发布（Managed Publishing）、默认严格保护审核中变更（`ERROR_IF_IN_REVIEW`），并在所有写入环节准确提示「尚未送审的更改（Changes not sent for review）」状态。
 3. **商店错误分类与按需解读**
    - 本地 0ms 识别常见提审阻断错误（如合规 409/419、重复构建号、草稿应用首次发布限制等）并引导直达官方后台页面；未命中的长尾英文报错可按需通过 BYOK 模型翻译。
 
@@ -80,7 +80,7 @@ releasy/
 
 ### 环境要求
 
-- **Node.js** `>= 20`（推荐 LTS 20 / 22）
+- **Node.js** `>= 20.0.0 < 26.0.0`（推荐 LTS `22`，仓库内置 `.nvmrc`；注：Node 26 因上游 Electron 安装包解压兼容问题暂不支持）
 - **操作系统**：macOS / Windows / Linux（Linux 需启用 `gnome-keyring` 或 `kwallet`；在中国大陆网络环境下访问 `googleapis.com` 需配置系统或 TUN 代理）
 
 ### 常用命令
@@ -96,7 +96,7 @@ npm run dev
 npm run lint
 npm test
 
-# 4. 类型检查并构建前端生产产物
+# 4. 全量 TypeScript 类型检查（渲染层 + 主进程 checkJs）并构建生产产物
 npm run build
 
 # 5. 运行 Electron 无头沙盒界面冒烟测试（需先执行 npm run build）
