@@ -1,0 +1,1010 @@
+/* ════════════════════════════════════════════════════════════════
+   5. 统一发布工作台 · 页头、四步下划线页签与四步面板（coss 风格）
+   ════════════════════════════════════════════════════════════════ */
+
+.uc-workbench,
+.uc-main {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.uc-main-head {
+  padding: 20px 28px 14px;
+  border-bottom: 0;
+  background: var(--background);
+}
+
+.uc-release-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 0;
+}
+
+.uc-release-word {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.uc-release-ver {
+  font-family: var(--font-heading);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+/* 四步导航：coss Underline Tabs（无方括号、2px 主色底线、状态小徽标） */
+.uc-step-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 26px;
+  padding: 0 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+.uc-step-tab,
+.uc-step-tab:hover,
+.uc-step-tab.is-active {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  margin-bottom: -1px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+.uc-step-tab:hover {
+  color: var(--foreground);
+  border-bottom-color: var(--border-strong);
+}
+.uc-step-tab.is-active {
+  color: var(--foreground);
+  border-bottom-color: var(--primary);
+}
+
+.uc-step-num,
+.uc-step-tab.is-active .uc-step-num {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.uc-step-tab.is-active .uc-step-num {
+  color: var(--foreground);
+}
+.uc-step-tab.is-active .uc-step-num::before,
+.uc-step-tab.is-active .uc-step-name::after {
+  content: none;
+}
+
+.uc-step-name {
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.uc-step-state {
+  display: inline-flex;
+  align-items: center;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+}
+.uc-step-tab.is-active .uc-step-state {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: var(--foreground);
+}
+
+/* 工作台滚动区与底栏 */
+.uc-step-scroll {
+  padding: 20px 28px 28px;
+  gap: 18px;
+}
+
+.uc-panel-footer {
+  padding: 12px 28px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 42%, var(--background));
+}
+
+.uc-panel-placeholder {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--muted) 40%, transparent);
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.uc-fail-banner {
+  padding: 10px 14px;
+  border: 1px solid color-mix(in oklab, var(--warning) 30%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--warning) 5%, var(--card));
+  color: var(--foreground);
+  font-size: 13px;
+}
+
+/* coss 标准卡片（.uc-card） */
+.uc-card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: var(--shadow-xs);
+}
+.uc-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--radius-2xl) - 1px);
+  box-shadow: var(--edge);
+  pointer-events: none;
+}
+
+.uc-card-head {
+  padding: 13px 20px;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+}
+.uc-card-head h3,
+.uc-card-head > :first-child {
+  font-family: var(--font-heading);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+
+.uc-card-body {
+  padding: 18px 20px;
+  gap: 14px;
+}
+
+.uc-card-note {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+/* 多语言栏 LocaleBar（独立栏 + 卡片头内嵌） */
+.uc-locale-bar {
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-xs);
+}
+.uc-locale-cap-label {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.uc-locale-cap-mini {
+  color: var(--muted-foreground);
+}
+
+.uc-lang-chips {
+  gap: 6px;
+}
+
+.uc-lang-chip {
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: var(--shadow-2xs);
+  transition:
+    border-color var(--duration-fast),
+    background-color var(--duration-fast),
+    color var(--duration-fast),
+    box-shadow var(--duration-fast);
+}
+:where(:root[data-theme="dark"]) .uc-lang-chip {
+  background: color-mix(in oklab, var(--input) 28%, transparent);
+}
+.uc-lang-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--accent);
+  color: var(--foreground);
+}
+.uc-lang-chip.is-active {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: var(--edge-primary), var(--shadow-2xs);
+}
+.uc-lang-chip.is-pending:not(.is-active) {
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--warning) 45%, var(--border-strong));
+}
+.uc-lang-chip-state {
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+.uc-locale-inline .uc-lang-chip {
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.uc-locale-inline .uc-ghost-button {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  font-size: 12px;
+}
+.uc-locale-inline .uc-ghost-button:has(.uc-translate-label) {
+  padding-right: 13px;
+}
+
+.uc-lang-more-pop {
+  min-width: 136px;
+  padding: 4px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  box-shadow: var(--shadow-lg);
+}
+.uc-lang-more-item {
+  min-height: 28px;
+  padding: 0 9px;
+  border-radius: var(--radius-sm);
+  color: var(--popover-foreground);
+  font-size: 12.5px;
+}
+.uc-lang-more-item:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.uc-lang-more-item.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.uc-translate-dot {
+  background: var(--destructive);
+}
+
+/* Entry 条目组件（Step 01 / Step 02 双端输入盒） */
+.uc-entry {
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--shadow-2xs);
+}
+:where(:root[data-theme="dark"]) .uc-entry {
+  background: color-mix(in oklab, var(--input) 18%, var(--card));
+}
+
+.uc-entry-head {
+  min-height: 34px;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+  border-radius: calc(var(--radius-lg) - 1px) calc(var(--radius-lg) - 1px) 0 0;
+}
+
+.uc-entry-label {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.uc-entry-rows {
+  background: transparent;
+}
+
+.uc-entry-row {
+  grid-template-columns: 124px minmax(0, 1fr) auto;
+  min-height: 40px;
+  padding: 0 14px 0 0;
+  background: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.uc-entry-row + .uc-entry-row {
+  border-top: 1px solid var(--border);
+}
+.uc-entry-row:last-child {
+  border-bottom-left-radius: calc(var(--radius-lg) - 1px);
+  border-bottom-right-radius: calc(var(--radius-lg) - 1px);
+}
+.uc-entry-row:last-child .uc-entry-rail {
+  border-bottom-left-radius: calc(var(--radius-lg) - 1px);
+}
+.uc-entry-row:hover {
+  background: color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.uc-entry-row:focus-within {
+  position: relative;
+  z-index: 1;
+  background: var(--background);
+  box-shadow:
+    inset 0 0 0 1px var(--ring),
+    0 0 0 3px color-mix(in oklab, var(--ring) 20%, transparent);
+}
+.uc-entry-row:has(.uc-bare[readonly]):focus-within,
+.uc-entry-row:has(.uc-bare:disabled):focus-within {
+  background: color-mix(in oklab, var(--muted) 35%, transparent);
+  box-shadow: none;
+}
+
+.uc-entry-rail {
+  padding: 0 12px;
+  border-right: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 32%, transparent);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.uc-entry-row.is-area .uc-entry-rail {
+  padding-top: 11px;
+}
+.uc-entry-row.is-area .uc-entry-count {
+  padding-top: 11px;
+}
+
+.uc-entry-rows .uc-entry-row {
+  gap: 18px;
+}
+
+.uc-entry-lock-mid {
+  left: 124px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--border-strong);
+  background: var(--popover);
+  color: var(--muted-foreground);
+  box-shadow: var(--shadow-sm);
+}
+.uc-entry-lock-mid:hover:not(.is-disabled) {
+  border-color: var(--foreground);
+  color: var(--foreground);
+  box-shadow: var(--shadow-md);
+}
+.uc-entry-lock.is-locked {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: var(--edge-primary), var(--shadow-sm);
+}
+.uc-entry-lock.is-locked:hover:not(.is-disabled) {
+  border-color: var(--primary);
+  opacity: 0.92;
+}
+
+.uc-bare {
+  font-size: 13.5px;
+  padding: 9px 0;
+  color: var(--foreground);
+  caret-color: var(--foreground);
+}
+.uc-bare::placeholder {
+  color: color-mix(in oklab, var(--foreground) 40%, transparent);
+}
+.uc-bare:disabled,
+.uc-bare[readonly] {
+  color: var(--muted-foreground);
+}
+textarea.uc-bare {
+  min-height: 98px;
+  line-height: 1.6;
+  padding: 10px 0;
+}
+
+.uc-entry-count {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.uc-entry-count.is-over,
+.uc-entry-count .is-over {
+  color: var(--destructive-foreground);
+  font-weight: 600;
+}
+
+p.uc-entry-hint {
+  margin: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.55;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.uc-entry-hint.is-warn {
+  padding: 9px 12px;
+  border: 1px solid color-mix(in oklab, var(--warning) 30%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--warning) 5%, var(--card));
+  color: var(--warning-foreground);
+  font-weight: 500;
+  white-space: normal;
+  overflow: visible;
+}
+.uc-entry-hint.is-warn::before {
+  content: none;
+}
+
+/* 步骤 02 翻译表（若启用） */
+.uc-trans-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.uc-trans-row.is-head {
+  background: color-mix(in oklab, var(--muted) 65%, transparent);
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.uc-trans-row + .uc-trans-row {
+  border-top: 1px solid var(--border);
+}
+.uc-trans-count.is-over {
+  color: var(--destructive-foreground);
+  font-weight: 600;
+}
+
+/* 步骤 03 · 截图素材（s3-*） */
+.s3-panel {
+  position: relative;
+  padding: 20px 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--card);
+  box-shadow: var(--shadow-xs);
+}
+.s3-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--radius-2xl) - 1px);
+  box-shadow: var(--edge);
+  pointer-events: none;
+}
+.s3-panel.is-file-over {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 24%, transparent);
+}
+
+.s3-lang-chip {
+  min-height: var(--control-md);
+  padding: 0 11px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--duration-fast),
+    background-color var(--duration-fast);
+}
+:where(:root[data-theme="dark"]) .s3-lang-chip {
+  background: color-mix(in oklab, var(--input) 32%, transparent);
+}
+.s3-lang-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--neutral-50);
+}
+:where(:root[data-theme="dark"]) .s3-lang-chip:hover {
+  border-color: var(--border-strong);
+  background: color-mix(in oklab, var(--input) 64%, transparent);
+}
+.s3-lang-chip strong {
+  font-weight: 500;
+}
+
+.s3-create {
+  min-height: var(--control-md);
+  padding: 0 12px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-lg);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow:
+    var(--edge-primary),
+    0 1px 2px 0 color-mix(in oklab, var(--primary) 30%, transparent);
+  transition: background-color var(--duration-fast), opacity var(--duration-fast);
+}
+.s3-create:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--primary) 90%, var(--background));
+}
+
+.s3-status-line {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.s3-status-line strong {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.s3-dot.is-live {
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--success) 16%, transparent);
+}
+
+.s3-hairline {
+  background: var(--border);
+}
+
+.s3-fallback-bar {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--muted);
+  color: var(--foreground);
+  font-size: 12.5px;
+}
+.s3-fallback-bar svg {
+  color: var(--info-foreground);
+}
+.s3-droplang-bar {
+  border-color: color-mix(in oklab, var(--warning) 28%, transparent);
+  background: color-mix(in oklab, var(--warning) 5%, var(--card));
+}
+.s3-droplang-bar svg {
+  color: var(--warning-foreground);
+}
+.s3-droplang-bar button.is-confirm {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--destructive);
+  color: #ffffff;
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.s3-group-title {
+  font-family: var(--font-heading);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.s3-group-meta {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.s3-group-pending {
+  color: var(--warning-foreground);
+  font-weight: 500;
+}
+
+.s3-group-fallback i {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.s3-group-fallback button {
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
+}
+
+.s3-card-pic {
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  box-shadow: var(--shadow-xs);
+}
+.s3-card:hover .s3-card-pic {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.s3-card-grip,
+.s3-card-delete {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--popover) 92%, transparent);
+  backdrop-filter: blur(4px);
+  box-shadow: var(--shadow-sm);
+}
+.s3-card-grip {
+  color: var(--foreground);
+}
+.s3-card-delete {
+  color: var(--destructive-foreground);
+}
+
+.s3-sync-dot {
+  background: var(--amber-400);
+}
+.s3-sync-count {
+  background: color-mix(in oklab, var(--primary-foreground) 18%, transparent);
+  color: var(--primary-foreground);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* 步骤 04 · 构建与提交（coss Dropzone / Choice Card / Switch / Checklist） */
+.uc-dropzone {
+  gap: 6px;
+  min-height: 140px;
+  padding: 24px 20px;
+  border: 1px dashed color-mix(in oklab, var(--foreground) 20%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+  color: var(--foreground);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.uc-dropzone:hover:not(.is-busy):not(.is-failed) {
+  border-color: color-mix(in oklab, var(--foreground) 38%, transparent);
+  background: var(--muted);
+}
+.uc-dropzone:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.uc-dropzone-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-xs);
+}
+
+.uc-dropzone-main {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.uc-dropzone-sub {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.uc-dropzone.is-busy,
+.uc-dropzone.is-busy:hover {
+  border-style: solid;
+  border-color: var(--border-strong);
+  background: var(--card);
+}
+
+.uc-dropzone.is-failed,
+.uc-dropzone.is-failed:hover {
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--destructive) 34%, transparent);
+  background: color-mix(in oklab, var(--destructive) 5%, var(--card));
+}
+
+.uc-dz-logo {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+  box-shadow: var(--shadow-2xs);
+}
+.uc-dz-title {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.uc-dz-status {
+  color: var(--muted-foreground);
+}
+.uc-dz-status.is-error {
+  color: var(--destructive-foreground);
+  line-height: 1.5;
+}
+
+/* 构建列表单选卡（coss .choice-card） */
+.uc-build-option {
+  grid-template-columns: 18px minmax(120px, 1fr) auto auto auto;
+  column-gap: 14px;
+  min-height: 62px;
+  padding: 11px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-2xs);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+.uc-build-option:hover:not(.is-expired) {
+  border-color: var(--border-strong);
+  background: color-mix(in oklab, var(--accent) 45%, var(--card));
+}
+.uc-build-option.is-checked {
+  border-color: color-mix(in oklab, var(--foreground) 34%, transparent);
+  background: var(--accent);
+  box-shadow: var(--shadow-xs);
+}
+.uc-build-option.is-expired {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  opacity: 0.7;
+  box-shadow: none;
+}
+
+.uc-build-dot {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--input);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: var(--shadow-2xs);
+  transition:
+    border-color var(--duration-fast),
+    background-color var(--duration-fast),
+    box-shadow var(--duration-fast);
+}
+:where(:root[data-theme="dark"]) .uc-build-dot {
+  background: color-mix(in oklab, var(--input) 32%, transparent);
+}
+.uc-build-option.is-checked .uc-build-dot {
+  border-color: var(--primary);
+  background: var(--primary-foreground);
+  box-shadow: inset 0 0 0 4.5px var(--primary);
+}
+
+.uc-build-line {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.uc-build-line .uc-mono {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.uc-build-desc {
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+
+.uc-bind-empty {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--muted) 35%, transparent);
+  color: var(--muted-foreground);
+}
+
+/* 出口合规小徽标（coss Tinted Badge） */
+.uc-compliance-chip {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in oklab, var(--success) 24%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--success) 8%, transparent);
+  color: var(--success-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+  transition: border-color var(--duration-fast), background-color var(--duration-fast);
+}
+.uc-compliance-chip:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--success) 48%, transparent);
+  background: color-mix(in oklab, var(--success) 13%, transparent);
+}
+.uc-compliance-chip.is-missing {
+  border-color: color-mix(in oklab, var(--warning) 30%, transparent);
+  background: color-mix(in oklab, var(--warning) 10%, transparent);
+  color: var(--warning-foreground);
+}
+.uc-compliance-chip.is-missing:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--warning) 55%, transparent);
+  background: color-mix(in oklab, var(--warning) 15%, transparent);
+}
+
+/* 手动发布开关行（coss Switch） */
+.uc-toggle-row {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--muted) 35%, var(--card));
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.uc-toggle {
+  width: 32px;
+  height: 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--input);
+  transition: background-color var(--duration-fast) var(--ease-in-out);
+}
+:where(:root[data-theme="dark"]) .uc-toggle {
+  background: rgb(255 255 255 / 0.16);
+}
+.uc-toggle::after {
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition:
+    left var(--duration-fast) var(--ease-spring),
+    background-color var(--duration-fast);
+}
+.uc-toggle.is-on {
+  background: var(--primary);
+}
+.uc-toggle.is-on::after {
+  left: 16px;
+}
+:where(:root[data-theme="dark"]) .uc-toggle.is-on::after {
+  background: var(--neutral-900);
+}
+.uc-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* 锁定端构建卡片 */
+.uc-build-locked-icon {
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.uc-build-locked-ver {
+  font-weight: 600;
+  color: var(--foreground);
+}
+.uc-build-locked-status {
+  padding: 2px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+/* 提交前检查清单与提交栏 */
+.uc-check-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.uc-check-row + .uc-check-row {
+  border-top: 1px solid var(--border);
+}
+.uc-check-row.is-head {
+  background: color-mix(in oklab, var(--muted) 65%, transparent);
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.uc-check-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.uc-ok-mark {
+  color: var(--success-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.uc-ok-mark::before {
+  content: "✓";
+  font-weight: 600;
+}
+.uc-warn-mark {
+  color: var(--warning-foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.uc-warn-mark::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1px solid color-mix(in oklab, var(--warning) 36%, transparent);
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--warning) 10%, transparent);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.uc-link-button {
+  color: var(--foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-underline-offset: 3px;
+}
+.uc-link-button:hover:not(:disabled) {
+  color: var(--info-foreground);
+}
+
+.uc-submit-bar {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--muted) 50%, transparent);
+}
+.uc-submit-main {
+  min-height: var(--control-lg);
+  min-width: 148px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.uc-dropall {
+  inset: 12px;
+  border: 1.5px dashed var(--foreground);
+  border-radius: var(--radius-2xl);
+  background: color-mix(in oklab, var(--background) 82%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.uc-dropall-title {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.uc-dropall-hint {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+

@@ -1,0 +1,193 @@
+import { app, BrowserWindow } from "electron";
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { registerAllIpcHandlers } from "../electron/ipc/index.js";
+import { installCsp } from "../electron/window.js";
+
+// 冒烟测试：使用独立临时 userData 目录，在开启 sandbox: true + contextIsolation: true + preload.cjs 的真实安全边界下，
+// 校验 window.releasy IPC 桥接、未授权路径拦截以及绑定页 → 连接引导页 → 返回绑定页 → 账号与设置页完整渲染无报错。
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const targetUrl = process.env.SMOKE_URL || pathToFileURL(path.join(rootDir, "dist", "index.html")).toString();
+const STEP_TIMEOUT_MS = 8000;
+const TOTAL_TIMEOUT_MS = 45000;
+
+const smokeUserData = await fs.mkdtemp(path.join(os.tmpdir(), "releasy-smoke-userdata-"));
+app.setPath("userData", smokeUserData);
+app.commandLine.appendSwitch("disable-gpu");
+
+registerAllIpcHandlers();
+
+const rendererErrors = [];
+let finished = false;
+
+async function cleanupAndExit(code) {
+  await fs.rm(smokeUserData, { recursive: true, force: true }).catch(() => {});
+  process.exitCode = code;
+  app.exit(code);
+}
+
+function fail(reason, detail) {
+  if (finished) return;
+  finished = true;
+  console.error(`[smoke] FAIL — ${reason}`);
+  if (detail !== undefined) {
+    console.error(typeof detail === "string" ? detail : JSON.stringify(detail, null, 2));
+  }
+  if (rendererErrors.length > 0) {
+    console.error("[smoke] renderer console errors:");
+    for (const message of rendererErrors.slice(0, 10)) console.error(`  ${message}`);
+  }
+  void cleanupAndExit(1);
+}
+
+app.whenReady().then(async () => {
+  installCsp();
+
+  const win = new BrowserWindow({
+    show: false,
+    width: 1440,
+    height: 960,
+    webPreferences: {
+      preload: path.join(rootDir, "electron", "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+
+  win.webContents.on("render-process-gone", (_event, details) => {
+    fail("renderer crashed", details);
+  });
+  win.webContents.on("console-message", (event, ...legacyArgs) => {
+    const level = event?.level ?? legacyArgs[0];
+    const message = event?.message ?? legacyArgs[1];
+    if (level === "error" || level === 3) rendererErrors.push(String(message));
+  });
+
+  const watchdog = setTimeout(() => fail(`no result within ${TOTAL_TIMEOUT_MS}ms`), TOTAL_TIMEOUT_MS);
+
+  try {
+    await win.loadURL(targetUrl);
+  } catch (err) {
+    fail("loadURL threw", err?.message || String(err));
+    return;
+  }
+
+  let result;
+  try {
+    result = await win.webContents.executeJavaScript(`
+      (async () => {
+        const STEP_TIMEOUT_MS = ${STEP_TIMEOUT_MS};
+        const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const waitFor = async (probe) => {
+          const deadline = Date.now() + STEP_TIMEOUT_MS;
+          for (;;) {
+            const value = probe();
+            if (value) return value;
+            if (Date.now() > deadline) return null;
+            await wait(100);
+          }
+        };
+        const buttonByText = (root, pattern) =>
+          [...root.querySelectorAll("button")].find((button) => pattern.test(button.textContent || ""));
+        const visibleButtons = () =>
+          [...document.querySelectorAll("button")].map((button) => (button.textContent || "").trim()).slice(0, 40);
+
+        if (typeof window.releasy !== "object" || !window.releasy) {
+          return { stage: "preload-bridge-missing" };
+        }
+        if (typeof window.omnistore !== "undefined") {
+          return { stage: "legacy-omnistore-still-exposed" };
+        }
+
+        // 校验未授权本机路径读取被主进程拦截（返回 null）
+        const unauthorizedStat = await window.releasy.statFile("/etc/hosts");
+        if (unauthorizedStat !== null) {
+          return { stage: "unauthorized-file-stat-not-blocked" };
+        }
+
+        const accounts = await window.releasy.listAccounts();
+        if (!accounts || !Array.isArray(accounts.apple?.accounts) || !Array.isArray(accounts.google?.accounts)) {
+          return { stage: "ipc-accounts-list-failed", accounts };
+        }
+
+        // 1. 绑定页:没有任何账号时,两个商店各显示一张「连接」卡片
+        const bindingPage = await waitFor(() => document.querySelector(".uc-bind-page"));
+        if (!bindingPage) return { stage: "binding-page-timeout", buttons: visibleButtons() };
+        const connectCards = await waitFor(() => {
+          const cards = document.querySelectorAll(".uc-bind-page .uc-bind-connect");
+          return cards.length >= 2 ? cards : null;
+        });
+        if (!connectCards) {
+          return {
+            stage: "connect-cards-timeout",
+            connectCards: document.querySelectorAll(".uc-bind-page .uc-bind-connect").length
+          };
+        }
+
+        // 2. 点「查看获取步骤」进入连接引导页
+        const guideButton = buttonByText(connectCards[0], /查看获取步骤|How to get credentials/);
+        if (!guideButton) return { stage: "guide-button-missing", buttons: visibleButtons() };
+        guideButton.click();
+        const guidePage = await waitFor(() => document.querySelector(".uc-cg-page"));
+        if (!guidePage) return { stage: "guide-page-timeout", buttons: visibleButtons() };
+        const guideSteps = guidePage.querySelectorAll(".uc-cg-step").length;
+
+        // 3. 返回绑定页
+        const backButton = guidePage.querySelector(".uc-cg-head button");
+        if (!backButton) return { stage: "guide-back-button-missing", buttons: visibleButtons() };
+        backButton.click();
+        const backOnBinding = await waitFor(
+          () => !document.querySelector(".uc-cg-page") && document.querySelector(".uc-bind-page")
+        );
+        if (!backOnBinding) return { stage: "back-to-binding-timeout", buttons: visibleButtons() };
+
+        // 4. 从侧栏进入「账号与设置」
+        const settingsEntry = buttonByText(
+          document.querySelector(".sidebar") || document,
+          /账号与设置|Accounts & Settings/
+        );
+        if (!settingsEntry) return { stage: "settings-entry-missing", buttons: visibleButtons() };
+        settingsEntry.click();
+        const settingsPage = await waitFor(() => document.querySelector("main .settings-grid"));
+        if (!settingsPage) return { stage: "settings-page-timeout", buttons: visibleButtons() };
+
+        return {
+          stage: "ok",
+          title: document.title,
+          bridgeExposed: true,
+          sandboxedIpcOk: true,
+          bindingPage: true,
+          connectCards: connectCards.length,
+          guidePage: true,
+          guideSteps,
+          backToBinding: true,
+          settingsPage: true,
+          settingsPanels: settingsPage.querySelectorAll(".panel").length
+        };
+      })()
+    `);
+  } catch (err) {
+    fail("executeJavaScript threw", err?.message || String(err));
+    return;
+  }
+  clearTimeout(watchdog);
+  if (finished) return;
+
+  console.log(JSON.stringify(result, null, 2));
+
+  if (!result || result.stage !== "ok") {
+    fail(`renderer reported stage=${result?.stage || "unknown"}`);
+    return;
+  }
+  if (result.guideSteps === 0) return fail("connect guide page rendered no steps");
+  if (result.settingsPanels === 0) return fail("settings page rendered no panels");
+  if (rendererErrors.length > 0) return fail("renderer logged console.error during smoke run");
+
+  finished = true;
+  console.log("[smoke] PASS");
+  win.destroy();
+  await cleanupAndExit(0);
+});

@@ -1,0 +1,383 @@
+/* ── 通知中心 ─────────────────────────────────────────
+   右上角通知卡(成功/提示/警告/错误)+ 侧栏底部消息入口与消息记录。
+   取代原左下角状态卡、顶部居中轻提示与顶部警告横条。 */
+
+.nt-toast,
+.nt-activity-trigger,
+.nt-log-item {
+  --nt-accent: var(--info);
+  --nt-accent-text: var(--info-foreground);
+}
+.nt-toast.is-success,
+.nt-activity-trigger.is-success,
+.nt-log-item.is-success {
+  --nt-accent: var(--success);
+  --nt-accent-text: var(--success-foreground);
+}
+.nt-toast.is-warning,
+.nt-activity-trigger.is-warning,
+.nt-log-item.is-warning {
+  --nt-accent: var(--warning);
+  --nt-accent-text: var(--warning-foreground);
+}
+.nt-toast.is-error,
+.nt-activity-trigger.is-error,
+.nt-log-item.is-error {
+  --nt-accent: var(--destructive);
+  --nt-accent-text: var(--destructive-foreground);
+}
+
+/* 通知卡堆叠:窗口右上角,工作台页头右侧原本留空,不挡底部的同步/下一步按钮 */
+.nt-stack {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 960;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(372px, calc(100vw - 32px));
+  pointer-events: none;
+}
+
+.nt-toast {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) auto auto;
+  align-items: start;
+  gap: 10px;
+  padding: 12px 10px 14px 12px;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--nt-accent) 22%, var(--border));
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-family: var(--font-sans);
+  box-shadow: var(--shadow-xl);
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+  animation: nt-toast-in 260ms var(--ease-spring) both;
+}
+.nt-toast.is-leaving {
+  animation: nt-toast-out 180ms var(--ease-out) forwards;
+}
+
+.nt-toast-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--nt-accent) 14%, transparent);
+  color: var(--nt-accent);
+}
+
+.nt-toast-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 1px;
+}
+.nt-toast-title {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--nt-accent-text);
+}
+.nt-toast-text {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--foreground);
+  word-break: break-word;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+}
+
+.nt-toast-count {
+  margin-top: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.nt-toast-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-foreground);
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity var(--duration-fast) ease, background var(--duration-fast) ease;
+}
+.nt-toast:hover .nt-toast-close {
+  opacity: 1;
+}
+.nt-toast-close:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+/* 底部倒计时条:走完即关闭;悬停在任意一张卡上时整组暂停 */
+.nt-toast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--nt-accent);
+  opacity: 0.55;
+  transform-origin: left center;
+  animation-name: nt-toast-progress;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+.nt-stack:hover .nt-toast-progress {
+  animation-play-state: paused;
+}
+
+@keyframes nt-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes nt-toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(18px) scale(0.98);
+  }
+}
+@keyframes nt-toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* 侧栏底部消息入口:一行显示最近一条消息,图标按级别着色,后台任务时转圈 */
+.nt-activity {
+  position: relative;
+}
+
+.nt-activity-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow: var(--shadow-2xs);
+  cursor: pointer;
+  transition: border-color var(--duration-fast) ease, color var(--duration-fast) ease;
+}
+:where(:root[data-theme="dark"]) .nt-activity-trigger {
+  background: color-mix(in oklab, var(--card) 85%, transparent);
+}
+.nt-activity-trigger:hover,
+.nt-activity.is-open .nt-activity-trigger {
+  border-color: var(--border-strong);
+  color: var(--foreground);
+}
+.nt-activity-trigger.is-idle,
+.nt-activity-trigger.is-busy {
+  --nt-accent: var(--muted-foreground);
+}
+.nt-activity-trigger.is-info {
+  --nt-accent: var(--muted-foreground);
+}
+
+.nt-activity-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--nt-accent);
+}
+
+.nt-activity-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: nt-fade-in 320ms var(--ease-out);
+}
+
+.nt-activity-badge {
+  flex: none;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--destructive);
+  color: var(--primary-foreground);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 17px;
+  text-align: center;
+}
+
+@keyframes nt-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 消息记录:fixed 定位(侧栏 overflow:hidden),从入口按钮向上展开 */
+.nt-log {
+  position: fixed;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-height: min(460px, calc(100vh - 120px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-family: var(--font-sans);
+  box-shadow: var(--shadow-xl);
+  -webkit-app-region: no-drag;
+  animation: nt-log-in 200ms var(--ease-spring);
+}
+
+.nt-log-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.nt-log-head strong {
+  font-family: var(--font-heading, var(--font-sans));
+  font-size: 13px;
+  font-weight: 600;
+}
+.nt-log-count {
+  color: var(--muted-foreground);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.nt-log-spacer {
+  flex: 1;
+}
+.nt-log-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  min-height: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+.nt-log-clear:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.nt-log-empty {
+  padding: 28px 14px;
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.nt-log-list {
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+.nt-log-item {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 9px;
+  padding: 8px;
+  border-radius: var(--radius-md);
+}
+.nt-log-item:hover {
+  background: var(--accent);
+}
+.nt-log-item.is-info {
+  --nt-accent: var(--muted-foreground);
+}
+.nt-log-item > svg {
+  margin-top: 2px;
+  color: var(--nt-accent);
+}
+.nt-log-text {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--foreground);
+  word-break: break-word;
+}
+.nt-log-time {
+  padding-top: 1px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@keyframes nt-log-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nt-toast,
+  .nt-toast.is-leaving,
+  .nt-activity-text,
+  .nt-log {
+    animation: none;
+  }
+  /* 进度条仍要走完(靠它触发自动关闭),只是不做位移动画 */
+}
+

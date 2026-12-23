@@ -1,0 +1,217 @@
+/* ════════════════════════════════════════════════════════════════
+   Releasy 主题令牌（kdesign / coss 风格）
+   中性灰阶为底 · 1px 半透明细边 · 4% 内高光边缘（--edge）与低饱和投影
+   紧凑控件体系（28 / 32 / 36px） · 圆角锚定 --radius: 10px
+   <html data-theme="light|dark">（同步 .dark 类名）切换，默认浅色。
+   ════════════════════════════════════════════════════════════════ */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* ---------- Neutral palette ---------- */
+  --neutral-50: #fafafa;
+  --neutral-100: #f5f5f5;
+  --neutral-200: #e5e5e5;
+  --neutral-300: #d4d4d4;
+  --neutral-400: #a1a1a1;
+  --neutral-500: #737373;
+  --neutral-600: #525252;
+  --neutral-700: #404040;
+  --neutral-800: #262626;
+  --neutral-900: #171717;
+  --neutral-950: #0a0a0a;
+
+  /* ---------- Status hues ---------- */
+  --red-400: #ff6568;
+  --red-500: #fb2c36;
+  --red-700: #bf000f;
+  --blue-400: #54a2ff;
+  --blue-500: #3080ff;
+  --blue-700: #1447e6;
+  --emerald-400: #00d294;
+  --emerald-500: #00bb7f;
+  --emerald-700: #007956;
+  --amber-400: #fcbb00;
+  --amber-500: #f99c00;
+  --amber-700: #b75000;
+
+  /* ---------- Semantic surfaces (Light) ---------- */
+  --background: #ffffff;
+  --foreground: var(--neutral-800);
+  --card: #ffffff;
+  --card-foreground: var(--neutral-800);
+  --popover: #ffffff;
+  --popover-foreground: var(--neutral-800);
+  --primary: var(--neutral-800);
+  --primary-foreground: var(--neutral-50);
+  --secondary: rgb(0 0 0 / 0.04);
+  --secondary-foreground: var(--neutral-800);
+  --muted: rgb(0 0 0 / 0.04);
+  --muted-foreground: #686868;
+  --accent: rgb(0 0 0 / 0.04);
+  --accent-foreground: var(--neutral-800);
+  --border: rgb(0 0 0 / 0.08);
+  --border-strong: rgb(0 0 0 / 0.14);
+  --input: rgb(0 0 0 / 0.1);
+  --ring: var(--neutral-400);
+  --sidebar: var(--neutral-50);
+
+  --destructive: var(--red-500);
+  --destructive-foreground: var(--red-700);
+  --info: var(--blue-500);
+  --info-foreground: var(--blue-700);
+  --success: var(--emerald-500);
+  --success-foreground: var(--emerald-700);
+  --warning: var(--amber-500);
+  --warning-foreground: var(--amber-700);
+
+  /* ---------- Borders & inner bevels ---------- */
+  --edge: 0 1px rgb(0 0 0 / 0.04);
+  --edge-primary: inset 0 1px rgb(255 255 255 / 0.16);
+  --edge-pressed: inset 0 1px rgb(0 0 0 / 0.08);
+
+  /* ---------- Elevation ---------- */
+  --shadow-2xs: 0 1px 0 0 rgb(0 0 0 / 0.03);
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.05), 0 1px 2px -1px rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.05);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.06), 0 8px 10px -6px rgb(0 0 0 / 0.06);
+  --overlay: rgb(0 0 0 / 0.32);
+
+  /* ---------- Radii ---------- */
+  --radius: 10px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-full: 999px;
+
+  /* ---------- Typography ---------- */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Hiragino Sans GB", "Noto Sans SC", system-ui, sans-serif;
+  --font-heading: "Cal Sans", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display",
+    "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 17px;
+  --text-xl: 20px;
+  --text-2xl: 26px;
+
+  /* ---------- Control heights ---------- */
+  --control-xs: 24px;
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 36px;
+  --control-xl: 40px;
+
+  /* ---------- Motion ---------- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+
+  /* ---------- Compatibility aliases (legacy --nd-* selectors) ---------- */
+  --nd-bg: var(--background);
+  --nd-surface: var(--card);
+  --nd-raised: var(--neutral-100);
+  --nd-line: var(--border);
+  --nd-line2: var(--input);
+  --nd-seg: var(--muted);
+  --nd-t-dis: var(--neutral-400);
+  --nd-t2: var(--muted-foreground);
+  --nd-strong: var(--neutral-600);
+  --nd-t1: var(--foreground);
+  --nd-t0: var(--neutral-900);
+  --nd-ink-rgb: 0 0 0;
+  --nd-paper-rgb: 255 255 255;
+  --nd-red: var(--destructive);
+  --nd-on-red: #ffffff;
+  --nd-on-scrim: #ffffff;
+  --nd-ok: var(--success);
+  --nd-ok-t: var(--success-foreground);
+  --nd-warn: var(--warning);
+  --nd-warn-t: var(--warning-foreground);
+  --nd-link: var(--info);
+  --nd-red-tint: color-mix(in oklab, var(--destructive) 6%, transparent);
+  --nd-red-line: color-mix(in oklab, var(--destructive) 32%, transparent);
+  --nd-ok-tint: color-mix(in oklab, var(--success) 8%, transparent);
+  --nd-ok-line: color-mix(in oklab, var(--success) 32%, transparent);
+  --nd-warn-tint: color-mix(in oklab, var(--warning) 8%, transparent);
+  --nd-warn-line: color-mix(in oklab, var(--warning) 32%, transparent);
+  --nd-font: var(--font-sans);
+}
+
+:root[data-theme="dark"],
+:root.dark {
+  color-scheme: dark;
+
+  --background: #141414;
+  --foreground: var(--neutral-100);
+  --card: #191919;
+  --card-foreground: var(--neutral-100);
+  --popover: #1d1d1d;
+  --popover-foreground: var(--neutral-100);
+  --primary: var(--neutral-100);
+  --primary-foreground: var(--neutral-800);
+  --secondary: rgb(255 255 255 / 0.04);
+  --secondary-foreground: var(--neutral-100);
+  --muted: rgb(255 255 255 / 0.04);
+  --muted-foreground: #818181;
+  --accent: rgb(255 255 255 / 0.04);
+  --accent-foreground: var(--neutral-100);
+  --border: rgb(255 255 255 / 0.06);
+  --border-strong: rgb(255 255 255 / 0.12);
+  --input: rgb(255 255 255 / 0.08);
+  --ring: var(--neutral-500);
+  --sidebar: #111111;
+
+  --destructive: #fb414a;
+  --destructive-foreground: var(--red-400);
+  --info: var(--blue-500);
+  --info-foreground: var(--blue-400);
+  --success: var(--emerald-500);
+  --success-foreground: var(--emerald-400);
+  --warning: var(--amber-500);
+  --warning-foreground: var(--amber-400);
+
+  --edge: 0 -1px rgb(255 255 255 / 0.06);
+  --edge-primary: inset 0 1px rgb(255 255 255 / 0.16);
+  --edge-pressed: inset 0 1px rgb(0 0 0 / 0.32);
+
+  --shadow-2xs: 0 1px 0 0 rgb(0 0 0 / 0.2);
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.28);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.32), 0 1px 2px -1px rgb(0 0 0 / 0.28);
+  --shadow-md: 0 6px 12px -2px rgb(0 0 0 / 0.4), 0 3px 6px -3px rgb(0 0 0 / 0.35);
+  --shadow-lg: 0 14px 24px -4px rgb(0 0 0 / 0.48), 0 6px 10px -4px rgb(0 0 0 / 0.4);
+  --shadow-xl: 0 24px 40px -8px rgb(0 0 0 / 0.56), 0 10px 16px -6px rgb(0 0 0 / 0.45);
+  --overlay: rgb(0 0 0 / 0.56);
+
+  /* Compatibility aliases (dark) */
+  --nd-bg: var(--background);
+  --nd-surface: var(--card);
+  --nd-raised: #222222;
+  --nd-line: var(--border);
+  --nd-line2: var(--input);
+  --nd-seg: var(--muted);
+  --nd-t-dis: var(--neutral-500);
+  --nd-t2: var(--muted-foreground);
+  --nd-strong: var(--neutral-300);
+  --nd-t1: var(--foreground);
+  --nd-t0: #ffffff;
+  --nd-ink-rgb: 255 255 255;
+  --nd-paper-rgb: 20 20 20;
+  --nd-red: var(--destructive);
+  --nd-ok-t: var(--success-foreground);
+  --nd-warn-t: var(--warning-foreground);
+  --nd-link: var(--info-foreground);
+}

@@ -1,0 +1,505 @@
+import { useCallback, useRef, useState } from "react";
+import { storeLabels } from "../constants";
+import { bindingEnd } from "../console/bindings";
+import { UNIFIED_FIELDS } from "../console/fields";
+import { fillWriteThroughLocales, getEntryValue, setEntryValue, type MetadataPair } from "../console/unified";
+import { useT, type TranslationKey } from "../i18n";
+import type { MetadataState, StoreKind } from "../types";
+import {
+  hasUnsyncedSectionChanges,
+  mergeSectionIntoBaseline,
+  updateTempSnapshot,
+  validateMetadataLocales,
+  type SyncSection,
+  type ValidationIssue
+} from "../utils/validation";
+import { draftKey } from "./helpers";
+import type { ReleaseStoreState, SyncBaseline } from "./useReleaseStoreState";
+import type { StatusBridge } from "./useStatusBridge";
+import type { StoreAccountsState } from "./useStoreAccounts";
+
+const appApi = window.releasy;
+
+interface UseMetadataSyncDeps {
+  accounts: StoreAccountsState;
+  release: ReleaseStoreState;
+  status: StatusBridge;
+}
+
+/**
+ * 元数据云端推送与未同步基线比对域：
+ * - 推送前跨端同步字段按语言补齐（healSyncedLocales）与步骤 01 透写网址补齐；
+ * - 分区同步（basic / releaseNotes）与提交前按改动分区精确收敛；
+ * - 未同步红点判定与离开绑定前的全版本内存改动扫描。
+ */
+export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDeps) {
+  const t = useT();
+  const { apps, selectedApps, selectedAppsRef } = accounts;
+  const {
+    workspace,
+    setUnifiedStep,
+    activeBinding,
+    activeBindingIdRef,
+    consoleUi,
+    setConsoleUi,
+    accountOf,
+    resolveGooglePackageName,
+    metadata,
+    setMetadata,
+    metadataRef,
+    markLocaleLocalized,
+    deployRef,
+    updateDeploy,
+    versions,
+    versionsRef,
+    selectedVersionIdsRef,
+    pendingRemoteDeletes,
+    pendingRemoteOrders,
+    tempSnapshots,
+    setTempSnapshots,
+    tempSnapshotsRef,
+    setRemoteSnapshots,
+    remoteSnapshotsRef,
+    versionDataCache,
+    loadedVersionIdRef,
+    partialFetchRef,
+    ucReadOnlyByStore,
+    ucAppleFirstVersion,
+    ucPresentStores
+  } = release;
+  const { withLoading, showUcToast, setStatusText, setStatusTextState, openStoreError } = status;
+
+  const [metaSyncing, setMetaSyncing] = useState(false);
+  const metaSyncingRef = useRef(false);
+
+  const formatIssue = useCallback(
+    (issue: ValidationIssue, store?: StoreKind) => {
+      const vars: Record<string, string> = {};
+      for (const [key, value] of Object.entries(issue.messageVars || {})) {
+        vars[key] = String(value);
+      }
+      if (issue.field) {
+        vars.field =
+          store === "google" && issue.field === "subtitle"
+            ? t("validation.field.shortDesc")
+            : t(`validation.field.${issue.field}` as TranslationKey);
+      }
+      if (issue.reviewField) {
+        vars.field = t(`deploy.reviewDetail.${issue.reviewField}` as TranslationKey);
+      }
+      if (issue.locale) {
+        vars.locale = issue.locale;
+      }
+      return t(issue.messageKey, vars);
+    },
+    [t]
+  );
+
+  const healSyncedLocales = useCallback(
+    (target: StoreKind, meta: MetadataState, section?: "basic" | "releaseNotes"): MetadataState => {
+      const other: StoreKind = target === "apple" ? "google" : "apple";
+      if (!activeBinding || !bindingEnd(activeBinding, other)) return meta;
+      if (!consoleUi || ucReadOnlyByStore[target] || ucReadOnlyByStore[other]) return meta;
+      const otherVersionId = selectedVersionIdsRef.current[other];
+      if (!otherVersionId || loadedVersionIdRef.current[other] !== otherVersionId) return meta;
+      const split = new Set(consoleUi.splitFields);
+      const otherMeta = metadataRef.current[other];
+      let pair: MetadataPair = {
+        apple: target === "apple" ? meta : otherMeta,
+        google: target === "google" ? meta : otherMeta
+      };
+      let changed = false;
+      for (const spec of UNIFIED_FIELDS) {
+        if (!spec.localized || spec.stores.length !== 2 || split.has(spec.key)) continue;
+        if (section === "basic" && spec.key === "whatsnew") continue;
+        if (section === "releaseNotes" && spec.key !== "whatsnew") continue;
+        if (target === "apple" && spec.key === "whatsnew" && ucAppleFirstVersion) continue;
+        for (const code of consoleUi.locales) {
+          const existsOnTarget = code === meta.defaultLocale || Boolean(meta.translations?.[code]);
+          if (!existsOnTarget) continue;
+          const value = getEntryValue(pair, spec, code);
+          if (!value[target].trim() && value[other].trim()) {
+            pair = setEntryValue(pair, spec, code, target, value[other]);
+            changed = true;
+          }
+        }
+      }
+      return changed && pair[target] ? (pair[target] as MetadataState) : meta;
+    },
+    [activeBinding, consoleUi, loadedVersionIdRef, metadataRef, selectedVersionIdsRef, ucAppleFirstVersion, ucReadOnlyByStore]
+  );
+
+  const pushMetadataRemote = useCallback(
+    async (
+      ucStore: StoreKind,
+      section?: "basic" | "releaseNotes",
+      opts: { requireComplete?: boolean } = {}
+    ): Promise<boolean> => {
+      if (metaSyncingRef.current) return false;
+      const startBindingId = activeBindingIdRef.current;
+      const startAppId = selectedAppsRef.current[ucStore] || selectedApps[ucStore];
+      const startVersionId = selectedVersionIdsRef.current[ucStore];
+      const ucVersion =
+        versionsRef.current[ucStore].find((item) => item.id === startVersionId) ||
+        versions[ucStore].find((item) => item.id === startVersionId);
+      const ucApp = apps[ucStore].find((item) => item.id === startAppId);
+      let pushedOk = false;
+
+      if (workspace === "unified" && loadedVersionIdRef.current[ucStore] !== startVersionId) {
+        setStatusText(t("uc.pushBlockedNotLoaded", { store: storeLabels[ucStore] }), { level: "warning" });
+        return false;
+      }
+      const partialSections = partialFetchRef.current[`${ucStore}:${startAppId}:${startVersionId}`];
+      if (partialSections?.length) {
+        setStatusText(
+          t("uc.pushBlockedPartialFetch", {
+            store: storeLabels[ucStore],
+            sections: partialSections.join("、")
+          }),
+          { level: "warning" }
+        );
+        return false;
+      }
+
+      const currentMeta = metadataRef.current[ucStore];
+      const healedMeta = healSyncedLocales(ucStore, currentMeta, section);
+      const filledMeta = section === "releaseNotes" ? healedMeta : fillWriteThroughLocales(healedMeta, ucStore);
+      if (filledMeta !== currentMeta) {
+        setMetadata((current) => ({ ...current, [ucStore]: filledMeta }));
+      }
+
+      const localeIssues = validateMetadataLocales(ucStore, filledMeta, {
+        appleFirstVersion: ucAppleFirstVersion
+      }).filter((issue) =>
+        !section ? true : section === "releaseNotes" ? issue.field === "releaseNotes" : issue.field !== "releaseNotes"
+      );
+      if (localeIssues.length > 0) {
+        const detail = formatIssue(localeIssues[0], ucStore);
+        setStatusText(t("validation.pushBlocked", { detail }), { level: "warning" });
+        const issue = localeIssues[0];
+        if (workspace === "unified") {
+          setUnifiedStep(issue.field === "releaseNotes" ? 2 : 1);
+          if (issue.locale) {
+            const locale = issue.locale;
+            setConsoleUi((prev) => (prev && prev.locales.includes(locale) ? { ...prev, activeLocale: locale } : prev));
+          }
+        }
+        return false;
+      }
+
+      const baselineBeforePush = tempSnapshotsRef.current[ucStore];
+      let effectiveSection: "basic" | "releaseNotes" | undefined = section;
+      let remoteNeeded = true;
+      if (!section && baselineBeforePush.base) {
+        const basicUnsynced = hasUnsyncedSectionChanges(
+          filledMeta,
+          baselineBeforePush.base,
+          baselineBeforePush.metadata,
+          "basic"
+        );
+        const notesUnsynced = hasUnsyncedSectionChanges(
+          filledMeta,
+          baselineBeforePush.base,
+          baselineBeforePush.metadata,
+          "releaseNotes"
+        );
+        const appleReleaseTypeChanged =
+          ucStore === "apple" && (filledMeta.releaseType || "") !== (baselineBeforePush.base.releaseType || "");
+        const needBasic = basicUnsynced || appleReleaseTypeChanged;
+        if (!needBasic && !notesUnsynced) {
+          remoteNeeded = false;
+        } else if (!needBasic && notesUnsynced) {
+          effectiveSection = "releaseNotes";
+        } else if (needBasic && !notesUnsynced) {
+          effectiveSection = "basic";
+        }
+      }
+
+      metaSyncingRef.current = true;
+      setMetaSyncing(true);
+      try {
+        await withLoading("push-meta", async () => {
+          const packageName = ucStore === "google" ? resolveGooglePackageName() : undefined;
+          const appleId = ucStore === "apple" ? ucApp?.appleId || startAppId : undefined;
+          const targetAppStoreVersionId =
+            ucStore === "apple" ? startVersionId || filledMeta.appStoreVersionId : undefined;
+          const syncPayload = {
+            store: ucStore,
+            section: effectiveSection,
+            remote: remoteNeeded,
+            hasPackageName: Boolean(packageName),
+            hasAppleId: Boolean(appleId),
+            appStoreVersionId: targetAppStoreVersionId,
+            googleTrack: ucStore === "google" ? ucVersion?.track : undefined,
+            releaseNotesLength: filledMeta.primary.releaseNotes?.length || 0
+          };
+          console.info("[metadata:sync] request", syncPayload);
+          let result;
+          try {
+            result = await appApi?.saveMetadata({
+              store: ucStore,
+              data: filledMeta,
+              packageName,
+              appleId,
+              appStoreVersionId: targetAppStoreVersionId,
+              googleTrack: ucStore === "google" ? ucVersion?.track : undefined,
+              googleVersionCodes: ucStore === "google" ? ucVersion?.versionCodes : undefined,
+              remote: remoteNeeded,
+              section: effectiveSection,
+              accountId: accountOf(ucStore)
+            });
+          } catch (err) {
+            console.error("[metadata:sync] exception", {
+              ...syncPayload,
+              reason: err instanceof Error ? err.message : String(err)
+            });
+            throw err;
+          }
+          if (!result) {
+            console.error("[metadata:sync] no result", syncPayload);
+            setStatusText(t("status.apiNotReadyForRemote"));
+            return;
+          }
+          if (!remoteNeeded) {
+            pushedOk = true;
+            console.info("[metadata:sync] remote already in sync; skipped remote write", syncPayload);
+            return;
+          }
+          const resultSummary = {
+            store: ucStore,
+            local: result.local,
+            remote: result.remote,
+            partial: result.partial,
+            fallback: result.fallback,
+            reason: result.reason,
+            logs: result.logs
+          };
+          if (result.remote) {
+            pushedOk = true;
+            console.info("[metadata:sync] success", resultSummary);
+          } else {
+            console.warn("[metadata:sync] fallback", resultSummary);
+          }
+          const sameApp =
+            activeBindingIdRef.current === startBindingId && (selectedAppsRef.current[ucStore] || "") === startAppId;
+          const sameVersion = sameApp && selectedVersionIdsRef.current[ucStore] === startVersionId;
+          if (result?.remote && result.partial) {
+            const partialMsg = t("status.metaPushedRemotePartial", {
+              store: storeLabels[ucStore],
+              reason: result.reason || "partial update"
+            });
+            if (!opts.requireComplete) openStoreError(partialMsg, ucStore);
+            else setStatusTextState(partialMsg);
+          } else if (result?.remote) {
+            if (sameVersion) markLocaleLocalized(ucStore, filledMeta.defaultLocale);
+            setStatusText(t("status.metaPushedRemote", { store: storeLabels[ucStore] }), { level: "success" });
+            if (!section && sameVersion) {
+              const remoteSnap = updateTempSnapshot(filledMeta, deployRef.current[ucStore]);
+              remoteSnapshotsRef.current = { ...remoteSnapshotsRef.current, [ucStore]: remoteSnap };
+              setRemoteSnapshots((current) => ({ ...current, [ucStore]: remoteSnap }));
+            }
+          } else if (result?.fallback) {
+            openStoreError(
+              result.reason || t("status.metaSavedLocalFallback", { reason: "remote push failed" }),
+              ucStore
+            );
+          } else {
+            setStatusText(t("status.metaSavedLocal", { store: storeLabels[ucStore] }));
+          }
+
+          if (result.remote && !result.partial) {
+            if (sameVersion) {
+              const previous = tempSnapshotsRef.current[ucStore];
+              const nextBase =
+                effectiveSection && previous.base
+                  ? mergeSectionIntoBaseline(previous.base, filledMeta, effectiveSection)
+                  : filledMeta;
+              const snapshots: SyncBaseline = {
+                ...updateTempSnapshot(nextBase, deployRef.current[ucStore]),
+                base: nextBase
+              };
+              tempSnapshotsRef.current = { ...tempSnapshotsRef.current, [ucStore]: snapshots };
+              setTempSnapshots((current) => ({ ...current, [ucStore]: snapshots }));
+            } else if (sameApp && startVersionId) {
+              const cached = versionDataCache.current[ucStore]?.[startVersionId];
+              if (cached) {
+                const nextBase =
+                  effectiveSection && cached.temp.base
+                    ? mergeSectionIntoBaseline(cached.temp.base, filledMeta, effectiveSection)
+                    : filledMeta;
+                const nextTemp: SyncBaseline = {
+                  ...updateTempSnapshot(nextBase, cached.deploy),
+                  base: nextBase
+                };
+                versionDataCache.current[ucStore][startVersionId] = {
+                  ...cached,
+                  temp: nextTemp,
+                  remote: !section ? updateTempSnapshot(filledMeta, cached.deploy) : cached.remote
+                };
+              }
+            }
+          }
+
+          if (result?.remote && !result.partial && !section && sameVersion) {
+            setMetadata((current) => ({
+              ...current,
+              [ucStore]: { ...current[ucStore], primaryBackup: { ...current[ucStore].primary } }
+            }));
+            const appIdentifier =
+              ucStore === "google" ? resolveGooglePackageName() : ucApp?.appleId || startAppId;
+            if (startVersionId && appIdentifier && appApi?.clearMetadataDraft) {
+              await appApi.clearMetadataDraft({ key: draftKey(ucStore, appIdentifier, startVersionId) });
+            }
+          }
+
+          if (ucStore === "apple" && result.remote && !section && sameVersion && appApi?.saveAppStoreReviewDetail) {
+            const reviewDraft = deployRef.current.apple.reviewDetail;
+            const targetVersionId = targetAppStoreVersionId || "";
+            if (
+              reviewDraft &&
+              targetVersionId &&
+              (reviewDraft.contactFirstName.trim() || reviewDraft.contactEmail.trim())
+            ) {
+              try {
+                const reviewResult = await appApi.saveAppStoreReviewDetail({
+                  appStoreVersionId: targetVersionId,
+                  draft: reviewDraft,
+                  existingId: deployRef.current.apple.reviewDetailId || undefined,
+                  accountId: accountOf("apple")
+                });
+                if (reviewResult?.ok && reviewResult.data?.id) {
+                  if (selectedVersionIdsRef.current.apple === startVersionId) {
+                    updateDeploy("apple", { reviewDetailId: reviewResult.data.id });
+                  }
+                } else if (!reviewResult?.ok) {
+                  openStoreError(reviewResult?.reason || t("status.operationFailed"), "apple");
+                }
+              } catch (err) {
+                console.warn("[metadata:sync] review detail save failed", err);
+                openStoreError(err instanceof Error ? err.message : String(err), "apple");
+              }
+            }
+          }
+          if (opts.requireComplete && result.remote && result.partial) {
+            pushedOk = false;
+            openStoreError(
+              t("uc.submitBlockedPartial", {
+                store: storeLabels[ucStore],
+                reason: result.reason || "partial update"
+              }),
+              ucStore
+            );
+          }
+        });
+      } finally {
+        metaSyncingRef.current = false;
+        setMetaSyncing(false);
+      }
+      return pushedOk;
+    },
+    [
+      accountOf,
+      activeBindingIdRef,
+      apps,
+      deployRef,
+      formatIssue,
+      healSyncedLocales,
+      loadedVersionIdRef,
+      markLocaleLocalized,
+      metadataRef,
+      openStoreError,
+      partialFetchRef,
+      remoteSnapshotsRef,
+      resolveGooglePackageName,
+      selectedApps,
+      selectedAppsRef,
+      selectedVersionIdsRef,
+      setConsoleUi,
+      setMetadata,
+      setRemoteSnapshots,
+      setStatusText,
+      setStatusTextState,
+      setTempSnapshots,
+      setUnifiedStep,
+      t,
+      tempSnapshotsRef,
+      ucAppleFirstVersion,
+      updateDeploy,
+      versionDataCache,
+      versions,
+      versionsRef,
+      withLoading,
+      workspace
+    ]
+  );
+
+  const ucSyncSection = useCallback(
+    async (section: "basic" | "releaseNotes") => {
+      let pushedAny = false;
+      for (const store of ucPresentStores) {
+        if (ucReadOnlyByStore[store]) continue;
+        const baseline = tempSnapshotsRef.current[store];
+        if (!hasUnsyncedSectionChanges(metadataRef.current[store], baseline.base, baseline.metadata, section)) {
+          continue;
+        }
+        pushedAny = true;
+        const ok = await pushMetadataRemote(store, section);
+        if (!ok) return;
+      }
+      if (!pushedAny) showUcToast(t("uc.syncNoChanges"));
+    },
+    [metadataRef, pushMetadataRemote, showUcToast, t, tempSnapshotsRef, ucPresentStores, ucReadOnlyByStore]
+  );
+
+  const ucUnsyncedOf = (section: SyncSection) =>
+    ucPresentStores.some(
+      (store) =>
+        !ucReadOnlyByStore[store] &&
+        Boolean(loadedVersionIdRef.current[store]) &&
+        hasUnsyncedSectionChanges(
+          metadata[store],
+          tempSnapshots[store].base,
+          tempSnapshots[store].metadata,
+          section
+        )
+    );
+  const ucUnsyncedBasic = ucUnsyncedOf("basic");
+  const ucUnsyncedNotes = ucUnsyncedOf("releaseNotes");
+  const ucUnsyncedShotDrafts = ucPresentStores.some(
+    (store) =>
+      !ucReadOnlyByStore[store] &&
+      (pendingRemoteDeletes[store].length > 0 || Object.keys(pendingRemoteOrders[store]).length > 0)
+  );
+  const ucUnsyncedAnyVersion = () =>
+    ucUnsyncedBasic ||
+    ucUnsyncedNotes ||
+    ucUnsyncedShotDrafts ||
+    ucPresentStores.some((store) =>
+      Object.entries(versionDataCache.current[store] || {}).some(([versionId, entry]) => {
+        if (versionId === loadedVersionIdRef.current[store]) return false;
+        const version = versions[store].find((item) => item.id === versionId);
+        if (version && !version.editable) return false;
+        const hasCachedShotDrafts =
+          store === "apple" &&
+          ((entry.appleShotDeletes?.length || 0) > 0 || Object.keys(entry.appleShotOrders || {}).length > 0);
+        return (
+          hasCachedShotDrafts ||
+          (["basic", "releaseNotes"] as SyncSection[]).some((section) =>
+            hasUnsyncedSectionChanges(entry.metadata, entry.temp.base, entry.temp.metadata, section)
+          )
+        );
+      })
+    );
+
+  return {
+    metaSyncing,
+    pushMetadataRemote,
+    ucSyncSection,
+    ucUnsyncedBasic,
+    ucUnsyncedNotes,
+    ucUnsyncedShotDrafts,
+    ucUnsyncedAnyVersion
+  };
+}
+
+export type MetadataSyncActions = ReturnType<typeof useMetadataSync>;

@@ -1,0 +1,18 @@
+name: Feature Request
+description: Propose an enhancement or new store capability for Releasy
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Release Workflow Pain Point
+      description: What part of releasing to App Store Connect / Google Play is tedious or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How should this work in Releasy while keeping the local-first architecture?
+    validations:
+      required: true

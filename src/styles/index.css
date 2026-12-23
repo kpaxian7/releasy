@@ -1,0 +1,9 @@
+/* Releasy modular stylesheet entry (kdesign/coss design system) */
+@import "./tokens.css";
+@import "./base-layout.css";
+@import "./primitives.css";
+@import "./shell.css";
+@import "./binding.css";
+@import "./workbench.css";
+@import "./settings-dialogs.css";
+@import "./notifications.css";

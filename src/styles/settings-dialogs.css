@@ -1,0 +1,777 @@
+/* ════════════════════════════════════════════════════════════════
+   6. 账号与设置页、弹窗对话框、工作台同步遮罩与顶部通知（coss 风格）
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── 设置页（SettingsView） ── */
+.workspace-header,
+.settings-grid {
+  width: 100%;
+  max-width: 960px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.workspace-header {
+  padding-top: 6px;
+}
+
+.workspace-header h1 {
+  margin: 4px 0 0;
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+
+.settings-appearance-panel {
+  grid-column: 1 / -1;
+}
+
+.panel {
+  position: relative;
+  padding: 20px 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: var(--shadow-xs);
+}
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--radius-2xl) - 1px);
+  box-shadow: var(--edge);
+  pointer-events: none;
+}
+
+.panel-heading {
+  min-height: 28px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-heading h2 {
+  font-family: var(--font-heading);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+.panel-heading h2 svg {
+  color: var(--muted-foreground);
+}
+
+/* 通用表单控件（设置页 / 弹窗 select & input） */
+.form-grid label > span:first-child,
+.settings-theme-row > span {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.settings-theme-row {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  align-content: start;
+}
+
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.uc-bare):not(.uc-bind-input),
+  select:not(.uc-bare),
+  textarea:not(.uc-bare):not(.uc-bind-input)
+) {
+  min-height: var(--control-md);
+  padding: 0 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13.5px;
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+:where(:root[data-theme="dark"]) :where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.uc-bare):not(.uc-bind-input),
+  select:not(.uc-bare),
+  textarea:not(.uc-bare):not(.uc-bind-input)
+) {
+  background: color-mix(in oklab, var(--input) 32%, transparent);
+}
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.uc-bare):not(.uc-bind-input),
+  select:not(.uc-bare),
+  textarea:not(.uc-bare):not(.uc-bind-input)
+):focus {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 24%, transparent);
+}
+
+/* 搜索框内部原生 input 保持无框 */
+.uc-bind-search input:not([type="checkbox"]),
+.uc-search input:not([type="checkbox"]),
+.shot-langsel-search input:not([type="checkbox"]) {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.uc-bind-search input:not([type="checkbox"]):focus,
+.uc-search input:not([type="checkbox"]):focus,
+.shot-langsel-search input:not([type="checkbox"]):focus {
+  border: 0;
+  box-shadow: none;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary);
+}
+
+.section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.section-title svg {
+  color: var(--muted-foreground);
+}
+
+.account-identity-text strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.account-plan-badge,
+.settings-account-active {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in oklab, var(--success) 24%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--success) 8%, transparent);
+  color: var(--success-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.settings-account-row,
+.credential-row {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--muted) 32%, var(--card));
+}
+.settings-account-name strong,
+.credential-row strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.settings-account-name span,
+.credential-row small {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+.credential-row svg {
+  color: var(--muted-foreground);
+}
+
+.empty-state {
+  min-height: 88px;
+  padding: 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--muted) 35%, transparent);
+  color: var(--muted-foreground);
+  font-size: 12.5px;
+}
+
+.settings-bind-hint {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* ── 弹窗与遮罩（coss Dialog：blur(4px) 背板 + 16px 圆角 + shadow-xl） ── */
+@keyframes coss-dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modal-overlay,
+.uc-scrim {
+  background: var(--overlay);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.modal {
+  position: relative;
+  gap: 16px;
+  width: min(440px, 100%);
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-xl);
+  animation: coss-dialog-in var(--duration-base) var(--ease-out);
+}
+.modal::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--radius-2xl) - 1px);
+  box-shadow: var(--edge);
+  pointer-events: none;
+}
+
+.modal-head {
+  gap: 5px;
+}
+.modal-head strong {
+  font-family: var(--font-heading);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+.modal-head span {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+
+.modal-question {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.modal-field {
+  gap: 6px;
+}
+.modal-field > span {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.modal-field input {
+  min-height: var(--control-lg);
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.modal-field select {
+  min-height: var(--control-lg);
+  padding: 0 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+}
+
+.modal-check {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--muted) 40%, transparent);
+}
+.modal-check-text strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+.modal-check-text small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+/* 出口合规单选卡片（coss .choice-card） */
+.radio-card {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast),
+    background-color var(--duration-fast);
+}
+.radio-card:hover {
+  border-color: var(--border-strong);
+  background: var(--accent);
+}
+.radio-card:has(input:checked) {
+  border-color: color-mix(in oklab, var(--foreground) 34%, transparent);
+  background: var(--accent);
+}
+
+.modal-callout {
+  padding: 11px 13px;
+  border: 1px solid color-mix(in oklab, var(--warning) 30%, transparent);
+  border-radius: var(--radius-xl);
+  background: color-mix(in oklab, var(--warning) 5%, var(--card));
+  color: var(--foreground);
+}
+.modal-callout > svg {
+  color: var(--warning-foreground);
+}
+.modal-callout a {
+  font-weight: 500;
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.modal-hint {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
+.modal-error {
+  padding: 9px 12px;
+  border: 1px solid color-mix(in oklab, var(--destructive) 32%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--destructive) 6%, var(--card));
+  color: var(--destructive-foreground);
+  font-size: 12.5px;
+}
+
+/* 关键阻塞类错误弹窗（StoreErrorModal） */
+.modal.store-error-modal {
+  width: min(500px, 100%);
+  padding: 22px 24px;
+  border: 1px solid color-mix(in oklab, var(--destructive) 30%, var(--border));
+}
+.store-error-badge {
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid color-mix(in oklab, var(--destructive) 24%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--destructive) 8%, transparent);
+  color: var(--destructive-foreground);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.store-error-head strong {
+  font-family: var(--font-heading);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+.store-error-summary {
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+/* 管理语言弹窗（LocaleDialog） */
+.uc-locale-dialog {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-xl);
+  animation: coss-dialog-in var(--duration-base) var(--ease-out);
+}
+.uc-locale-dialog-head {
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  background: transparent;
+}
+.uc-locale-dialog-icon {
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--muted);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+.uc-locale-dialog-head h4 {
+  font-family: var(--font-heading);
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--foreground);
+}
+.uc-locale-dialog-head p {
+  color: var(--muted-foreground);
+}
+.uc-locale-pane {
+  padding: 16px 20px;
+}
+.uc-locale-pane + .uc-locale-pane {
+  border-top: 1px solid var(--border);
+}
+.uc-locale-pane-head {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.uc-locale-table {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+}
+.uc-locale-row {
+  min-height: 44px;
+  background: var(--card);
+}
+.uc-locale-row + .uc-locale-row {
+  border-top: 1px solid var(--border);
+}
+.uc-locale-name {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.uc-locale-status {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 500;
+}
+.uc-locale-status.is-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.uc-locale-status.is-pending {
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--warning) 42%, var(--border-strong));
+  color: var(--warning-foreground);
+}
+.uc-locale-progress .ok {
+  color: var(--success-foreground);
+  font-weight: 500;
+}
+
+.uc-pool-chip {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: var(--shadow-2xs);
+  transition:
+    border-color var(--duration-fast),
+    background-color var(--duration-fast),
+    color var(--duration-fast);
+}
+:where(:root[data-theme="dark"]) .uc-pool-chip {
+  background: color-mix(in oklab, var(--input) 28%, transparent);
+}
+.uc-pool-chip:hover {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.uc-pool-chip:hover::before {
+  color: var(--primary-foreground);
+}
+
+.uc-locale-dialog-foot {
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: color-mix(in oklab, var(--muted) 72%, transparent);
+}
+.uc-locale-service {
+  color: var(--muted-foreground);
+}
+
+/* 步骤 03 语言选择弹窗 & 截图删除确认弹窗 */
+.locale-modal {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-xl);
+  animation: coss-dialog-in var(--duration-base) var(--ease-out);
+}
+.locale-modal-head {
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.locale-modal-icon {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  color: var(--foreground);
+}
+.locale-modal-title strong {
+  font-family: var(--font-heading);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.locale-modal-body {
+  padding: 12px 20px 18px;
+}
+
+.shot-lang-row {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  transition: border-color var(--duration-fast), background-color var(--duration-fast);
+}
+.shot-lang-row:hover {
+  border-color: var(--border-strong);
+  background: var(--accent);
+}
+.shot-lang-row.active {
+  border-color: color-mix(in oklab, var(--foreground) 34%, transparent);
+  background: var(--accent);
+}
+.shot-lang-row .lang-tag {
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+.shot-lang-row .lang-tag.ok {
+  border-color: color-mix(in oklab, var(--success) 24%, transparent);
+  background: color-mix(in oklab, var(--success) 8%, transparent);
+  color: var(--success-foreground);
+}
+
+.s3-delete-modal {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-xl);
+  animation: coss-dialog-in var(--duration-base) var(--ease-out);
+}
+.s3-delete-icon {
+  background: color-mix(in oklab, var(--destructive) 10%, transparent);
+  color: var(--destructive-foreground);
+}
+.s3-delete-head strong {
+  font-family: var(--font-heading);
+  font-size: 16.5px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+.s3-delete-head p {
+  color: var(--muted-foreground);
+}
+.s3-delete-preview {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--muted);
+}
+.s3-delete-preview strong {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.s3-btn-cancel {
+  min-height: var(--control-md);
+  padding: 0 12px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 500;
+  box-shadow: var(--shadow-xs);
+}
+:where(:root[data-theme="dark"]) .s3-btn-cancel {
+  background: color-mix(in oklab, var(--input) 32%, transparent);
+}
+.s3-btn-cancel:hover {
+  border-color: var(--border-strong);
+  background: var(--accent);
+}
+.s3-btn-danger {
+  min-height: var(--control-md);
+  padding: 0 14px;
+  border: 1px solid var(--destructive);
+  border-radius: var(--radius-lg);
+  background: var(--destructive);
+  color: #ffffff;
+  font-weight: 500;
+  box-shadow:
+    var(--edge-primary),
+    0 1px 2px 0 rgb(251 44 54 / 0.28);
+}
+.s3-btn-danger:hover {
+  opacity: 0.92;
+}
+
+/* 工作台同步/翻译遮罩（WorkbenchSyncOverlay） */
+.uc-translate-overlay {
+  background: color-mix(in oklab, var(--background) 68%, transparent);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.uc-translate-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2xl);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: var(--shadow-lg);
+}
+.uc-translate-text {
+  font-weight: 500;
+  color: var(--foreground);
+}
+.uc-translate-bar {
+  border: 1px solid var(--border);
+  background: var(--muted);
+}
+.uc-translate-bar > span {
+  background: var(--primary);
+  border-radius: 999px;
+}
+
+/* 主区内联状态条（无方括号，与设置页内容区同宽对齐） */
+.main:not(.uc-flush) > .status-bar {
+  width: 100%;
+  max-width: 960px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.status-bar {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  box-shadow: var(--shadow-2xs);
+}
+.status-bar span::before,
+.status-bar span::after {
+  content: none;
+}
+.status-bar svg {
+  color: var(--muted-foreground);
+}
+
+
+/* ── BYOK AI 翻译配置卡片（SettingsView） ── */
+.settings-ai-panel {
+  grid-column: 1 / -1;
+}
+
+.ai-status-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.ai-status-badge.is-ok {
+  border-color: color-mix(in oklab, var(--success) 26%, transparent);
+  background: color-mix(in oklab, var(--success) 10%, transparent);
+  color: var(--success-foreground);
+}
+
+.settings-ai-desc {
+  margin: 0 0 14px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.settings-ai-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.settings-ai-presets-label {
+  margin-right: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.settings-ai-presets .secondary.is-selected {
+  border-color: color-mix(in oklab, var(--foreground) 34%, transparent);
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.settings-ai-grid {
+  margin-bottom: 14px;
+}
+
+.field-label-row > span:first-child {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.settings-ai-key-hint {
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 400;
+}
+
+.settings-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-ai-feedback {
+  margin-left: 4px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.settings-ai-feedback.is-ok {
+  color: var(--success-foreground);
+}
+.settings-ai-feedback.is-err {
+  color: var(--destructive-foreground);
+}

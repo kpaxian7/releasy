@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+out/
+release/
+releases/
+
+# Vite / tooling cache
+.vite/
+.turbo/
+.cache/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Editor / OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# Electron builder artifacts
+*.dmg
+*.zip
+*.AppImage
+*.exe
+*.msi
+*.deb
+*.rpm
+
+# Coverage and tests
+coverage/
+playwright-report/
+test-results/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
