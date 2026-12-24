@@ -302,6 +302,10 @@ export const dictionary = {
   "binding.notSame": { "zh-CN": "不是同一个", "en": "Not the same app" },
   "binding.sameName": { "zh-CN": "名称相同", "en": "Same name" },
   "binding.allBound": { "zh-CN": "商店里的应用都绑定好了。", "en": "Every store app is bound." },
+  "binding.pendingEnterHint": {
+    "zh-CN": "绑定应用后，点击已绑定条目即可进入发布工作台",
+    "en": "Bind an app below, then click the bound row to open the release console"
+  },
   "binding.pendingHint": { "zh-CN": "商店里读到、还没绑定的应用。名称相同的两端已排在同一行，点「绑定」才会生效。", "en": "Store apps that aren't bound yet. Apps with the same name on both stores share a row; nothing is bound until you click Bind." },
   "binding.pendingTitle": { "zh-CN": "待绑定", "en": "Not bound yet" },
   "binding.pairOtherEnd": { "zh-CN": "补绑 {store} 应用…", "en": "Pair a {store} app…" },

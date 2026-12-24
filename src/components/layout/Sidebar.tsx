@@ -6,14 +6,12 @@ import brandLogo from "../../assets/brand-logo.png";
 
 interface SidebarProps {
   workspace: WorkspaceKind;
-  /** 底部消息入口(由 App 注入 ActivityCenter) */
-  activity?: ReactNode;
   /** 「发布工作台」入口下方的发布导航（进入绑定后由 App 注入 ReleaseRail） */
   unifiedRail?: ReactNode;
   onChooseWorkspace: (next: WorkspaceKind) => void;
 }
 
-export function Sidebar({ workspace, activity, unifiedRail, onChooseWorkspace }: SidebarProps) {
+export function Sidebar({ workspace, unifiedRail, onChooseWorkspace }: SidebarProps) {
   const t = useT();
 
   return (
@@ -41,7 +39,6 @@ export function Sidebar({ workspace, activity, unifiedRail, onChooseWorkspace }:
       </nav>
 
       <div className="sidebar-bottom">
-        {activity ? <div className="sidebar-footer">{activity}</div> : null}
         <button
           className={`nav-button settings-entry ${workspace === "settings" ? "active" : ""}`}
           onClick={() => onChooseWorkspace("settings")}

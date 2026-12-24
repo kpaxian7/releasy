@@ -756,7 +756,7 @@ export function BindingPage(props: BindingPageProps) {
         <section className="uc-bind-section" aria-labelledby="uc-bind-pending-title">
           <div className="uc-bind-section-head">
             <h2 id="uc-bind-pending-title">{t("binding.pendingTitle")}</h2>
-            {pendingRows.length > 0 ? <span className="uc-bind-count">{pendingRows.length}</span> : null}
+            {pendingRows.length > 0 ? <span className="uc-bind-section-tip">{t("binding.pendingEnterHint")}</span> : null}
           </div>
           <p className="uc-bind-section-note">{t("binding.pendingHint")}</p>
 

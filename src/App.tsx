@@ -14,7 +14,6 @@ import { useShotsDraftStore } from "./app/useShotsDraftStore";
 import { useStatusBridge, type StoreErrorContext } from "./app/useStatusBridge";
 import { useStoreAccounts } from "./app/useStoreAccounts";
 import { useVersionLifecycle } from "./app/useVersionLifecycle";
-import { ActivityCenter } from "./components/layout/ActivityCenter";
 import { Sidebar } from "./components/layout/Sidebar";
 import { SettingsView } from "./components/settings/SettingsView";
 import { ComplianceModal, type ComplianceUpdate } from "./components/shared/ComplianceModal";
@@ -169,16 +168,6 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
     <div className="shell">
       <Sidebar
         workspace={workspace}
-        activity={
-          <ActivityCenter
-            log={status.notifications.log}
-            unread={status.notifications.unread}
-            busy={Boolean(status.loadingKey) || metadataSync.metaSyncing || screenshots.shotsSyncing}
-            statusText={status.statusText}
-            onOpen={status.notifications.markRead}
-            onClear={status.notifications.clearLog}
-          />
-        }
         unifiedRail={
           activeBinding ? (
             <ReleaseRail

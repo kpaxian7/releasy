@@ -133,6 +133,12 @@ app.whenReady().then(async () => {
         ) {
           return { stage: "apple-p8-file-picker-missing" };
         }
+        if (
+          document.querySelector(".sidebar .nt-activity") ||
+          document.querySelector("#uc-bind-pending-title + .uc-bind-count")
+        ) {
+          return { stage: "sidebar-status-or-pending-count-still-present" };
+        }
 
         // 2. 点「查看获取步骤」进入连接引导页
         const guideButton = buttonByText(connectCards[0], /查看获取步骤|How to get credentials/);
