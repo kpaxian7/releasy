@@ -30,10 +30,23 @@ interface GuideLink {
   label: TranslationKey;
 }
 
+interface GuideApiBlock {
+  name: string;
+  url: string;
+  howKey: string;
+  descKey: string;
+}
+
 interface GuideStep {
-  /** i18n 段:guidePage.{store}.{key}.title/.body(可选 .note / .aside / .branchToggle + .branchTitle + .branchBody) */
+  /** i18n 段:guidePage.{store}.{key}.title(可选 .entry / .body / .note / .aside / .branchToggle + .branchTitle + .branchBody) */
   key: string;
   links?: GuideLink[];
+  /** 先用文字指引页面内点击路径，右侧附「找不到入口？直达…」辅助外链 */
+  hasEntry?: boolean;
+  fallbackLink?: GuideLink;
+  /** 分块列出需逐个启用的 API（名称 + 直达链接 + 开启方式 + 接口作用） */
+  apiBlocks?: GuideApiBlock[];
+  omitBody?: boolean;
   hasBranch?: boolean;
   hasNote?: boolean;
   /** 展示 Play Console 要勾选的权限清单 */
@@ -90,14 +103,21 @@ const SECTIONS: Record<StoreKind, GuideSection[]> = {
         },
         {
           key: "s2",
-          links: [
+          hasEntry: true,
+          fallbackLink: { url: "https://console.cloud.google.com/apis/library", label: "guidePage.linkApiLibrary" },
+          omitBody: true,
+          apiBlocks: [
             {
+              name: "Google Play Developer Reporting API",
               url: "https://console.cloud.google.com/apis/library/playdeveloperreporting.googleapis.com",
-              label: "guidePage.linkApiReporting"
+              howKey: "s2.api1.how",
+              descKey: "s2.api1.desc"
             },
             {
+              name: "Google Play Android Developer API",
               url: "https://console.cloud.google.com/apis/library/androidpublisher.googleapis.com",
-              label: "guidePage.linkApiPublisher"
+              howKey: "s2.api2.how",
+              descKey: "s2.api2.desc"
             }
           ],
           shotId: "google-01-enable-api",
@@ -105,7 +125,12 @@ const SECTIONS: Record<StoreKind, GuideSection[]> = {
         },
         {
           key: "s3",
-          links: [{ url: "https://console.cloud.google.com/iam-admin/serviceaccounts", label: "guidePage.linkCloudSa" }],
+          hasEntry: true,
+          fallbackLink: {
+            url: "https://console.cloud.google.com/iam-admin/serviceaccounts",
+            label: "guidePage.linkCloudSa"
+          },
+          hasNote: true,
           shotId: "google-02-create-service-account",
           shotCaption: "guidePage.shot.google2"
         },
@@ -122,7 +147,8 @@ const SECTIONS: Record<StoreKind, GuideSection[]> = {
       steps: [
         {
           key: "s5",
-          links: [{ url: "https://play.google.com/console/users-and-permissions", label: "guidePage.linkPlayUsers" }],
+          hasEntry: true,
+          fallbackLink: { url: "https://play.google.com/console/users-and-permissions", label: "guidePage.linkPlayUsers" },
           permissions: true,
           hasAside: true,
           hasNote: true,
@@ -308,7 +334,55 @@ export function ConnectGuidePage(props: ConnectGuidePageProps) {
                         <GuideLines text={copy(`${step.key}.branchBody`)} />
                       </div>
                     ) : null}
-                    <GuideLines text={copy(`${step.key}.body`)} />
+                    {step.hasEntry ? (
+                      <p className="uc-cg-entry">
+                        <span>{renderInline(copy(`${step.key}.entry`))}</span>
+                        {step.fallbackLink ? (
+                          <a
+                            className="uc-cg-fallback-link"
+                            href={step.fallbackLink.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={step.fallbackLink.url}
+                          >
+                            {renderInline(t(step.fallbackLink.label))}
+                            <ExternalLink size={12} aria-hidden="true" />
+                          </a>
+                        ) : null}
+                      </p>
+                    ) : null}
+                    {step.apiBlocks ? (
+                      <div className="uc-cg-api-list">
+                        {step.apiBlocks.map((api) => (
+                          <div className="uc-cg-api-card" key={api.url}>
+                            <div className="uc-cg-api-head">
+                              <code className="uc-cg-api-name">{api.name}</code>
+                              <a
+                                className="uc-ghost-button uc-cg-link uc-cg-api-link"
+                                href={api.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={api.url}
+                              >
+                                {t("guidePage.linkApiDirect")}
+                                <ExternalLink size={12} aria-hidden="true" />
+                              </a>
+                            </div>
+                            <dl className="uc-cg-api-meta">
+                              <div>
+                                <dt>{t("guidePage.apiLabelHow")}</dt>
+                                <dd>{renderInline(copy(api.howKey))}</dd>
+                              </div>
+                              <div>
+                                <dt>{t("guidePage.apiLabelRole")}</dt>
+                                <dd>{renderInline(copy(api.descKey))}</dd>
+                              </div>
+                            </dl>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    {!step.omitBody ? <GuideLines text={copy(`${step.key}.body`)} /> : null}
                     {step.permissions ? (
                       <ul className="uc-cg-perms">
                         {PERMISSIONS.map((key) => (

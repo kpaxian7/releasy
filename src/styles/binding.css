@@ -1351,6 +1351,102 @@ input[type="search"] {
   color: var(--foreground);
 }
 
+.uc-cg-entry {
+  margin: 0;
+  width: 100%;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--foreground);
+}
+
+.uc-cg-fallback-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  vertical-align: baseline;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.uc-cg-fallback-link:hover {
+  border-style: solid;
+  border-color: var(--border-strong);
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.uc-cg-api-list {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+}
+
+.uc-cg-api-card {
+  display: grid;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-2xs);
+}
+
+.uc-cg-api-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--border);
+}
+
+.uc-cg-api-name {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.uc-cg-api-link {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.uc-cg-api-meta {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 12px;
+}
+.uc-cg-api-meta > div {
+  display: contents;
+}
+.uc-cg-api-meta dt {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.uc-cg-api-meta dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--foreground);
+}
+
 .uc-cg-perms {
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);

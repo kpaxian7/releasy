@@ -1446,10 +1446,12 @@ export const dictionary = {
   "guidePage.sectionReleasy": { "zh-CN": "在 Releasy 完成绑定", "en": "Back in Releasy" },
   "guidePage.linkAscKeys": { "zh-CN": "前往 App Store Connect 密钥页", "en": "Open App Store Connect API Keys" },
   "guidePage.linkCloudProject": { "zh-CN": "前往新建 Google Cloud 项目", "en": "Open New Cloud Project" },
-  "guidePage.linkApiPublisher": { "zh-CN": "Android Developer API", "en": "Android Developer API" },
-  "guidePage.linkApiReporting": { "zh-CN": "Developer Reporting API", "en": "Developer Reporting API" },
-  "guidePage.linkCloudSa": { "zh-CN": "前往服务账号管理页", "en": "Open Service Accounts" },
-  "guidePage.linkPlayUsers": { "zh-CN": "前往 Play Console 用户和权限", "en": "Open Users and Permissions" },
+  "guidePage.linkApiLibrary": { "zh-CN": "找不到入口？直达 API 库", "en": "Can't find it? Open API Library" },
+  "guidePage.linkApiDirect": { "zh-CN": "直达开启页", "en": "Direct link" },
+  "guidePage.linkCloudSa": { "zh-CN": "找不到入口？直达「服务账号」页", "en": "Can't find it? Open Service Accounts" },
+  "guidePage.linkPlayUsers": { "zh-CN": "找不到入口？直达「用户和权限」", "en": "Can't find it? Open Users & permissions" },
+  "guidePage.apiLabelHow": { "zh-CN": "开启方式", "en": "How to enable" },
+  "guidePage.apiLabelRole": { "zh-CN": "接口作用", "en": "Purpose" },
   "guidePage.apple.s1.title": { "zh-CN": "创建团队 API 密钥", "en": "Create a Team API key" },
   "guidePage.apple.s1.branchToggle": {
     "zh-CN": "无此按钮 / 看不到「团队密钥」？",
@@ -1492,32 +1494,60 @@ export const dictionary = {
   },
   "guidePage.google.s1.title": { "zh-CN": "准备 Google Cloud 项目", "en": "Prepare a Google Cloud project" },
   "guidePage.google.s1.body": {
-    "zh-CN": "新建一个 Google Cloud 项目（名称自定），或直接选用现有项目用于承载发布服务账号\n使用的 Google Cloud 账号无需与 Play Console 登录账号一致，也无需在 Play Console 后台关联项目",
-    "en": "Create a new Google Cloud project or select an existing project to host your release service account\nThe Google Cloud account does not need to match your Play Console login, and no project linking in Play Console is required"
+    "zh-CN": "新建一个 Google Cloud 项目（名称自定，点击「创建」后会自动进入该项目的首页信息中心），或直接切换至已有项目\n使用的 Google Cloud 账号无需与 Play Console 登录账号一致，也无需在 Play Console 后台关联项目",
+    "en": "Create a new Google Cloud project (clicking “Create” takes you straight to the project dashboard), or switch to an existing project\nThe Google Cloud account does not need to match your Play Console login, and no project linking in Play Console is required"
   },
   "guidePage.google.s2.title": { "zh-CN": "启用所需的两项 Google Play API", "en": "Enable the two required Google Play APIs" },
-  "guidePage.google.s2.body": {
-    "zh-CN": "依次打开上方两个 API 页面并点击「启用」\n两项接口均需开启：Developer Reporting API 用于检索应用与线上版本状态，Android Developer API 用于读写商店资料、截图与发布轨道",
-    "en": "Open both API pages above and click “Enable” on each\nBoth APIs are required: Developer Reporting API lists apps and live serving status, while Android Developer API manages store listings, assets, and release tracks"
+  "guidePage.google.s2.entry": {
+    "zh-CN": "在上一步创建后进入的项目首页（Dashboard）点击「API 和服务」→ 左侧选择「库」（或展开左上角「导航菜单 ☰」→「API 和服务」→「库」），确认顶部项目选择器为当前项目后，依次开启下方两项接口。",
+    "en": "From the Project Dashboard, click “APIs & Services” → “Library” in the left sidebar (or open the top-left “Navigation menu ☰” → “APIs & Services” → “Library”), confirm your target project is selected at the top, and enable both APIs below."
+  },
+  "guidePage.google.s2.api1.how": {
+    "zh-CN": "在「API 库」搜索 `Google Play Developer Reporting API`，进入详情页后点击「启用」。",
+    "en": "Search for `Google Play Developer Reporting API` in the API Library, open it, and click “Enable”."
+  },
+  "guidePage.google.s2.api1.desc": {
+    "zh-CN": "用于检索开发者账号下的应用列表，并读取各应用的线上版本与发布状态。",
+    "en": "Lists apps accessible to your account and reads their live versions and serving status."
+  },
+  "guidePage.google.s2.api2.how": {
+    "zh-CN": "返回「API 库」搜索 `Google Play Android Developer API`，进入详情页后点击「启用」。",
+    "en": "Return to the API Library, search for `Google Play Android Developer API`, open it, and click “Enable”."
+  },
+  "guidePage.google.s2.api2.desc": {
+    "zh-CN": "用于读写商店商品详情、上传截图与 AAB 构建包、管理测试/正式发布轨道及提交审核。",
+    "en": "Reads and updates store listings, uploads screenshots and AAB bundles, and manages release tracks and review submissions."
   },
   "guidePage.google.s3.title": { "zh-CN": "创建服务账号", "en": "Create a service account" },
+  "guidePage.google.s3.entry": {
+    "zh-CN": "在项目首页点击「IAM 和管理」→ 左侧选择「服务账号」（若当前仍在 API 页面，点击左上角「导航菜单 ☰」→「IAM 和管理」→「服务账号」），确认顶部仍选中当前项目。",
+    "en": "From the Project Dashboard, click “IAM & Admin” → “Service Accounts” on the left (or from any page, open the top-left “Navigation menu ☰” → “IAM & Admin” → “Service Accounts”) and verify your target project is active."
+  },
   "guidePage.google.s3.body": {
-    "zh-CN": "确认 Google Cloud 顶部项目切换器已选中上一步的项目\n点击「创建服务账号」，填写服务账号名称（如 `releasy-publisher`）\n无需分配 Cloud IAM 角色，直接点击「完成」（应用发布权限将在下一步于 Play Console 内授予）",
-    "en": "Confirm the project picker at the top of Google Cloud Console is set to your target project\nClick “Create service account” and enter a name (e.g. `releasy-publisher`)\nSkip optional IAM roles and click “Done” — release permissions are granted directly inside Play Console"
+    "zh-CN": "点击页面顶部的「+ 创建服务账号」进入三步创建流程\n第 1 步「创建服务账号」：填写「服务账号名称」（如 `releasy-publisher`，下方服务账号 ID 会自动生成），点击「创建并继续」\n第 2 步「权限（可选）」与第 3 步「具有访问权限的主体（可选）」：均保持留空（无需在「选择角色」中选择任何项），直接点击底部的「完成」",
+    "en": "Click “+ Create service account” at the top to open the 3-step creation form\nStep 1 “Service account details”: enter a “Service account name” (e.g. `releasy-publisher`) and click “Create and continue”\nStep 2 “Permissions (optional)” and Step 3 “Principals with access (optional)”: leave both blank (do not select any role) and click “Done” at the bottom"
+  },
+  "guidePage.google.s3.note": {
+    "zh-CN": "第 2 步「权限（可选）」中的「选择角色」用于分配 Google Cloud 云资源（如服务器、存储桶）的内部 IAM 权限，第 3 步用于允许其他 Google 账号代管此服务账号；Releasy 仅访问 Google Play 商店，这两步无需填写，应用发布权限将在第 5 步于 Play Console 内单独授予。",
+    "en": "“Select a role” under Step 2 “Permissions (optional)” grants internal Google Cloud IAM access (for VMs, storage buckets, etc.), while Step 3 delegates management of the service account itself. Releasy only calls Google Play APIs, so leave both blank — store permissions are granted inside Play Console in Step 5."
   },
   "guidePage.google.s4.title": { "zh-CN": "生成并下载 JSON 密钥", "en": "Generate and download a JSON key" },
   "guidePage.google.s4.body": {
-    "zh-CN": "点击刚创建的服务账号进入详情页，切换至「密钥」标签页\n点击「添加密钥」→「创建新密钥」，密钥类型选择 `JSON` 后点击「创建」，浏览器将自动下载 `.json` 密钥文件\n复制该服务账号的邮箱地址（以 `.gserviceaccount.com` 结尾），供下一步授权使用",
-    "en": "Click the newly created service account and open the “Keys” tab\nSelect “Add key” → “Create new key”, choose `JSON`, and click “Create” to download the `.json` key file\nCopy the service account email address (ending in `.gserviceaccount.com`) for the next step"
+    "zh-CN": "创建完成后会自动返回「服务账号」列表页，先复制该账号的「电子邮件」地址（以 `.iam.gserviceaccount.com` 结尾，供下一步授权使用）\n点击该服务账号进入详情页，切换至顶部「密钥」标签页\n点击「添加密钥」→「创建新密钥」，密钥类型选择 `JSON` 后点击「创建」，浏览器将自动下载 `.json` 密钥文件",
+    "en": "Back on the “Service Accounts” list, copy the new account's “Email” address (ending in `.iam.gserviceaccount.com`) for the next step\nClick the service account to open its details page and switch to the “Keys” tab\nClick “Add key” → “Create new key”, choose `JSON`, and click “Create” to download the `.json` key file"
   },
   "guidePage.google.s4.note": {
     "zh-CN": "该 JSON 私钥文件仅在创建时下载一次，请妥善保管；新生成的密钥通常在 1 分钟左右生效。",
     "en": "This JSON private key file is only downloaded once upon creation — store it securely. Newly issued keys may take up to a minute to activate."
   },
   "guidePage.google.s5.title": { "zh-CN": "在 Play Console 邀请服务账号并授权", "en": "Invite the service account in Play Console" },
+  "guidePage.google.s5.entry": {
+    "zh-CN": "登录 Google Play Console 首页，在左侧导航栏点击「用户和权限」。",
+    "en": "Open Google Play Console and select “Users and permissions” in the left navigation sidebar."
+  },
   "guidePage.google.s5.body": {
-    "zh-CN": "进入 Play Console「用户和权限」，点击「邀请新用户」，粘贴上一步复制的服务账号邮箱\n切换至「账号权限」标签，勾选以下 4 项权限后点击「邀请用户」并确认发送邀请",
-    "en": "In Play Console “Users and permissions”, click “Invite new users” and paste the service account email\nUnder the “Account permissions” tab, enable the 4 permissions below and click “Invite user”"
+    "zh-CN": "点击右上角「邀请新用户」，在「电子邮件地址」栏粘贴上一步复制的服务账号邮箱\n在下方权限区切换至「账号权限」标签，勾选以下 4 项权限，点击右下角「邀请用户」并在确认弹窗中点击「发送邀请」（服务账号无需查收邮件确认，发送邀请即完成授权）",
+    "en": "Click “Invite new users” at the top right and paste the service account email into “Email address”\nUnder “Account permissions”, select the 4 permissions below, click “Invite user”, and confirm “Send invite” (service accounts do not require email confirmation — access is granted upon sending)"
   },
   "guidePage.google.perm1": {
     "zh-CN": "查看应用信息和批量下载报告（只读）",

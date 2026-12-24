@@ -142,6 +142,21 @@ app.whenReady().then(async () => {
         if (!guidePage) return { stage: "guide-page-timeout", buttons: visibleButtons() };
         const guideSteps = guidePage.querySelectorAll(".uc-cg-step").length;
 
+        // 2b. 切换到 Google Play 引导标签，校验两块 API 说明卡片正常渲染
+        const googleGuideTab = buttonByText(guidePage, /Google Play Console/);
+        if (!googleGuideTab) return { stage: "google-guide-tab-missing", buttons: visibleButtons() };
+        googleGuideTab.click();
+        const googleApiCards = await waitFor(() => {
+          const cards = guidePage.querySelectorAll(".uc-cg-api-card");
+          return cards.length === 2 ? cards : null;
+        });
+        if (!googleApiCards) {
+          return {
+            stage: "google-api-cards-missing",
+            apiCards: guidePage.querySelectorAll(".uc-cg-api-card").length
+          };
+        }
+
         // 3. 返回绑定页
         const backButton = guidePage.querySelector(".uc-cg-head button");
         if (!backButton) return { stage: "guide-back-button-missing", buttons: visibleButtons() };
