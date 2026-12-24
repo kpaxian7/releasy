@@ -11,6 +11,15 @@ import {
 } from "../adapters/google/index.js";
 import { errorMessage, resolveAccountId } from "../services/appCache.js";
 import { inspectStoreImage, prepareStoreImage } from "../services/images.js";
+import {
+  isMockMode,
+  mockDeleteAppleScreenshot,
+  mockDeleteGoogleScreenshot,
+  mockReorderAppleScreenshots,
+  mockReorderGoogleScreenshots,
+  mockUploadAppleScreenshots,
+  mockUploadGoogleScreenshots
+} from "../services/mockStore.js";
 import { assertAuthorizedFilePath, handleIpc } from "./security.js";
 
 async function uploadShotFiles(images, upload, { maxBytes } = /** @type {any} */ ({})) {
@@ -96,6 +105,16 @@ export function registerScreenshotsIpc() {
   }, { onError: () => [] });
 
   handleIpc("appstore:upload-screenshots", async (_event, payload = {}) => {
+    if (isMockMode()) {
+      return uploadShotFiles(payload.images, async (images) =>
+        mockUploadAppleScreenshots({
+          appleId: payload.appleId || payload.selectedAppId,
+          versionId: payload.appStoreVersionId,
+          localeCode: payload.locale,
+          images
+        })
+      );
+    }
     const accountId = await resolveAccountId("apple", payload);
     return uploadShotFiles(payload.images, (images) =>
       uploadAppleScreenshots({
@@ -109,11 +128,18 @@ export function registerScreenshotsIpc() {
   });
 
   handleIpc("appstore:delete-screenshot", async (_event, payload = {}) => {
+    if (isMockMode()) return mockDeleteAppleScreenshot({ screenshotId: payload.screenshotId });
     const accountId = await resolveAccountId("apple", payload);
     return deleteAppleScreenshot({ screenshotId: payload.screenshotId, accountId });
   });
 
   handleIpc("appstore:reorder-screenshots", async (_event, payload = {}) => {
+    if (isMockMode()) {
+      return mockReorderAppleScreenshots({
+        screenshotSetId: payload.screenshotSetId,
+        orderedIds: payload.orderedIds
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return reorderAppleScreenshots({
       screenshotSetId: payload.screenshotSetId,
@@ -123,6 +149,18 @@ export function registerScreenshotsIpc() {
   });
 
   handleIpc("googleplay:upload-screenshots", async (_event, payload = {}) => {
+    if (isMockMode()) {
+      return uploadShotFiles(
+        payload.images,
+        async (images) =>
+          mockUploadGoogleScreenshots({
+            packageName: payload.packageName || payload.selectedAppId,
+            language: payload.locale,
+            images
+          }),
+        { maxBytes: 15_728_640 }
+      );
+    }
     const accountId = await resolveAccountId("google", payload);
     return uploadShotFiles(
       payload.images,
@@ -138,6 +176,13 @@ export function registerScreenshotsIpc() {
   });
 
   handleIpc("googleplay:delete-screenshot", async (_event, payload = {}) => {
+    if (isMockMode()) {
+      return mockDeleteGoogleScreenshot({
+        packageName: payload.packageName || payload.selectedAppId,
+        imageId: payload.imageId,
+        imageUrl: payload.imageUrl
+      });
+    }
     const accountId = await resolveAccountId("google", payload);
     return deleteGoogleScreenshot({
       packageName: payload.packageName || payload.selectedAppId,
@@ -150,6 +195,14 @@ export function registerScreenshotsIpc() {
   });
 
   handleIpc("googleplay:reorder-screenshots", async (_event, payload = {}) => {
+    if (isMockMode()) {
+      return mockReorderGoogleScreenshots({
+        packageName: payload.packageName || payload.selectedAppId,
+        language: payload.language,
+        imageType: payload.imageType,
+        orderedIds: payload.orderedIds
+      });
+    }
     const accountId = await resolveAccountId("google", payload);
     return reorderGoogleScreenshots({
       packageName: payload.packageName || payload.selectedAppId,

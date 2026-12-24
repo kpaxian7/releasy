@@ -20,10 +20,36 @@ import {
   uploadGoogleBundle
 } from "../adapters/google/index.js";
 import { errorMessage, resolveAccountId } from "../services/appCache.js";
+import {
+  isMockMode,
+  mockCreateAppleVersion,
+  mockCreateGoogleDraftRelease,
+  mockFetchAppleReviewDetail,
+  mockListAppleBuilds,
+  mockListAppleEncryptionDeclarations,
+  mockListGoogleBundles,
+  mockPollAppleBuild,
+  mockPublishGoogle,
+  mockRenameAppleVersion,
+  mockSaveAppleReviewDetail,
+  mockSetAppleBuildCompliance,
+  mockSubmitAppleForReview,
+  mockUploadAppleBuild,
+  mockUploadGoogleBundle
+} from "../services/mockStore.js";
 import { assertAuthorizedFilePath, handleIpc } from "./security.js";
 
 export function registerReleasesIpc() {
   handleIpc("appstore:create-version", async (_event, payload) => {
+    if (isMockMode()) {
+      return mockCreateAppleVersion({
+        appleId: payload?.appleId || payload?.selectedAppId,
+        versionString: payload?.versionString,
+        copyright: payload?.copyright,
+        releaseType: payload?.releaseType,
+        usesIdfa: payload?.usesIdfa
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return createAppleVersion({
       appleId: payload?.appleId || payload?.selectedAppId,
@@ -36,6 +62,13 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("appstore:rename-version", async (_event, payload) => {
+    if (isMockMode()) {
+      return mockRenameAppleVersion({
+        appleId: payload?.appleId || payload?.selectedAppId,
+        appStoreVersionId: payload?.appStoreVersionId,
+        versionString: payload?.versionString
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return renameAppleVersion({
       appleId: payload?.appleId || payload?.selectedAppId,
@@ -47,6 +80,13 @@ export function registerReleasesIpc() {
 
   handleIpc("appstore:upload-build", async (_event, payload = {}) => {
     const safePath = await assertAuthorizedFilePath(payload.artifactPath);
+    if (isMockMode()) {
+      return mockUploadAppleBuild({
+        artifactPath: safePath,
+        fileName: payload.fileName,
+        appleId: payload.appleId || payload.selectedAppId
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return uploadAppleBuild({
       artifactPath: safePath,
@@ -58,6 +98,14 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("googleplay:create-draft-release", async (_event, payload = {}) => {
+    if (isMockMode()) {
+      return mockCreateGoogleDraftRelease({
+        packageName: payload.packageName || payload.selectedAppId,
+        releaseName: payload.releaseName,
+        track: payload.track || "production",
+        mode: payload.mode === "rename" ? "rename" : "create"
+      });
+    }
     const accountId = await resolveAccountId("google", payload);
     return createGoogleDraftRelease({
       packageName: payload.packageName || payload.selectedAppId,
@@ -70,6 +118,12 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("googleplay:list-bundles", async (_event, payload = {}) => {
+    if (isMockMode()) {
+      return mockListGoogleBundles({
+        packageName: payload.packageName || payload.selectedAppId,
+        limit: payload.limit || 3
+      });
+    }
     const accountId = await resolveAccountId("google", payload);
     return listGoogleBundles({
       packageName: payload.packageName || payload.selectedAppId,
@@ -80,6 +134,12 @@ export function registerReleasesIpc() {
 
   handleIpc("googleplay:upload-bundle", async (_event, payload = {}) => {
     const safePath = await assertAuthorizedFilePath(payload.artifactPath);
+    if (isMockMode()) {
+      return mockUploadGoogleBundle({
+        packageName: payload.packageName || payload.selectedAppId,
+        artifactPath: safePath
+      });
+    }
     const accountId = await resolveAccountId("google", payload);
     return uploadGoogleBundle({
       packageName: payload.packageName || payload.selectedAppId,
@@ -130,6 +190,18 @@ export function registerReleasesIpc() {
     }
     const rawArtifactPath = String(payload?.artifactPath || "").trim();
     const artifactPath = rawArtifactPath ? await assertAuthorizedFilePath(rawArtifactPath) : "";
+    if (isMockMode()) {
+      return mockPublishGoogle({
+        artifactPath,
+        track: payload?.track,
+        rollout: payload?.rollout,
+        packageName: payload?.packageName || payload?.selectedAppId,
+        versionString: payload?.versionString,
+        versionCode: payload?.googleVersionCode,
+        manualRelease: payload?.googleManualRelease,
+        metadata: payload?.metadata
+      });
+    }
     const fileName = artifactPath ? path.basename(artifactPath) : "";
     const accountId = await resolveAccountId("google", payload);
 
@@ -148,6 +220,15 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("appstore:poll-build", async (_event, payload) => {
+    if (isMockMode()) {
+      return mockPollAppleBuild({
+        appleId: payload?.appleId || payload?.selectedAppId,
+        versionString: payload?.versionString,
+        buildVersion: payload?.buildVersion,
+        buildId: payload?.buildId,
+        once: payload?.once
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return pollAppleBuild({
       appleId: payload?.appleId || payload?.selectedAppId,
@@ -163,6 +244,12 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("appstore:list-builds", async (_event, payload) => {
+    if (isMockMode()) {
+      return mockListAppleBuilds({
+        appleId: payload?.appleId || payload?.selectedAppId,
+        limit: payload?.limit
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return listAppleBuilds({
       appleId: payload?.appleId || payload?.selectedAppId,
@@ -173,6 +260,14 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("appstore:submit-review", async (_event, payload) => {
+    if (isMockMode()) {
+      return mockSubmitAppleForReview({
+        appleId: payload?.appleId || payload?.selectedAppId,
+        appStoreVersionId: payload?.appStoreVersionId,
+        buildId: payload?.buildId,
+        exportCompliance: payload?.exportCompliance
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return submitAppleForReview({
       appleId: payload?.appleId || payload?.selectedAppId,
@@ -185,6 +280,11 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("appstore:list-encryption-declarations", async (_event, payload) => {
+    if (isMockMode()) {
+      return mockListAppleEncryptionDeclarations({
+        appleId: payload?.appleId || payload?.selectedAppId
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return listAppleEncryptionDeclarations({
       appleId: payload?.appleId || payload?.selectedAppId,
@@ -193,6 +293,11 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("appstore:fetch-review-detail", async (_event, payload) => {
+    if (isMockMode()) {
+      return mockFetchAppleReviewDetail({
+        appStoreVersionId: payload?.appStoreVersionId
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return fetchAppleReviewDetail({
       appStoreVersionId: payload?.appStoreVersionId,
@@ -201,6 +306,13 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("appstore:save-review-detail", async (_event, payload) => {
+    if (isMockMode()) {
+      return mockSaveAppleReviewDetail({
+        appStoreVersionId: payload?.appStoreVersionId,
+        draft: payload?.draft,
+        existingId: payload?.existingId
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return upsertAppleReviewDetail({
       appStoreVersionId: payload?.appStoreVersionId,
@@ -211,6 +323,12 @@ export function registerReleasesIpc() {
   });
 
   handleIpc("appstore:set-build-compliance", async (_event, payload) => {
+    if (isMockMode()) {
+      return mockSetAppleBuildCompliance({
+        buildId: payload?.buildId,
+        exportCompliance: payload?.exportCompliance
+      });
+    }
     const accountId = await resolveAccountId("apple", payload);
     return setAppleBuildCompliance({
       buildId: payload?.buildId,

@@ -14,6 +14,7 @@ import {
   summarizeGoogleAccount
 } from "../services/accounts.js";
 import { MAX_CREDENTIAL_FILE_BYTES, errorMessage, saveAccountAppCache } from "../services/appCache.js";
+import { isMockMode, mockListAppleApps, mockListGoogleApps } from "../services/mockStore.js";
 import {
   CredentialFormatError,
   parseAppleP8,
@@ -123,8 +124,8 @@ export function registerAccountsIpc() {
       };
     }
 
-    const appList = await listGoogleApps({ credentials: value });
-    if (appList.authFailed) {
+    const appList = isMockMode() ? mockListGoogleApps() : await listGoogleApps({ credentials: value });
+    if ("authFailed" in appList && appList.authFailed) {
       return { error: { code: "GOOGLE_AUTH_FAILED", message: appList.reason } };
     }
 
@@ -245,9 +246,11 @@ export function registerAccountsIpc() {
       };
     }
 
-    const appList = await listAppleApps({
-      credentials: { ok: true, issuerId, keyId, privateKey: p8Value }
-    });
+    const appList = isMockMode()
+      ? mockListAppleApps()
+      : await listAppleApps({
+          credentials: { ok: true, issuerId, keyId, privateKey: p8Value }
+        });
     if (!appList.ok) {
       return { error: { code: "ASC_VALIDATION_FAILED", message: appList.reason } };
     }

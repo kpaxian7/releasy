@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { testAiTranslation, translate } from "../adapters/translation.js";
 import { getAiTranslationConfig, saveAiTranslationConfig } from "../services/aiConfig.js";
+import { mockTranslateIfUnconfigured } from "../services/mockStore.js";
 import { readJson, updateJson } from "../services/storage.js";
 import { msg } from "../services/uiLanguage.js";
 import { getPassiveEncryptionStatus } from "../services/vault.js";
@@ -122,5 +123,9 @@ export function registerSystemIpc() {
   handleIpc("ai:get-config", async (_event, payload) => getAiTranslationConfig(payload || {}));
   handleIpc("ai:save-config", async (_event, payload) => saveAiTranslationConfig(payload || {}));
   handleIpc("ai:test-config", async (_event, payload) => testAiTranslation(payload || {}));
-  handleIpc("translation:translate", async (_event, payload) => translate(payload || {}));
+  handleIpc("translation:translate", async (_event, payload) => {
+    const mocked = await mockTranslateIfUnconfigured(payload || {});
+    if (mocked) return mocked;
+    return translate(payload || {});
+  });
 }

@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJson } from "./services/storage.js";
 import { isAllowedExternalUrl } from "./services/externalLinks.js";
+import { isMockMode } from "./services/mockStore.js";
 import { detectSystemUiLanguage, getUiLanguage, setUiLanguage } from "./services/uiLanguage.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -92,12 +93,14 @@ async function createWindow() {
   setUiLanguage(prefs?.uiLanguage ?? defaults.uiLanguage);
   nativeTheme.themeSource = theme;
 
+  const mockActive = isMockMode();
+  const windowTitle = mockActive ? "Releasy [MOCK SANDBOX]" : "Releasy";
   const win = new BrowserWindow({
     width: 1320,
     height: 860,
     minWidth: 1080,
     minHeight: 720,
-    title: "Releasy",
+    title: windowTitle,
     icon: path.join(__dirname, "assets", "icon.png"),
     backgroundColor: THEME_WINDOW_BG[theme],
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
@@ -109,6 +112,12 @@ async function createWindow() {
       sandbox: true
     }
   });
+  if (mockActive) {
+    win.on("page-title-updated", (event) => {
+      event.preventDefault();
+      win.setTitle(windowTitle);
+    });
+  }
   mainWindow = win;
   win.on("closed", () => {
     if (mainWindow === win) mainWindow = null;

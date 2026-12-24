@@ -52,3 +52,7 @@ test-results/
 tmp/
 temp/
 *.tmp
+
+# Local mock sandbox & generated test fixtures
+.mock-userdata/
+mock-kit/

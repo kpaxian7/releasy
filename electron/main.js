@@ -3,9 +3,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerAllIpcHandlers } from "./ipc/index.js";
 import { errorMessage } from "./services/appCache.js";
+import { isMockMode, seedMockAccountsIfNeeded } from "./services/mockStore.js";
 import { ensureWindow, getMainWindow, installCsp, isCreatingWindow } from "./window.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+if (isMockMode()) {
+  const mockUserData = path.resolve(__dirname, "..", ".mock-userdata");
+  app.setPath("userData", mockUserData);
+  app.commandLine.appendSwitch("use-mock-keychain");
+  console.info("[mock] sandbox active — userData isolated at", mockUserData);
+}
 
 registerAllIpcHandlers();
 
@@ -29,6 +37,7 @@ if (!hasSingleInstanceLock) {
     .whenReady()
     .then(async () => {
       installCsp();
+      await seedMockAccountsIfNeeded();
       if (process.platform === "darwin" && app.dock) {
         app.dock.setIcon(path.join(__dirname, "assets", "icon.png"));
       }

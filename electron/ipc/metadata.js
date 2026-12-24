@@ -22,6 +22,17 @@ import {
   getDraftEntry,
   saveDraftEntry
 } from "../services/drafts.js";
+import {
+  isMockMode,
+  mockFetchAppleMetadata,
+  mockFetchGoogleMetadata,
+  mockListAppleApps,
+  mockListAppleVersions,
+  mockListGoogleApps,
+  mockListGoogleVersions,
+  mockPushAppleMetadata,
+  mockPushGoogleMetadata
+} from "../services/mockStore.js";
 import { handleIpc } from "./security.js";
 
 export function registerMetadataIpc() {
@@ -34,8 +45,13 @@ export function registerMetadataIpc() {
     const accountId = await resolveAccountId(store, payload);
     console.info("[store:list-apps] start", { store, accountId });
     try {
-      const result =
-        store === "google" ? await listGoogleApps({ accountId }) : await listAppleApps({ accountId });
+      const result = isMockMode()
+        ? store === "google"
+          ? mockListGoogleApps()
+          : mockListAppleApps()
+        : store === "google"
+          ? await listGoogleApps({ accountId })
+          : await listAppleApps({ accountId });
       if (!result?.ok) {
         console.warn("[store:list-apps] failed", { store, reason: result?.reason || "unknown error" });
       } else if (accountId) {
@@ -54,6 +70,11 @@ export function registerMetadataIpc() {
 
   handleIpc("store:list-versions", async (_event, payload) => {
     const store = payload?.store === "apple" ? "apple" : "google";
+    if (isMockMode()) {
+      return store === "apple"
+        ? mockListAppleVersions({ appleId: payload?.appleId || payload?.selectedAppId })
+        : mockListGoogleVersions({ packageName: payload?.packageName || payload?.selectedAppId });
+    }
     const accountId = await resolveAccountId(store, payload);
     if (store === "apple") {
       return listAppleVersions({ appleId: payload?.appleId || payload?.selectedAppId, accountId });
@@ -96,13 +117,15 @@ export function registerMetadataIpc() {
     if (!remote) return baseResult;
 
     if (store === "apple") {
-      const pushed = await pushAppleMetadata({
-        appleId,
-        appStoreVersionId,
-        metadata: data,
-        accountId,
-        section
-      });
+      const pushed = isMockMode()
+        ? mockPushAppleMetadata({ appleId, appStoreVersionId, metadata: data, section })
+        : await pushAppleMetadata({
+            appleId,
+            appStoreVersionId,
+            metadata: data,
+            accountId,
+            section
+          });
       if (pushed.ok) {
         return {
           ...baseResult,
@@ -121,14 +144,21 @@ export function registerMetadataIpc() {
       };
     }
 
-    const pushed = await pushGoogleMetadata({
-      packageName,
-      metadata: data,
-      track: payload?.googleTrack,
-      versionCodes: payload?.googleVersionCodes,
-      accountId,
-      section
-    });
+    const pushed = isMockMode()
+      ? mockPushGoogleMetadata({
+          packageName,
+          metadata: data,
+          versionCodes: payload?.googleVersionCodes,
+          section
+        })
+      : await pushGoogleMetadata({
+          packageName,
+          metadata: data,
+          track: payload?.googleTrack,
+          versionCodes: payload?.googleVersionCodes,
+          accountId,
+          section
+        });
     if (pushed.ok) {
       return {
         ...baseResult,
@@ -150,6 +180,17 @@ export function registerMetadataIpc() {
 
   handleIpc("metadata:fetch-remote", async (_event, payload) => {
     const store = payload?.store === "apple" ? "apple" : "google";
+    if (isMockMode()) {
+      return store === "apple"
+        ? mockFetchAppleMetadata({
+            appleId: payload?.appleId || payload?.selectedAppId,
+            appStoreVersionId: payload?.appStoreVersionId || payload?.versionId
+          })
+        : mockFetchGoogleMetadata({
+            packageName: payload?.packageName || payload?.selectedAppId,
+            versionCodes: payload?.googleVersionCodes
+          });
+    }
     const accountId = await resolveAccountId(store, payload);
     if (store === "apple") {
       return fetchAppleMetadata({
