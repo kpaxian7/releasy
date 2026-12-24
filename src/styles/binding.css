@@ -604,6 +604,35 @@ input[type="search"] {
 }
 
 /* 就地连接商店卡片 & Google 异常警告卡（coss Card / Alert） */
+.uc-bind-connect-group {
+  display: grid;
+  gap: 8px;
+}
+.uc-bind-connect-group + .uc-bind-connect-group {
+  margin-top: 6px;
+}
+
+.uc-bind-connect-outer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 0 2px;
+}
+
+.uc-bind-connect-heading {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+
+.uc-bind-connect-outer-head .uc-bind-text-button {
+  margin-left: auto;
+}
+
 .uc-bind-connect {
   position: relative;
   display: grid;

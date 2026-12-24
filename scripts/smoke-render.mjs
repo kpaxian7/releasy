@@ -114,17 +114,17 @@ app.whenReady().then(async () => {
           return { stage: "ipc-accounts-list-failed", accounts };
         }
 
-        // 1. 绑定页:没有任何账号时,两个商店各显示一张「连接」卡片
+        // 1. 绑定页:没有任何账号时,两个商店各显示一组连接区块（标题在圆角框外 + 圆角卡片）
         const bindingPage = await waitFor(() => document.querySelector(".uc-bind-page"));
         if (!bindingPage) return { stage: "binding-page-timeout", buttons: visibleButtons() };
         const connectCards = await waitFor(() => {
-          const cards = document.querySelectorAll(".uc-bind-page .uc-bind-connect");
+          const cards = document.querySelectorAll(".uc-bind-page .uc-bind-connect-group");
           return cards.length >= 2 ? cards : null;
         });
         if (!connectCards) {
           return {
             stage: "connect-cards-timeout",
-            connectCards: document.querySelectorAll(".uc-bind-page .uc-bind-connect").length
+            connectCards: document.querySelectorAll(".uc-bind-page .uc-bind-connect-group").length
           };
         }
 

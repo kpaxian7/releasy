@@ -322,96 +322,96 @@ export function BindingPage(props: BindingPageProps) {
   };
 
   const renderConnect = (store: StoreKind, replacing = false) => (
-    <div className="uc-bind-connect" key={store}>
-      <div className="uc-bind-connect-head">
-        <span className="uc-bind-connect-title">
-          {replacing ? t("binding.replaceKeyTitle") : t("binding.connectTitle", { store: STORE_TITLES[store] })}
-        </span>
-        <span className="uc-bind-connect-hint">
-          {replacing ? t("binding.replaceKeyHint") : t("binding.connectHint", { store: STORE_TITLES[store] })}
-        </span>
+    <div className="uc-bind-connect-group" key={store}>
+      <div className="uc-bind-connect-outer-head">
+        <h3 className="uc-bind-connect-heading">
+          {replacing ? t("binding.replaceKeyTitle") : STORE_TITLES[store]}
+        </h3>
+        {replacing ? <span className="uc-bind-connect-hint">{t("binding.replaceKeyHint")}</span> : null}
         <button type="button" className="uc-bind-text-button" onClick={() => props.onOpenGuide(store)}>
           <BookOpen size={14} />
           {t("binding.viewGuide")}
         </button>
       </div>
-      {store === "google" ? (
-        <div className="uc-bind-connect-body">
-          <p className="uc-bind-connect-note">{t("binding.connectGoogleNote")}</p>
-          <button
-            type="button"
-            className="uc-primary-button"
-            disabled={bindBusy.google}
-            onClick={() => void handleBindAccount("google")}
-          >
-            {bindBusy.google ? t("setup.bindingGoogle") : t("setup.serviceAccountJson")}
-          </button>
-        </div>
-      ) : (
-        <div className="uc-bind-connect-body">
-          {replacing ? <p className="uc-bind-connect-note">{t("binding.replaceKeyOtherTeam")}</p> : null}
-          <p className="uc-bind-connect-note">{t("setup.p8Tip")}</p>
-          <div className="uc-bind-connect-fields">
-            <label className="uc-bind-field">
-              <span>{t("setup.issuerId")}</span>
-              <input
-                className="uc-bind-input"
-                value={appleBind.issuerId}
-                placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-                onChange={(event) => setAppleBind((current) => ({ ...current, issuerId: event.target.value }))}
-              />
-            </label>
-            <label className="uc-bind-field">
-              <span>{t("setup.keyId")}</span>
-              <input
-                className="uc-bind-input"
-                value={appleBind.keyId}
-                placeholder="ABC123DEFG"
-                onChange={(event) => setAppleBind((current) => ({ ...current, keyId: event.target.value }))}
-              />
-            </label>
-          </div>
-          <label className="uc-bind-field">
-            <span>{t("setup.p8Label")}</span>
-            <textarea
-              className="uc-bind-input"
-              rows={3}
-              value={appleBind.p8Text}
-              placeholder="-----BEGIN PRIVATE KEY-----"
-              onChange={(event) => setAppleBind((current) => ({ ...current, p8Text: event.target.value }))}
-            />
-          </label>
-          <div className="uc-bind-connect-actions">
+      <div className="uc-bind-connect">
+        {store === "google" ? (
+          <div className="uc-bind-connect-body">
+            <p className="uc-bind-connect-note">{t("binding.connectGoogleNote")}</p>
             <button
               type="button"
               className="uc-primary-button"
-              disabled={bindBusy.apple || !appleBind.issuerId.trim() || !appleBind.keyId.trim()}
-              onClick={() => void handleBindAccount("apple")}
+              disabled={bindBusy.google}
+              onClick={() => void handleBindAccount("google")}
             >
-              {bindBusy.apple
-                ? t("setup.bindingApple")
-                : replacing
-                  ? t("binding.replaceKeySubmit")
-                  : t("setup.bindApple")}
+              {bindBusy.google ? t("setup.bindingGoogle") : t("setup.serviceAccountJson")}
             </button>
-            {replacing ? (
+          </div>
+        ) : (
+          <div className="uc-bind-connect-body">
+            {replacing ? <p className="uc-bind-connect-note">{t("binding.replaceKeyOtherTeam")}</p> : null}
+            <p className="uc-bind-connect-note">{t("setup.p8Tip")}</p>
+            <div className="uc-bind-connect-fields">
+              <label className="uc-bind-field">
+                <span>{t("setup.issuerId")}</span>
+                <input
+                  className="uc-bind-input"
+                  value={appleBind.issuerId}
+                  placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                  onChange={(event) => setAppleBind((current) => ({ ...current, issuerId: event.target.value }))}
+                />
+              </label>
+              <label className="uc-bind-field">
+                <span>{t("setup.keyId")}</span>
+                <input
+                  className="uc-bind-input"
+                  value={appleBind.keyId}
+                  placeholder="ABC123DEFG"
+                  onChange={(event) => setAppleBind((current) => ({ ...current, keyId: event.target.value }))}
+                />
+              </label>
+            </div>
+            <label className="uc-bind-field">
+              <span>{t("setup.p8Label")}</span>
+              <textarea
+                className="uc-bind-input"
+                rows={3}
+                value={appleBind.p8Text}
+                placeholder="-----BEGIN PRIVATE KEY-----"
+                onChange={(event) => setAppleBind((current) => ({ ...current, p8Text: event.target.value }))}
+              />
+            </label>
+            <div className="uc-bind-connect-actions">
               <button
                 type="button"
-                className="uc-ghost-button"
-                disabled={bindBusy.apple}
-                onClick={() => {
-                  setAppleBind((current) => ({ ...current, keyId: "", p8Text: "" }));
-                  setBindError((current) => ({ ...current, apple: "" }));
-                  props.onCancelReplaceKey();
-                }}
+                className="uc-primary-button"
+                disabled={bindBusy.apple || !appleBind.issuerId.trim() || !appleBind.keyId.trim()}
+                onClick={() => void handleBindAccount("apple")}
               >
-                {t("common.cancel")}
+                {bindBusy.apple
+                  ? t("setup.bindingApple")
+                  : replacing
+                    ? t("binding.replaceKeySubmit")
+                    : t("setup.bindApple")}
               </button>
-            ) : null}
+              {replacing ? (
+                <button
+                  type="button"
+                  className="uc-ghost-button"
+                  disabled={bindBusy.apple}
+                  onClick={() => {
+                    setAppleBind((current) => ({ ...current, keyId: "", p8Text: "" }));
+                    setBindError((current) => ({ ...current, apple: "" }));
+                    props.onCancelReplaceKey();
+                  }}
+                >
+                  {t("common.cancel")}
+                </button>
+              ) : null}
+            </div>
           </div>
-        </div>
-      )}
-      {bindError[store] ? <p className="uc-bind-error">{bindError[store]}</p> : null}
+        )}
+        {bindError[store] ? <p className="uc-bind-error">{bindError[store]}</p> : null}
+      </div>
     </div>
   );
 
@@ -596,7 +596,7 @@ export function BindingPage(props: BindingPageProps) {
         <section className="uc-bind-section" aria-labelledby="uc-bind-pending-title">
           <div className="uc-bind-section-head">
             <h2 id="uc-bind-pending-title">{t("binding.pendingTitle")}</h2>
-            <span className="uc-bind-count">{pendingRows.length}</span>
+            {pendingRows.length > 0 ? <span className="uc-bind-count">{pendingRows.length}</span> : null}
           </div>
           <p className="uc-bind-section-note">{t("binding.pendingHint")}</p>
 
