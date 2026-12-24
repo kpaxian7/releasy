@@ -25,7 +25,7 @@ import {
   summarizeCredential
 } from "../services/vault.js";
 import { dialogParentFor } from "../window.js";
-import { authorizeFilePath, handleIpc } from "./security.js";
+import { assertAuthorizedFilePath, authorizeFilePath, handleIpc } from "./security.js";
 
 export function registerAccountsIpc() {
   handleIpc(
@@ -170,8 +170,9 @@ export function registerAccountsIpc() {
     const body = payload || {};
     const issuerId = String(body.issuerId || "").trim();
     const keyId = String(body.keyId || "").trim();
-    let rawP8 = typeof body.p8Text === "string" ? body.p8Text.trim() : "";
-    let filePath = "";
+    const requestedFilePath = typeof body.p8FilePath === "string" ? body.p8FilePath.trim() : "";
+    let rawP8;
+    let filePath;
 
     if (!issuerId || !keyId) {
       return {
@@ -182,13 +183,24 @@ export function registerAccountsIpc() {
       };
     }
 
-    if (!rawP8) {
+    if (requestedFilePath) {
+      try {
+        filePath = await assertAuthorizedFilePath(requestedFilePath);
+      } catch (err) {
+        return {
+          error: {
+            code: /** @type {any} */ (err)?.code || "UNAUTHORIZED_FILE_PATH",
+            message: errorMessage(err) || msg("未授权读取该 .p8 文件", "Unauthorized .p8 file path")
+          }
+        };
+      }
+    } else {
       const parent = dialogParentFor(event);
       /** @type {import("electron").OpenDialogOptions} */
       const dialogOptions = {
-        title: msg("导入 App Store Connect .p8 私钥", "Import App Store Connect .p8 private key"),
+        title: msg("导入 App Store Connect .p8 私钥文件", "Import App Store Connect .p8 private key"),
         properties: ["openFile"],
-        filters: [{ name: "Private Key", extensions: ["p8"] }]
+        filters: [{ name: "Private Key (.p8)", extensions: ["p8"] }]
       };
       const result = parent
         ? await dialog.showOpenDialog(parent, dialogOptions)
@@ -196,25 +208,26 @@ export function registerAccountsIpc() {
 
       if (result.canceled || result.filePaths.length === 0) return null;
       filePath = authorizeFilePath(result.filePaths[0]);
-      try {
-        const stat = await fs.stat(filePath);
-        if (stat.size > MAX_CREDENTIAL_FILE_BYTES) {
-          return {
-            error: {
-              code: "INVALID_FORMAT",
-              message: msg(".p8 私钥文件过大（上限 1 MB）", ".p8 private key file is too large (max 1 MB)")
-            }
-          };
-        }
-        rawP8 = await fs.readFile(filePath, "utf8");
-      } catch (err) {
+    }
+
+    try {
+      const stat = await fs.stat(filePath);
+      if (stat.size > MAX_CREDENTIAL_FILE_BYTES) {
         return {
           error: {
-            code: "READ_FAILED",
-            message: errorMessage(err) || msg("读取 .p8 文件失败", "Failed to read .p8 file")
+            code: "INVALID_FORMAT",
+            message: msg(".p8 私钥文件过大（上限 1 MB）", ".p8 private key file is too large (max 1 MB)")
           }
         };
       }
+      rawP8 = await fs.readFile(filePath, "utf8");
+    } catch (err) {
+      return {
+        error: {
+          code: "READ_FAILED",
+          message: errorMessage(err) || msg("读取 .p8 文件失败", "Failed to read .p8 file")
+        }
+      };
     }
 
     let p8Value;

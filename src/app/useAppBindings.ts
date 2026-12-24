@@ -579,7 +579,7 @@ export function useAppBindings({
 
   const bindStoreAccountInline = async (
     store: StoreKind,
-    fields?: { issuerId: string; keyId: string; p8Text: string }
+    fields?: { issuerId: string; keyId: string; p8FilePath: string }
   ): Promise<string | null> => {
     if (!appApi) return t("status.apiNotReadyDesktopRequired");
     try {
@@ -603,7 +603,7 @@ export function useAppBindings({
       const result = await appApi.bindAppleCredentials({
         issuerId: fields?.issuerId || "",
         keyId: fields?.keyId || "",
-        p8Text: fields?.p8Text || undefined
+        p8FilePath: fields?.p8FilePath || undefined
       });
       if (!result) return null;
       if ("error" in result) return result.error.message;

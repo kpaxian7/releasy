@@ -95,7 +95,7 @@ declare global {
       bindAppleCredentials: (payload: {
         issuerId: string;
         keyId: string;
-        p8Text?: string;
+        p8FilePath?: string;
       }) => Promise<
         | null
         | { error: { code: string; message: string } }

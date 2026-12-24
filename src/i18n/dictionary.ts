@@ -273,6 +273,10 @@ export const dictionary = {
   "binding.googleNoticeNoApps": { "zh-CN": "Google Play 已连接，但还没读到应用", "en": "Google Play is connected, but no apps are visible yet" },
   "binding.googleNoticePublisher": { "zh-CN": "Google Play 已连接，但 Android Developer API 不可用", "en": "Google Play is connected, but the Android Developer API isn't available" },
   "binding.googleNoticeReimport": { "zh-CN": "换一个密钥文件", "en": "Use another key file" },
+  "binding.connectAppleNote": {
+    "zh-CN": "填写 Issuer ID 与 Key ID，并上传从 App Store Connect 下载的 .p8 私钥文件。",
+    "en": "Enter your Issuer ID and Key ID, then select the .p8 private key file downloaded from App Store Connect."
+  },
   "binding.connectGoogleNote": { "zh-CN": "选择 Google Cloud 服务账号的 .json 密钥文件。", "en": "Choose the .json key file of a Google Cloud service account." },
   "binding.connectHint": { "zh-CN": "连接后才能读取 {store} 里的应用。", "en": "Connect to read your {store} apps." },
   "binding.connectTitle": { "zh-CN": "连接 {store}", "en": "Connect {store}" },
@@ -1094,11 +1098,22 @@ export const dictionary = {
     "zh-CN": "绑定并读取 App Store 应用",
     "en": "Bind & load App Store apps"
   },
-  "setup.p8Tip": {
-    "zh-CN": "可先粘贴 .p8 内容；如果不粘贴，点击后会打开文件选择器。",
-    "en": "Paste the .p8 contents below, or skip to open the file picker."
+  "setup.p8FileLabel": { "zh-CN": ".p8 私钥文件", "en": ".p8 private key file" },
+  "setup.pickP8File": {
+    "zh-CN": "选择 .p8 私钥文件，或将文件拖入此处",
+    "en": "Choose .p8 private key file, or drop it here"
   },
-  "setup.p8Label": { "zh-CN": ".p8 私钥内容（可选）", "en": ".p8 private key (optional)" },
+  "setup.browseFile": { "zh-CN": "选择文件", "en": "Browse" },
+  "setup.replaceFile": { "zh-CN": "重新选择", "en": "Change" },
+  "setup.clearFile": { "zh-CN": "移除所选文件", "en": "Remove selected file" },
+  "setup.p8InvalidExt": {
+    "zh-CN": "仅支持导入 .p8 格式的私钥文件",
+    "en": "Only .p8 private key files are supported"
+  },
+  "setup.p8IndividualKeyWarn": {
+    "zh-CN": "该文件名以 ApiKey_ 开头，通常属于「个人密钥」；团队应用发布请确认使用「团队密钥」（AuthKey_ 开头）。",
+    "en": "Filenames starting with ApiKey_ usually belong to an Individual Key; use a Team Key (AuthKey_ prefix) for app releases."
+  },
   "setup.bindingGoogle": {
     "zh-CN": "正在验证密钥并读取应用...",
     "en": "Verifying the key and loading apps..."
@@ -1299,6 +1314,10 @@ export const dictionary = {
 
   "dialog.pickAab": { "zh-CN": "选择 AAB 构建产物", "en": "Pick AAB artifact" },
   "dialog.pickIpa": { "zh-CN": "选择 IPA 构建产物", "en": "Pick IPA artifact" },
+  "dialog.pickAppleP8": {
+    "zh-CN": "导入 App Store Connect .p8 私钥文件",
+    "en": "Import App Store Connect .p8 private key"
+  },
   "dialog.pickGoogleJson": {
     "zh-CN": "导入 Google Service Account JSON",
     "en": "Import Google Service Account JSON"
@@ -1468,8 +1487,8 @@ export const dictionary = {
   },
   "guidePage.apple.done.title": { "zh-CN": "导入凭据并绑定", "en": "Import credentials and bind" },
   "guidePage.apple.done.body": {
-    "zh-CN": "返回应用绑定页，填入刚拷贝的 Issuer ID 与 Key ID\n可将 `.p8` 私钥文本直接粘贴至输入框，或留空并在点击绑定按钮后通过文件选择器导入 `.p8` 文件\n点击「绑定并读取 App Store 应用」完成验证与连接",
-    "en": "Return to the pairing page and enter your Issuer ID and Key ID\nEither paste the `.p8` private key text directly or leave it blank to select the `.p8` file when prompted\nClick “Bind & load App Store apps” to verify and connect"
+    "zh-CN": "返回应用绑定页，填入拷贝的 Issuer ID，并选择（或拖入）刚下载的 `.p8` 私钥文件\n若文件名为标准 `AuthKey_<密钥ID>.p8`，Key ID 会自动填入，也可手动核对或填写\n点击「绑定并读取 App Store 应用」完成验证与连接",
+    "en": "Return to the pairing page, enter your Issuer ID, and select (or drop in) the downloaded `.p8` private key file\nStandard `AuthKey_<KeyID>.p8` filenames auto-fill the Key ID field automatically, or enter Key ID manually\nClick “Bind & load App Store apps” to verify and connect"
   },
   "guidePage.google.s1.title": { "zh-CN": "准备 Google Cloud 项目", "en": "Prepare a Google Cloud project" },
   "guidePage.google.s1.body": {
@@ -1556,8 +1575,8 @@ export const dictionary = {
   },
   "guidePage.apple.faq4.q": { "zh-CN": "提示 .p8 私钥格式无效或内容损坏", "en": "Invalid or corrupted .p8 private key error" },
   "guidePage.apple.faq4.a": {
-    "zh-CN": "若采用文本粘贴，请确保完整包含首尾的 `-----BEGIN PRIVATE KEY-----` 与 `-----END PRIVATE KEY-----` 标记行\n也可清空私钥文本框，点击绑定按钮后直接通过系统文件对话框选择 `.p8` 原文件导入",
-    "en": "When pasting key text, include the full content with both `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines\nAlternatively, clear the text area and select the original `.p8` file directly via the file picker"
+    "zh-CN": "请确认上传的是从 App Store Connect「团队密钥」页原样下载的 `.p8` 私钥文件（勿将 `.cer` / `.p12` 证书或描述文件改后缀导入）\n若文件曾被文本编辑器修改导致首尾标记行或换行受损，请在 App Store Connect 重新生成并下载新的 `.p8` 文件",
+    "en": "Confirm the selected file is the original `.p8` private key downloaded from App Store Connect “Team Keys” (not a renamed `.cer`, `.p12`, or provisioning profile)\nIf the file was altered or truncated in a text editor, generate and download a fresh `.p8` key in App Store Connect"
   },
   "guidePage.apple.faq5.q": { "zh-CN": "账号连接成功，但未读取到任何应用", "en": "Connected successfully, but no apps appear" },
   "guidePage.apple.faq5.a": {

@@ -722,10 +722,141 @@ input[type="search"] {
   border-color: var(--ring);
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 24%, transparent);
 }
-textarea.uc-bind-input {
-  font-family: var(--font-mono);
+
+.uc-bind-file-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--muted) 38%, var(--card));
+  color: var(--muted-foreground);
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.uc-bind-file-picker:hover:not([aria-disabled="true"]) {
+  border-color: color-mix(in oklab, var(--foreground) 32%, transparent);
+  background: var(--accent);
+  color: var(--foreground);
+}
+.uc-bind-file-picker:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 24%, transparent);
+}
+.uc-bind-file-picker.is-filled {
+  border-style: solid;
+  border-color: var(--input);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-xs);
+  cursor: default;
+}
+:where(:root[data-theme="dark"]) .uc-bind-file-picker.is-filled {
+  background: color-mix(in oklab, var(--input) 32%, transparent);
+}
+.uc-bind-file-picker.is-dragging {
+  border-style: solid;
+  border-color: var(--ring);
+  background: color-mix(in oklab, var(--info) 8%, var(--card));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 20%, transparent);
+  color: var(--foreground);
+}
+.uc-bind-file-picker[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.uc-bind-file-icon {
+  flex: none;
+  color: var(--muted-foreground);
+}
+.uc-bind-file-icon.is-ok {
+  color: var(--success-foreground);
+}
+
+.uc-bind-file-placeholder {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uc-bind-file-browse {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--foreground);
   font-size: 12px;
-  line-height: 1.55;
+  font-weight: 500;
+  box-shadow: var(--shadow-2xs);
+}
+:where(:root[data-theme="dark"]) .uc-bind-file-browse {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
+.uc-bind-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.uc-bind-file-actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.uc-bind-file-change {
+  min-height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.uc-bind-file-clear {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: background-color var(--duration-fast), color var(--duration-fast);
+}
+.uc-bind-file-clear:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--foreground);
+}
+
+.uc-bind-file-warn {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--warning-foreground);
 }
 
 .uc-bind-connect-note {

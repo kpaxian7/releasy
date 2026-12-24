@@ -127,6 +127,12 @@ app.whenReady().then(async () => {
             connectCards: document.querySelectorAll(".uc-bind-page .uc-bind-connect-group").length
           };
         }
+        if (
+          !document.querySelector(".uc-bind-page .uc-bind-file-picker") ||
+          document.querySelector(".uc-bind-page textarea")
+        ) {
+          return { stage: "apple-p8-file-picker-missing" };
+        }
 
         // 2. 点「查看获取步骤」进入连接引导页
         const guideButton = buttonByText(connectCards[0], /查看获取步骤|How to get credentials/);

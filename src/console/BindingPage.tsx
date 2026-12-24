@@ -1,5 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRightLeft, BookOpen, Check, ChevronRight, MoreHorizontal, Plus, RefreshCw, Search, X } from "lucide-react";
+import {
+  ArrowRightLeft,
+  BookOpen,
+  Check,
+  ChevronRight,
+  FileKey2,
+  MoreHorizontal,
+  Plus,
+  RefreshCw,
+  Search,
+  Upload,
+  X
+} from "lucide-react";
 import type { GoogleAccountNotice, StoreApp, StoreKind } from "../types";
 import { useT, type TranslationKey } from "../i18n";
 import { useBackdropDismiss } from "../components/shared/useBackdropDismiss";
@@ -40,10 +52,10 @@ interface BindingPageProps {
   onStartPairing: (binding: AppBinding) => void;
   onCancelPairing: () => void;
   onCompletePairing: (store: StoreKind, app: StoreApp) => void;
-  /** 就地连接该端账号（google=选服务账号 JSON;apple=Issuer/Key+可选粘贴 p8）;返回错误文案或 null */
+  /** 就地连接该端账号（google=选服务账号 JSON;apple=Issuer/Key + .p8 文件）;返回错误文案或 null */
   onBindAccount: (
     store: StoreKind,
-    fields?: { issuerId: string; keyId: string; p8Text: string }
+    fields?: { issuerId: string; keyId: string; p8FilePath: string }
   ) => Promise<string | null>;
   /** 打开「连接商店账号」引导页 */
   onOpenGuide: (store: StoreKind) => void;
@@ -155,18 +167,21 @@ export function BindingPage(props: BindingPageProps) {
   const [unbindTarget, setUnbindTarget] = useState<AppBinding | null>(null);
   const unbindBackdrop = useBackdropDismiss(() => setUnbindTarget(null));
   const [pairFrom, setPairFrom] = useState<{ store: StoreKind; app: StoreApp } | null>(null);
-  const [appleBind, setAppleBind] = useState({ issuerId: "", keyId: "", p8Text: "" });
+  const [appleBind, setAppleBind] = useState({ issuerId: "", keyId: "", p8FilePath: "" });
+  const [p8Dragging, setP8Dragging] = useState(false);
+  const autoFilledKeyIdRef = useRef("");
   const [bindBusy, setBindBusy] = useState<Record<StoreKind, boolean>>({ apple: false, google: false });
   const [bindError, setBindError] = useState<Record<StoreKind, string>>({ apple: "", google: "" });
   const replaceCardRef = useRef<HTMLDivElement>(null);
 
-  // 从设置页跳来时沿用了那边的滚动位置,卡片可能在视口外;取消/收起更换密钥时清理内存中的私钥与报错
+  // 从设置页跳来时沿用了那边的滚动位置,卡片可能在视口外;取消/收起更换密钥时清理已选密钥路径与报错
   useEffect(() => {
     if (props.replacingAppleKey) {
       replaceCardRef.current?.scrollIntoView({ block: "center" });
     } else {
+      autoFilledKeyIdRef.current = "";
       setAppleBind((current) =>
-        current.p8Text || current.keyId ? { ...current, keyId: "", p8Text: "" } : current
+        current.p8FilePath || current.keyId ? { ...current, keyId: "", p8FilePath: "" } : current
       );
       setBindError((current) => (current.apple ? { ...current, apple: "" } : current));
     }
@@ -236,6 +251,65 @@ export function BindingPage(props: BindingPageProps) {
     });
   };
 
+  const applyAppleP8Path = (filePath: string) => {
+    const trimmed = filePath.trim();
+    if (!trimmed) return;
+    const baseName = trimmed.split(/[\\/]/).pop() || "";
+    if (!baseName.toLowerCase().endsWith(".p8")) {
+      setBindError((current) => ({ ...current, apple: t("setup.p8InvalidExt") }));
+      return;
+    }
+    setBindError((current) => (current.apple ? { ...current, apple: "" } : current));
+    const match = /^AuthKey_([A-Za-z0-9]{6,20})\.p8$/i.exec(baseName);
+    const extractedKeyId = match ? match[1].toUpperCase() : "";
+    setAppleBind((current) => {
+      const shouldAutoFillKeyId =
+        Boolean(extractedKeyId) &&
+        (!current.keyId.trim() || current.keyId.trim() === autoFilledKeyIdRef.current);
+      if (shouldAutoFillKeyId) {
+        autoFilledKeyIdRef.current = extractedKeyId;
+      }
+      return {
+        ...current,
+        p8FilePath: trimmed,
+        keyId: shouldAutoFillKeyId ? extractedKeyId : current.keyId
+      };
+    });
+  };
+
+  const handlePickAppleP8 = async () => {
+    if (bindBusy.apple) return;
+    const selected = await window.releasy?.selectFile({
+      title: t("dialog.pickAppleP8"),
+      filters: [{ name: "Private Key (.p8)", extensions: ["p8"] }]
+    });
+    if (selected) applyAppleP8Path(selected);
+  };
+
+  const handleClearAppleP8 = () => {
+    if (bindBusy.apple) return;
+    setAppleBind((current) => {
+      const clearAutoKey = Boolean(autoFilledKeyIdRef.current) && current.keyId.trim() === autoFilledKeyIdRef.current;
+      if (clearAutoKey) autoFilledKeyIdRef.current = "";
+      return {
+        ...current,
+        p8FilePath: "",
+        keyId: clearAutoKey ? "" : current.keyId
+      };
+    });
+  };
+
+  const handleDropAppleP8 = (file: File | undefined) => {
+    setP8Dragging(false);
+    if (bindBusy.apple || !file) return;
+    if (!(file.name || "").toLowerCase().endsWith(".p8")) {
+      setBindError((current) => ({ ...current, apple: t("setup.p8InvalidExt") }));
+      return;
+    }
+    const resolved = window.releasy?.getPathForFile?.(file) || "";
+    if (resolved) applyAppleP8Path(resolved);
+  };
+
   const handleBindAccount = async (store: StoreKind) => {
     setBindBusy((current) => ({ ...current, [store]: true }));
     setBindError((current) => ({ ...current, [store]: "" }));
@@ -244,8 +318,8 @@ export function BindingPage(props: BindingPageProps) {
       if (error) {
         setBindError((current) => ({ ...current, [store]: error }));
       } else if (store === "apple") {
-        // 私钥与 Key ID 不留在内存态
-        setAppleBind((current) => ({ ...current, keyId: "", p8Text: "" }));
+        autoFilledKeyIdRef.current = "";
+        setAppleBind((current) => ({ ...current, keyId: "", p8FilePath: "" }));
       }
     } finally {
       setBindBusy((current) => ({ ...current, [store]: false }));
@@ -321,6 +395,9 @@ export function BindingPage(props: BindingPageProps) {
     return apple || google || "";
   };
 
+  const p8FileName = appleBind.p8FilePath.split(/[\\/]/).pop() || "";
+  const p8LooksIndividual = /^ApiKey_/i.test(p8FileName);
+
   const renderConnect = (store: StoreKind, replacing = false) => (
     <div className="uc-bind-connect-group" key={store}>
       <div className="uc-bind-connect-outer-head">
@@ -349,7 +426,7 @@ export function BindingPage(props: BindingPageProps) {
         ) : (
           <div className="uc-bind-connect-body">
             {replacing ? <p className="uc-bind-connect-note">{t("binding.replaceKeyOtherTeam")}</p> : null}
-            <p className="uc-bind-connect-note">{t("setup.p8Tip")}</p>
+            <p className="uc-bind-connect-note">{t("binding.connectAppleNote")}</p>
             <div className="uc-bind-connect-fields">
               <label className="uc-bind-field">
                 <span>{t("setup.issuerId")}</span>
@@ -370,21 +447,103 @@ export function BindingPage(props: BindingPageProps) {
                 />
               </label>
             </div>
-            <label className="uc-bind-field">
-              <span>{t("setup.p8Label")}</span>
-              <textarea
-                className="uc-bind-input"
-                rows={3}
-                value={appleBind.p8Text}
-                placeholder="-----BEGIN PRIVATE KEY-----"
-                onChange={(event) => setAppleBind((current) => ({ ...current, p8Text: event.target.value }))}
-              />
-            </label>
+            <div className="uc-bind-field">
+              <span id="uc-apple-p8-label">{t("setup.p8FileLabel")}</span>
+              {p8FileName ? (
+                <div
+                  className={`uc-bind-file-picker is-filled${p8Dragging ? " is-dragging" : ""}`}
+                  aria-labelledby="uc-apple-p8-label"
+                  onDragEnter={(event) => {
+                    event.preventDefault();
+                    if (!bindBusy.apple) setP8Dragging(true);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (!bindBusy.apple && !p8Dragging) setP8Dragging(true);
+                  }}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setP8Dragging(false);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    handleDropAppleP8(event.dataTransfer.files?.[0]);
+                  }}
+                >
+                  <FileKey2 size={15} className="uc-bind-file-icon is-ok" aria-hidden="true" />
+                  <span className="uc-bind-file-name">{p8FileName}</span>
+                  <div className="uc-bind-file-actions">
+                    <button
+                      type="button"
+                      className="uc-ghost-button uc-bind-file-change"
+                      disabled={bindBusy.apple}
+                      onClick={() => void handlePickAppleP8()}
+                    >
+                      {t("setup.replaceFile")}
+                    </button>
+                    <button
+                      type="button"
+                      className="uc-bind-file-clear"
+                      disabled={bindBusy.apple}
+                      aria-label={t("setup.clearFile")}
+                      title={t("setup.clearFile")}
+                      onClick={handleClearAppleP8}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className={`uc-bind-file-picker${p8Dragging ? " is-dragging" : ""}`}
+                  role="button"
+                  tabIndex={bindBusy.apple ? -1 : 0}
+                  aria-labelledby="uc-apple-p8-label"
+                  aria-disabled={bindBusy.apple}
+                  onClick={bindBusy.apple ? undefined : () => void handlePickAppleP8()}
+                  onKeyDown={(event) => {
+                    if (bindBusy.apple || event.target !== event.currentTarget) return;
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      void handlePickAppleP8();
+                    }
+                  }}
+                  onDragEnter={(event) => {
+                    event.preventDefault();
+                    if (!bindBusy.apple) setP8Dragging(true);
+                  }}
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    if (!bindBusy.apple && !p8Dragging) setP8Dragging(true);
+                  }}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                      setP8Dragging(false);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    handleDropAppleP8(event.dataTransfer.files?.[0]);
+                  }}
+                >
+                  <Upload size={15} className="uc-bind-file-icon" aria-hidden="true" />
+                  <span className="uc-bind-file-placeholder">{t("setup.pickP8File")}</span>
+                  <span className="uc-bind-file-browse">{t("setup.browseFile")}</span>
+                </div>
+              )}
+              {p8LooksIndividual ? <p className="uc-bind-file-warn">{t("setup.p8IndividualKeyWarn")}</p> : null}
+            </div>
             <div className="uc-bind-connect-actions">
               <button
                 type="button"
                 className="uc-primary-button"
-                disabled={bindBusy.apple || !appleBind.issuerId.trim() || !appleBind.keyId.trim()}
+                disabled={
+                  bindBusy.apple ||
+                  !appleBind.issuerId.trim() ||
+                  !appleBind.keyId.trim() ||
+                  !appleBind.p8FilePath.trim()
+                }
                 onClick={() => void handleBindAccount("apple")}
               >
                 {bindBusy.apple
@@ -399,7 +558,8 @@ export function BindingPage(props: BindingPageProps) {
                   className="uc-ghost-button"
                   disabled={bindBusy.apple}
                   onClick={() => {
-                    setAppleBind((current) => ({ ...current, keyId: "", p8Text: "" }));
+                    autoFilledKeyIdRef.current = "";
+                    setAppleBind((current) => ({ ...current, keyId: "", p8FilePath: "" }));
                     setBindError((current) => ({ ...current, apple: "" }));
                     props.onCancelReplaceKey();
                   }}
