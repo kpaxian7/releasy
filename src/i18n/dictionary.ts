@@ -1388,117 +1388,117 @@ export const dictionary = {
     "en": "Showing the latest {count} version(s)"
   },
 
-  "guidePage.back": { "zh-CN": "返回绑定", "en": "Back to binding" },
-  "guidePage.title": { "zh-CN": "连接商店账号", "en": "Connect your store account" },
-  "guidePage.apple.title": { "zh-CN": "连接 App Store Connect", "en": "Connect App Store Connect" },
-  "guidePage.google.title": { "zh-CN": "连接 Google Play", "en": "Connect Google Play" },
+  "guidePage.back": { "zh-CN": "返回应用绑定", "en": "Back to app pairing" },
+  "guidePage.title": { "zh-CN": "连接开发者账号", "en": "Connect developer account" },
+  "guidePage.apple.title": { "zh-CN": "配置 App Store Connect API 密钥", "en": "Configure App Store Connect API Key" },
+  "guidePage.google.title": { "zh-CN": "配置 Google Play 服务账号密钥", "en": "Configure Google Play Service Account" },
   "guidePage.apple.intro": {
-    "zh-CN": "在 App Store Connect 生成一把 API 密钥，再填回 Releasy。之后 Releasy 就能读取你的 App，并同步内容、提交审核",
-    "en": "Create an API key in App Store Connect and bring it back to Releasy. Releasy can then read your apps, sync content and submit for review."
+    "zh-CN": "通过 App Store Connect 团队 API 密钥授权 Releasy 直连 Apple 官方接口，用于读取应用、同步元数据与截图、上传构建及提交审核。",
+    "en": "Authorize Releasy with an App Store Connect Team API key to connect directly to Apple's official APIs for reading apps, syncing metadata and screenshots, uploading builds, and submitting for review."
   },
   "guidePage.google.intro": {
-    "zh-CN": "在 Google Cloud 创建一个服务账号，到 Play Console 给它授权，再把密钥文件导入 Releasy。之后 Releasy 就能读取你的应用，并同步内容、发布版本",
-    "en": "Create a service account in Google Cloud, authorize it in Play Console, then import its key file into Releasy. Releasy can then read your apps, sync content and publish releases."
+    "zh-CN": "在 Google Cloud 创建服务账号并在 Play Console 授予发布权限，导入 JSON 密钥后即可直连 Google 官方接口管理商店信息与版本发布。",
+    "en": "Create a Google Cloud service account, grant it release permissions in Play Console, and import its JSON key to manage listings and releases directly via Google's official APIs."
   },
-  "guidePage.factWho": { "zh-CN": "谁来操作", "en": "Who can do this" },
-  "guidePage.factTime": { "zh-CN": "需要多久", "en": "How long it takes" },
-  "guidePage.factResult": { "zh-CN": "最后带回来", "en": "What you bring back" },
+  "guidePage.factWho": { "zh-CN": "操作权限要求", "en": "Required role" },
+  "guidePage.factTime": { "zh-CN": "预计耗时", "en": "Estimated time" },
+  "guidePage.factResult": { "zh-CN": "需获取凭据", "en": "Credentials needed" },
   "guidePage.apple.who": {
-    "zh-CN": "账户持有人，或有「管理」职能的成员",
-    "en": "The Account Holder or an Admin"
+    "zh-CN": "账户持有人（Account Holder）或「管理」职能成员",
+    "en": "Account Holder or Admin role"
   },
   "guidePage.apple.time": {
-    "zh-CN": "约 2–3 分钟（若团队从未开通过 API 权限，首次申请需等 Apple 批准）",
-    "en": "About 2–3 minutes (if your team has never enabled API access before, the one-time request needs Apple's approval)"
+    "zh-CN": "约 2–3 分钟（首次开通 API 需账户持有人提交申请）",
+    "en": "2–3 minutes (one-time API activation required if never used before)"
   },
-  "guidePage.apple.result": { "zh-CN": "Issuer ID、Key ID 和 .p8 文件", "en": "Issuer ID, Key ID and a .p8 file" },
+  "guidePage.apple.result": { "zh-CN": "Issuer ID、密钥 ID 与 .p8 私钥文件", "en": "Issuer ID, Key ID, and .p8 private key file" },
   "guidePage.google.who": {
-    "zh-CN": "Play Console 的账号所有者或管理员",
-    "en": "The Play Console account owner or an admin"
+    "zh-CN": "Play Console 账号所有者或管理员",
+    "en": "Play Console account owner or admin"
   },
   "guidePage.google.time": {
-    "zh-CN": "操作约 5–8 分钟；授权生效可能要 24–36 小时",
-    "en": "About 5–8 minutes of work. Permissions can take 24–36 hours to apply."
+    "zh-CN": "配置约 5–8 分钟（Play 权限同步通常需数分钟至 24 小时）",
+    "en": "5–8 minutes (Play Console permission propagation may take up to 24 hours)"
   },
-  "guidePage.google.result": { "zh-CN": "一个 .json 密钥文件", "en": "One .json key file" },
-  "guidePage.sectionAsc": { "zh-CN": "在 App Store Connect 操作", "en": "In App Store Connect" },
-  "guidePage.sectionCloud": { "zh-CN": "在 Google Cloud 操作", "en": "In Google Cloud" },
-  "guidePage.sectionPlay": { "zh-CN": "在 Play Console 操作", "en": "In Play Console" },
-  "guidePage.sectionReleasy": { "zh-CN": "回到 Releasy", "en": "Back in Releasy" },
-  "guidePage.linkAscKeys": { "zh-CN": "打开 API 密钥页", "en": "Open the API keys page" },
-  "guidePage.linkCloudProject": { "zh-CN": "打开新建项目页", "en": "Open New Project" },
+  "guidePage.google.result": { "zh-CN": "服务账号 .json 密钥文件", "en": "Service Account .json key file" },
+  "guidePage.sectionAsc": { "zh-CN": "App Store Connect 配置步骤", "en": "In App Store Connect" },
+  "guidePage.sectionCloud": { "zh-CN": "Google Cloud 配置步骤", "en": "In Google Cloud Console" },
+  "guidePage.sectionPlay": { "zh-CN": "Google Play Console 授权步骤", "en": "In Google Play Console" },
+  "guidePage.sectionReleasy": { "zh-CN": "在 Releasy 完成绑定", "en": "Back in Releasy" },
+  "guidePage.linkAscKeys": { "zh-CN": "前往 App Store Connect 密钥页", "en": "Open App Store Connect API Keys" },
+  "guidePage.linkCloudProject": { "zh-CN": "前往新建 Google Cloud 项目", "en": "Open New Cloud Project" },
   "guidePage.linkApiPublisher": { "zh-CN": "Android Developer API", "en": "Android Developer API" },
   "guidePage.linkApiReporting": { "zh-CN": "Developer Reporting API", "en": "Developer Reporting API" },
-  "guidePage.linkCloudSa": { "zh-CN": "打开服务账号页", "en": "Open Service accounts" },
-  "guidePage.linkPlayUsers": { "zh-CN": "打开用户和权限页", "en": "Open Users and permissions" },
-  "guidePage.apple.s1.title": { "zh-CN": "新建团队 API 密钥", "en": "Create a Team API key" },
+  "guidePage.linkCloudSa": { "zh-CN": "前往服务账号管理页", "en": "Open Service Accounts" },
+  "guidePage.linkPlayUsers": { "zh-CN": "前往 Play Console 用户和权限", "en": "Open Users and Permissions" },
+  "guidePage.apple.s1.title": { "zh-CN": "创建团队 API 密钥", "en": "Create a Team API key" },
   "guidePage.apple.s1.branchToggle": {
     "zh-CN": "无此按钮 / 看不到「团队密钥」？",
-    "en": "Don't see “+” or “Team Keys”?"
+    "en": "Missing “+” or “Team Keys”?"
   },
   "guidePage.apple.s1.branchTitle": {
-    "zh-CN": "看不到新建按钮或「团队密钥」标签的两种原因",
-    "en": "Why “Team Keys” or the create button may be missing"
+    "zh-CN": "未显示「团队密钥」或创建按钮的排查方式",
+    "en": "If “Team Keys” or the create button is unavailable"
   },
   "guidePage.apple.s1.branchBody": {
-    "zh-CN": "团队首次使用 API：页面会显示「请求访问权限」提示。请由账户持有人点击「请求访问权限」，勾选同意条款后点「提交」，Apple 批准后即可新建密钥\n当前登录账号权限不足：仅账户持有人或拥有「管理」职能的成员才能看到「团队密钥」并新建密钥（请勿切到「个人密钥」，个人密钥无法用于团队发布）",
-    "en": "First-time API use for this team: the page shows a “Request Access” banner instead. Have the Account Holder click “Request Access”, accept the terms and click “Submit”; once approved, you can create keys\nInsufficient role on your signed-in account: only the Account Holder or an “Admin” user can view “Team Keys” and create keys (do not switch to “Individual Keys”, which cannot publish team apps)"
+    "zh-CN": "团队首次启用 API：页面上方会提示「请求访问权限」，需由账户持有人点击并同意条款后提交，审核通过即可创建密钥\n当前账号职能不足：仅账户持有人或拥有「管理」职能的成员可见「团队密钥」并创建密钥\n企业开发者计划限制：Apple Developer Enterprise Program 账号不支持 App Store Connect 团队发布密钥",
+    "en": "First-time API activation: if a “Request Access” banner appears, the Account Holder must submit the request and accept the terms before keys can be generated\nInsufficient account role: only the Account Holder or users with the “Admin” role can view “Team Keys” and create keys\nEnterprise Program limitation: Apple Developer Enterprise Program accounts do not support App Store Connect team keys"
   },
   "guidePage.apple.s1.body": {
-    "zh-CN": "在「用户和访问」→「集成」页，确认左侧选中「App Store Connect API」，右侧处于「团队密钥」标签\n点击列表标题「有效」右侧的蓝色「+」号新建一把密钥（若列表为空、尚未创建过任何密钥，则点击页面中的「生成 API 密钥」按钮）\n「名称」随意填写（例如 Releasy），「访问」选择「App 管理」，点击「生成」",
-    "en": "Under “Users and Access” → “Integrations”, make sure “App Store Connect API” is selected on the left and the “Team Keys” tab is active\nClick the blue “+” button next to the “Active” heading to create a new key (if your team has zero keys so far, click the “Generate API Key” button shown in the empty state instead)\nEnter any name (such as Releasy), set “Access” to “App Manager”, and click “Generate”"
+    "zh-CN": "进入「用户和访问」→「集成」，左侧选择「App Store Connect API」，确认顶部处于「团队密钥」标签（勿选「个人密钥」）\n点击列表标题「有效」右侧的蓝色「+」按钮新建密钥（若列表为空，则点击「生成 API 密钥」）\n输入密钥名称（如 `Releasy`），将「访问」权限设为「App 管理」，点击「生成」",
+    "en": "Go to “Users and Access” → “Integrations”, select “App Store Connect API” on the left, and confirm the “Team Keys” tab is active (do not select “Individual Keys”)\nClick the blue “+” button next to the “Active” heading to add a key (or click “Generate API Key” if the list is empty)\nEnter a key name (e.g. `Releasy`), set “Access” to “App Manager”, and click “Generate”"
   },
   "guidePage.apple.s1.note": {
-    "zh-CN": "「访问」必须选「App 管理」（或「管理」）：更低职能无法同时改信息、传构建和提审，且生成后不可更改。如果你电脑上还存着此前某把「App 管理 / 管理」团队密钥的 .p8 文件，也可以不新建，直接跳到第 3 步复用那把密钥",
-    "en": "Pick “App Manager” (or “Admin”) under “Access”: lower roles cannot edit metadata, upload builds and submit for review, and the role cannot be changed after creation. If you still have the .p8 file from an existing “App Manager” or “Admin” team key, you can skip creating a new one and jump to Step 3."
+    "zh-CN": "「访问」权限须选择「App 管理」或「管理」：更低权限无法同时覆盖元数据编辑、构建上传与提交审核，且密钥生成后无法修改权限。若本地已存有此权限的团队密钥 `.p8` 文件，无需重复创建，可直接跳至第 3 步拷贝对应 ID 绑定。",
+    "en": "Set “Access” to “App Manager” or “Admin”: lower roles lack full permissions for metadata updates, build uploads, and review submissions, and permissions cannot be changed after creation. If you already hold the `.p8` file for an existing “App Manager” or “Admin” team key, skip to Step 3 and reuse it."
   },
   "guidePage.apple.s2.title": { "zh-CN": "下载 .p8 私钥文件", "en": "Download the .p8 private key" },
   "guidePage.apple.s2.body": {
-    "zh-CN": "在列表中找到刚生成的密钥，点击该行右侧的「下载 API 密钥」\n下载得到的文件名形如 `AuthKey_2X9R4HXF34.p8`",
-    "en": "On the newly created key's row, click “Download API Key” on the right\nThe downloaded file is named like `AuthKey_2X9R4HXF34.p8`"
+    "zh-CN": "在列表中找到刚创建的密钥，点击右侧「下载 API 密钥」并将 `.p8` 文件保存到本地\n确认下载的文件名以 `AuthKey_` 开头（如 `AuthKey_59G29V8A69.p8`）；若以 `ApiKey_` 开头则属于个人密钥，需切回「团队密钥」标签重新生成",
+    "en": "Locate the newly created key in the table, click “Download API Key” on the right, and save the `.p8` file locally\nConfirm the downloaded filename starts with `AuthKey_` (e.g. `AuthKey_59G29V8A69.p8`); a file starting with `ApiKey_` is an Individual Key and must be replaced with one created under “Team Keys”"
   },
   "guidePage.apple.s2.note": {
-    "zh-CN": "每把密钥的 .p8 文件仅能下载一次，刷新页面后下载按钮就会消失，请妥善保存。文件名以 `ApiKey_` 开头的是个人密钥，Releasy 无法使用",
-    "en": "Each key's .p8 file can only be downloaded once and the download link disappears after leaving or refreshing, so store it safely. Files starting with `ApiKey_` are individual keys and won't work in Releasy."
+    "zh-CN": "每个 `.p8` 私钥文件仅可下载一次，刷新或离开页面后下载入口将永久关闭，请妥善保管。",
+    "en": "Each `.p8` private key file can only be downloaded once — the download action is permanently disabled after refreshing or leaving the page."
   },
-  "guidePage.apple.s3.title": { "zh-CN": "拷贝 Issuer ID 和密钥 ID", "en": "Copy the Issuer ID and Key ID" },
+  "guidePage.apple.s3.title": { "zh-CN": "拷贝 Issuer ID 与密钥 ID", "en": "Copy Issuer ID and Key ID" },
   "guidePage.apple.s3.body": {
-    "zh-CN": "Issuer ID：位于页面上方「团队密钥」说明文字下，点击旁边的「拷贝」\nKey ID（密钥 ID）：在列表的「密钥 ID」列找到这把密钥（如 `59G29V8A69`），鼠标移上去点击「拷贝密钥 ID」",
-    "en": "Issuer ID: shown near the top under the “Team Keys” description — click “Copy” next to it\nKey ID: find your key in the “Key ID” column (e.g. `59G29V8A69`), hover over it and click “Copy Key ID”"
+    "zh-CN": "Issuer ID：位于页面上方「团队密钥」说明下方，点击右侧「拷贝」\n密钥 ID（Key ID）：在列表「密钥 ID」列定位到对应密钥（如 `59G29V8A69`），鼠标悬停后点击「拷贝密钥 ID」",
+    "en": "Issuer ID: displayed above the table under the “Team Keys” description — click “Copy” beside it\nKey ID: locate the key in the “Key ID” column (e.g. `59G29V8A69`), hover over it, and click “Copy Key ID”"
   },
-  "guidePage.apple.done.title": { "zh-CN": "填入并绑定", "en": "Fill in and bind" },
+  "guidePage.apple.done.title": { "zh-CN": "导入凭据并绑定", "en": "Import credentials and bind" },
   "guidePage.apple.done.body": {
-    "zh-CN": "回到绑定页，填入刚才拷贝的 Issuer ID 和 Key ID\n可将 .p8 文件内容直接粘贴到输入框；也可留空，点下方绑定按钮后再选择该 .p8 文件\n点「绑定并读取 App Store 应用」",
-    "en": "Back on the binding page, paste the Issuer ID and Key ID\nPaste the text contents of the .p8 file, or leave it blank and choose the .p8 file after clicking the button\nClick “Bind & load App Store apps”"
+    "zh-CN": "返回应用绑定页，填入刚拷贝的 Issuer ID 与 Key ID\n可将 `.p8` 私钥文本直接粘贴至输入框，或留空并在点击绑定按钮后通过文件选择器导入 `.p8` 文件\n点击「绑定并读取 App Store 应用」完成验证与连接",
+    "en": "Return to the pairing page and enter your Issuer ID and Key ID\nEither paste the `.p8` private key text directly or leave it blank to select the `.p8` file when prompted\nClick “Bind & load App Store apps” to verify and connect"
   },
-  "guidePage.google.s1.title": { "zh-CN": "新建 Cloud 项目", "en": "Create a Cloud project" },
+  "guidePage.google.s1.title": { "zh-CN": "准备 Google Cloud 项目", "en": "Prepare a Google Cloud project" },
   "guidePage.google.s1.body": {
-    "zh-CN": "服务账号要放在 Cloud 项目里。新建一个，名称随便填；也可以用已有项目\n用哪个 Google 账号都可以，不需要和 Play Console 是同一个\n不需要在 Play Console 里关联这个项目",
-    "en": "A service account lives inside a Cloud project. Create one with any name, or use an existing project\nAny Google account works; it doesn't have to be your Play Console account\nYou don't need to link the project in Play Console"
+    "zh-CN": "新建一个 Google Cloud 项目（名称自定），或直接选用现有项目用于承载发布服务账号\n使用的 Google Cloud 账号无需与 Play Console 登录账号一致，也无需在 Play Console 后台关联项目",
+    "en": "Create a new Google Cloud project or select an existing project to host your release service account\nThe Google Cloud account does not need to match your Play Console login, and no project linking in Play Console is required"
   },
-  "guidePage.google.s2.title": { "zh-CN": "启用两个 API", "en": "Enable two APIs" },
+  "guidePage.google.s2.title": { "zh-CN": "启用所需的两项 Google Play API", "en": "Enable the two required Google Play APIs" },
   "guidePage.google.s2.body": {
-    "zh-CN": "打开这两个页面，分别点「启用」\n两个都必须启用：Reporting API 用来列出你的应用，Android Developer API 用来读写应用内容",
-    "en": "Open both pages and click “Enable” on each\nBoth are required: the Reporting API lists your apps, and the Android Developer API reads and updates them"
+    "zh-CN": "依次打开上方两个 API 页面并点击「启用」\n两项接口均需开启：Developer Reporting API 用于检索应用与线上版本状态，Android Developer API 用于读写商店资料、截图与发布轨道",
+    "en": "Open both API pages above and click “Enable” on each\nBoth APIs are required: Developer Reporting API lists apps and live serving status, while Android Developer API manages store listings, assets, and release tracks"
   },
   "guidePage.google.s3.title": { "zh-CN": "创建服务账号", "en": "Create a service account" },
   "guidePage.google.s3.body": {
-    "zh-CN": "确认页面顶部选中的是刚才的项目\n点「创建服务账号」，名称随便填，比如 releasy-bot\n跳过角色设置，直接点「完成」；权限在 Play Console 里授予",
-    "en": "Check that the project at the top of the page is the one you just used\nClick “Create service account” and enter any name, such as releasy-bot\nSkip the roles and click “Done”; permissions are granted in Play Console"
+    "zh-CN": "确认 Google Cloud 顶部项目切换器已选中上一步的项目\n点击「创建服务账号」，填写服务账号名称（如 `releasy-publisher`）\n无需分配 Cloud IAM 角色，直接点击「完成」（应用发布权限将在下一步于 Play Console 内授予）",
+    "en": "Confirm the project picker at the top of Google Cloud Console is set to your target project\nClick “Create service account” and enter a name (e.g. `releasy-publisher`)\nSkip optional IAM roles and click “Done” — release permissions are granted directly inside Play Console"
   },
-  "guidePage.google.s4.title": { "zh-CN": "下载 JSON 密钥文件", "en": "Download the JSON key" },
+  "guidePage.google.s4.title": { "zh-CN": "生成并下载 JSON 密钥", "en": "Generate and download a JSON key" },
   "guidePage.google.s4.body": {
-    "zh-CN": "点这个服务账号的邮箱，打开「密钥」标签页\n点「添加密钥」→「创建新密钥」，选 JSON，再点「创建」，文件会自动下载\n复制服务账号邮箱，下一步要用；它以 `.gserviceaccount.com` 结尾",
-    "en": "Click the service account's email, then open the “Keys” tab\nClick “Add key” → “Create new key”, choose JSON, then click “Create”. The file downloads automatically\nCopy the service account email for the next step; it ends with `.gserviceaccount.com`"
+    "zh-CN": "点击刚创建的服务账号进入详情页，切换至「密钥」标签页\n点击「添加密钥」→「创建新密钥」，密钥类型选择 `JSON` 后点击「创建」，浏览器将自动下载 `.json` 密钥文件\n复制该服务账号的邮箱地址（以 `.gserviceaccount.com` 结尾），供下一步授权使用",
+    "en": "Click the newly created service account and open the “Keys” tab\nSelect “Add key” → “Create new key”, choose `JSON`, and click “Create” to download the `.json` key file\nCopy the service account email address (ending in `.gserviceaccount.com`) for the next step"
   },
   "guidePage.google.s4.note": {
-    "zh-CN": "这个文件只能下载一次，下载后存好。新密钥可能要等一分钟才能用",
-    "en": "This file can be downloaded only once, so keep it safe. A new key can take about a minute to start working."
+    "zh-CN": "该 JSON 私钥文件仅在创建时下载一次，请妥善保管；新生成的密钥通常在 1 分钟左右生效。",
+    "en": "This JSON private key file is only downloaded once upon creation — store it securely. Newly issued keys may take up to a minute to activate."
   },
-  "guidePage.google.s5.title": { "zh-CN": "邀请服务账号并授权", "en": "Invite the service account and grant permissions" },
+  "guidePage.google.s5.title": { "zh-CN": "在 Play Console 邀请服务账号并授权", "en": "Invite the service account in Play Console" },
   "guidePage.google.s5.body": {
-    "zh-CN": "点「邀请新用户」，粘贴刚才复制的邮箱\n在「账号权限」里勾选下面 4 项，再点「邀请用户」",
-    "en": "Click “Invite new users” and paste the email you copied\nUnder “Account permissions”, tick the 4 items below, then click “Invite user”"
+    "zh-CN": "进入 Play Console「用户和权限」，点击「邀请新用户」，粘贴上一步复制的服务账号邮箱\n切换至「账号权限」标签，勾选以下 4 项权限后点击「邀请用户」并确认发送邀请",
+    "en": "In Play Console “Users and permissions”, click “Invite new users” and paste the service account email\nUnder the “Account permissions” tab, enable the 4 permissions below and click “Invite user”"
   },
   "guidePage.google.perm1": {
     "zh-CN": "查看应用信息和批量下载报告（只读）",
@@ -1511,112 +1511,112 @@ export const dictionary = {
     "en": "Release to production, exclude devices, and use Play App Signing"
   },
   "guidePage.google.s5.aside": {
-    "zh-CN": "只想授权部分应用时改用「应用权限」：把第一项换成「查看应用信息（只读）」，其余 3 项不变。以后新建的应用要再手动添加",
-    "en": "To authorize only some apps, use “App permissions” instead: replace the first item with “View app information (read-only)” and keep the other three. You'll need to add each new app by hand."
+    "zh-CN": "如需仅对指定应用授权，可改在「应用权限」中添加目标应用：将第 1 项替换为应用级的「查看应用信息（只读）」，其余 3 项保持一致（后续新建应用需手动补充授权）。",
+    "en": "To restrict access to specific apps, assign them under “App permissions” instead: use “View app information (read-only)” for the first item and keep the other three permissions enabled."
   },
   "guidePage.google.s5.note": {
-    "zh-CN": "授权不一定马上生效。Google 没有公布时长，开发者反馈通常在 24 小时内，也可能超过 36 小时",
-    "en": "Permissions may not apply right away. Google doesn't publish a timeline; developers report it usually takes under 24 hours but can exceed 36."
+    "zh-CN": "Google Play 权限变更并非全部实时生效，部分账号可能需要数分钟至 24 小时完成权限同步。",
+    "en": "Google Play permission changes may take anywhere from a few minutes up to 24 hours to fully propagate."
   },
-  "guidePage.google.done.title": { "zh-CN": "导入 JSON 文件", "en": "Import the JSON file" },
+  "guidePage.google.done.title": { "zh-CN": "导入 JSON 密钥文件", "en": "Import the JSON key file" },
   "guidePage.google.done.body": {
-    "zh-CN": "回到绑定页，点「Service Account JSON」，选中刚才下载的文件\nReleasy 会先验证密钥，Google 拒绝的密钥不会保存\n读不到应用时账号仍会连接，绑定页的 Google Play 卡片会显示原因。授权可能还没生效，稍后点「刷新商店应用」",
-    "en": "Back on the binding page, click “Service Account JSON” and pick the file you downloaded\nReleasy verifies the key first and won't save a key Google rejects\nIf no apps load, the account still connects and the Google Play card on the binding page shows why. Permissions may not have applied yet, so click “Refresh store apps” later"
+    "zh-CN": "返回应用绑定页，点击「Service Account JSON」并选择刚下载的 `.json` 文件\nReleasy 会在保存前校验密钥有效性，鉴权失败的密钥不会被写入本地凭据库\n若账号已连接但暂未列出应用，可能是 Play Console 权限仍在同步中，可稍后点击右上角「刷新商店应用」",
+    "en": "Return to the pairing page, click “Service Account JSON”, and select the downloaded `.json` key file\nReleasy validates authentication before saving and rejects invalid keys automatically\nIf no apps appear immediately after connecting, Play Console permissions may still be propagating — click “Refresh store apps” later"
   },
-  "guidePage.ready": { "zh-CN": "回到绑定页", "en": "Back to binding" },
+  "guidePage.ready": { "zh-CN": "返回应用绑定页", "en": "Back to app pairing" },
   "guidePage.secureNote": {
-    "zh-CN": "凭据只保存在这台电脑，由系统加密，只用于直连 Apple 和 Google 的官方接口，不会上传到 Releasy 服务器",
-    "en": "Credentials stay on this computer, encrypted by the system. They're used only to call Apple and Google directly and are never uploaded to Releasy servers."
+    "zh-CN": "所有私钥均通过操作系统钥匙串在本地加密存储，仅由本机直连 Apple / Google 官方 API，绝不经过任何第三方服务器。",
+    "en": "All private keys are encrypted locally via your OS keychain and used exclusively to call official Apple and Google APIs directly from your machine."
   },
-  "guidePage.shot.apple1": { "zh-CN": "在「团队密钥」页新建「App 管理」密钥", "en": "Create an “App Manager” key under “Team Keys”" },
-  "guidePage.shot.apple2": { "zh-CN": "新密钥这一行的下载按钮", "en": "The download button on the new key's row" },
-  "guidePage.shot.apple3": { "zh-CN": "页面上方的 Issuer ID 和列表里的密钥 ID", "en": "The Issuer ID near the top and the Key ID in the list" },
-  "guidePage.shot.google1": { "zh-CN": "在 API 页面点「启用」", "en": "Click “Enable” on the API page" },
-  "guidePage.shot.google2": { "zh-CN": "创建服务账号", "en": "Create the service account" },
-  "guidePage.shot.google3": { "zh-CN": "「密钥」标签页：添加密钥 → JSON", "en": "The “Keys” tab: Add key → JSON" },
-  "guidePage.shot.google4": { "zh-CN": "邀请服务账号并勾选账号权限", "en": "Invite the service account and tick account permissions" },
-  "guidePage.faqTitle": { "zh-CN": "遇到问题", "en": "Troubleshooting" },
+  "guidePage.shot.apple1": { "zh-CN": "在「团队密钥」标签下创建「App 管理」密钥", "en": "Create an “App Manager” key under “Team Keys”" },
+  "guidePage.shot.apple2": { "zh-CN": "下载新创建密钥的 .p8 私钥文件", "en": "Download the .p8 private key on the new key's row" },
+  "guidePage.shot.apple3": { "zh-CN": "拷贝页面上方的 Issuer ID 与列表中的密钥 ID", "en": "Copy the Issuer ID above the table and Key ID in the list" },
+  "guidePage.shot.google1": { "zh-CN": "启用 Google Play 相关 API", "en": "Enable the required Google Play APIs" },
+  "guidePage.shot.google2": { "zh-CN": "创建 Google Cloud 服务账号", "en": "Create the Google Cloud service account" },
+  "guidePage.shot.google3": { "zh-CN": "在服务账号「密钥」标签页创建 JSON 密钥", "en": "Create a JSON key under the service account “Keys” tab" },
+  "guidePage.shot.google4": { "zh-CN": "在 Play Console 邀请服务账号并勾选权限", "en": "Invite the service account and grant permissions in Play Console" },
+  "guidePage.faqTitle": { "zh-CN": "常见问题排查", "en": "Troubleshooting" },
   "guidePage.apple.faq1.q": {
-    "zh-CN": "看不到「团队密钥」或生成按钮",
-    "en": "Can't see “Team Keys” or the generate button"
+    "zh-CN": "看不到「团队密钥」标签或新建密钥按钮",
+    "en": "“Team Keys” tab or key creation button is missing"
   },
   "guidePage.apple.faq1.a": {
-    "zh-CN": "生成团队密钥需要账户持有人或「管理」职能\n首次使用要账户持有人请求访问，Apple 批准后才能生成\nApple Developer Enterprise Program 账号不支持团队密钥",
-    "en": "Generating team keys requires the Account Holder or Admin role\nOn first use, the Account Holder must request access and wait for Apple's approval\nApple Developer Enterprise Program accounts don't support team keys"
+    "zh-CN": "请确认当前登录账号具备账户持有人（Account Holder）或「管理」（Admin）职能\n若团队首次使用 App Store Connect API，需先由账户持有人在「集成」页点击「请求访问权限」并完成协议确认\nApple Developer Enterprise Program（企业内部发版计划）不支持 App Store Connect 团队密钥",
+    "en": "Verify that your signed-in account holds the Account Holder or Admin role\nIf your team has never used the App Store Connect API, the Account Holder must first click “Request Access” under “Integrations”\nApple Developer Enterprise Program accounts do not support App Store Connect team keys"
   },
-  "guidePage.apple.faq2.q": { "zh-CN": "绑定时提示 401", "en": "Binding fails with a 401 error" },
+  "guidePage.apple.faq2.q": { "zh-CN": "绑定时返回 401 鉴权失败", "en": "401 Unauthorized when binding" },
   "guidePage.apple.faq2.a": {
-    "zh-CN": "检查 Issuer ID 和 Key ID 有没有填错\n检查 .p8 文件和 Key ID 是不是同一把密钥\n检查电脑时间是否准确\n检查是不是用了个人密钥，文件名以 `ApiKey_` 开头的要换成团队密钥",
-    "en": "Check the Issuer ID and Key ID for typos\nCheck that the .p8 file belongs to that Key ID\nCheck that your computer's clock is correct\nCheck you're not using an individual key: a file starting with `ApiKey_` must be replaced with a team key"
+    "zh-CN": "核对 Issuer ID 与密钥 ID 是否存在首尾缺漏，且所导入的 `.p8` 文件与该密钥 ID 相匹配\n确认下载文件名为 `AuthKey_` 开头（团队密钥）；若以 `ApiKey_` 开头，说明误在「个人密钥」标签下创建，请切回「团队密钥」重新生成\n检查本机系统时间与标准时间偏差是否过大（JWT 签名校验对时钟偏移敏感）",
+    "en": "Confirm that the Issuer ID and Key ID have no typos and match the imported `.p8` file\nVerify that the key was created under “Team Keys” (filenames start with `AuthKey_`); files starting with `ApiKey_` come from “Individual Keys” and must be replaced with a team key\nCheck that your system clock is synchronized (ES256 JWT authentication rejects skewed timestamps)"
   },
-  "guidePage.apple.faq3.q": { "zh-CN": "绑定时提示 403", "en": "Binding fails with a 403 error" },
+  "guidePage.apple.faq3.q": { "zh-CN": "绑定时返回 403 权限不足", "en": "403 Forbidden when binding" },
   "guidePage.apple.faq3.a": {
-    "zh-CN": "错误里有 agreement：有协议待签署，账户持有人到 App Store Connect 的「协议、税务和银行业务」处理\n其他情况：密钥可能已撤销或职能不够，重新生成一把「App 管理」密钥",
-    "en": "If the error mentions an agreement, the Account Holder needs to sign it under “Agreements, Tax, and Banking” in App Store Connect\nOtherwise the key may be revoked or its role too low. Generate a new “App Manager” key"
+    "zh-CN": "若错误信息包含 `agreement`：说明账号存在待签署的开发者协议或税务更新，请由账户持有人前往 App Store Connect「协议、税务和银行业务」完成确认\n其他 403 错误：通常因密钥已被撤销，或创建时所选访问权限低于「App 管理」，请重新创建一个「App 管理」权限的团队密钥",
+    "en": "If the error mentions `agreement`, the Account Holder must accept pending agreements under “Agreements, Tax, and Banking” in App Store Connect\nOtherwise, the key may have been revoked or created with a role below “App Manager” — generate a new “App Manager” team key"
   },
-  "guidePage.apple.faq4.q": { "zh-CN": "提示 .p8 不合法或内容损坏", "en": "The .p8 is reported as invalid or damaged" },
+  "guidePage.apple.faq4.q": { "zh-CN": "提示 .p8 私钥格式无效或内容损坏", "en": "Invalid or corrupted .p8 private key error" },
   "guidePage.apple.faq4.a": {
-    "zh-CN": "通常是粘贴不完整，内容要包含 BEGIN 和 END 两行\n也可以清空输入框，点绑定按钮后直接选文件",
-    "en": "It's usually an incomplete paste: include both the BEGIN and END lines\nYou can also clear the box and pick the file after clicking the bind button"
+    "zh-CN": "若采用文本粘贴，请确保完整包含首尾的 `-----BEGIN PRIVATE KEY-----` 与 `-----END PRIVATE KEY-----` 标记行\n也可清空私钥文本框，点击绑定按钮后直接通过系统文件对话框选择 `.p8` 原文件导入",
+    "en": "When pasting key text, include the full content with both `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines\nAlternatively, clear the text area and select the original `.p8` file directly via the file picker"
   },
-  "guidePage.apple.faq5.q": { "zh-CN": "绑定成功但没有应用", "en": "Bound successfully, but no apps appear" },
+  "guidePage.apple.faq5.q": { "zh-CN": "账号连接成功，但未读取到任何应用", "en": "Connected successfully, but no apps appear" },
   "guidePage.apple.faq5.a": {
-    "zh-CN": "账号下还没有 App 记录。在 App Store Connect 创建 App 后，回来点「刷新商店应用」",
-    "en": "The account has no app records yet. Create the app in App Store Connect, then click “Refresh store apps”"
+    "zh-CN": "当前开发者团队下尚未创建 App Store 应用记录。请先在 App Store Connect 新建 App，随后回到绑定页点击「刷新商店应用」",
+    "en": "No app records exist under this developer team yet. Create the app in App Store Connect first, then click “Refresh store apps”"
   },
-  "guidePage.apple.faq6.q": { "zh-CN": ".p8 文件丢了", "en": "Lost the .p8 file" },
+  "guidePage.apple.faq6.q": { "zh-CN": "遗失了已下载的 .p8 私钥文件", "en": "Lost a previously downloaded .p8 file" },
   "guidePage.apple.faq6.a": {
-    "zh-CN": "文件不能重新下载。在「团队密钥」页撤销旧密钥，再生成一把新的\n到「账号与设置」，点 App Store 账号旁的「更换密钥」，填写原来的 Issuer ID、新的 Key ID 和 .p8\n已绑定的应用会自动改用新密钥，不用解绑",
-    "en": "It can't be downloaded again. Revoke the old key under “Team Keys” and generate a new one\nIn “Accounts & Settings”, click “Replace key” next to your App Store account, then enter your existing Issuer ID with the new Key ID and .p8\nYour bound apps switch to the new key automatically, so there's no need to unbind them"
+    "zh-CN": "Apple 不支持重新下载历史 `.p8` 文件。请在 App Store Connect「团队密钥」页撤销旧密钥并重新生成一个密钥\n打开 Releasy「账号与设置」，点击对应 App Store 账号旁的「更换密钥」，填入原 Issuer ID 以及新的密钥 ID 与 `.p8` 文件\n已绑定的应用会自动平滑切换至新密钥，无需解除或重新配对",
+    "en": "Apple does not allow re-downloading existing `.p8` files. Revoke the old key under “Team Keys” and create a new one\nIn Releasy “Accounts & Settings”, click “Replace key” next to your App Store account and enter your existing Issuer ID with the new Key ID and `.p8`\nExisting app bindings migrate to the new key automatically without unbinding"
   },
-  "guidePage.google.faq1.q": { "zh-CN": "创建 JSON 密钥时被拒绝", "en": "Creating the JSON key is blocked" },
+  "guidePage.google.faq1.q": { "zh-CN": "创建 JSON 密钥时被组织策略拦截", "en": "Organization policy blocks creating a JSON key" },
   "guidePage.google.faq1.a": {
-    "zh-CN": "Google Cloud 组织开启了 `iam.disableServiceAccountKeyCreation` 策略；2024 年 5 月 3 日之后创建的组织默认开启\n可以请组织策略管理员在这个项目上关闭它\n也可以换一个不属于该组织的 Google 账号新建项目，是否符合公司合规要求需要你们自行判断",
-    "en": "Your Google Cloud organization enforces `iam.disableServiceAccountKeyCreation`, which is on by default for organizations created on or after May 3, 2024\nAsk an organization policy admin to turn it off for this project\nOr create the project with a Google account outside the organization, if your company's compliance rules allow it"
+    "zh-CN": "2024 年 5 月后新建的 Google Cloud 组织默认启用了 `iam.disableServiceAccountKeyCreation` 安全策略\n可联系组织管理员在当前 Cloud 项目级别豁免该策略，或在符合团队安全规范的前提下使用非受限项目创建服务账号",
+    "en": "Google Cloud organizations created after May 2024 enable `iam.disableServiceAccountKeyCreation` by default\nAsk your Google Cloud Organization Policy Administrator to exempt this project, or use a project outside the restricted organization policy in accordance with your security guidelines"
   },
-  "guidePage.google.faq2.q": { "zh-CN": "绑定后应用列表是空的", "en": "The app list is empty after binding" },
+  "guidePage.google.faq2.q": { "zh-CN": "导入成功后未显示 Google Play 应用列表", "en": "App list is empty after importing the JSON key" },
   "guidePage.google.faq2.a": {
-    "zh-CN": "绑定页的 Google Play 卡片会显示具体原因，处理后点「刷新商店应用」\n提示还没读到应用：确认邀请的是 `.gserviceaccount.com` 邮箱，并勾选了第 5 步的权限；授权可能还没生效，稍后再刷新\n提示 Reporting API 或 Android Developer API 未启用：回到第 2 步启用，几分钟后再刷新",
-    "en": "The Google Play card on the binding page shows the exact reason. Fix it, then click “Refresh store apps”\nIf no apps are visible yet, check that you invited the `.gserviceaccount.com` email and ticked the permissions in step 5. Permissions may not have applied yet, so refresh again later\nIf the Reporting API or Android Developer API isn't enabled, enable it in step 2 and refresh a few minutes later"
+    "zh-CN": "请查看绑定页 Google Play 提示卡上的具体诊断原因，修正后点击右上角「刷新商店应用」\n若提示暂未读到应用：请核对 Play Console 中受邀邮箱是否为 `.gserviceaccount.com` 服务账号邮箱，且第 5 步的 4 项权限已勾选（新授权可能尚在同步中）\n若提示 API 未启用：请返回第 2 步确认两项 Google Play API 均已在同一 Cloud 项目内启用",
+    "en": "Check the diagnostic banner on the Google Play section of the pairing page, resolve the issue, and click “Refresh store apps”\nIf no apps are returned yet, verify that the invited address ends with `.gserviceaccount.com` and holds all 4 permissions from Step 5 (new grants may still be propagating)\nIf an API disabled message appears, ensure both APIs in Step 2 are enabled on the exact Cloud project that owns the service account"
   },
   "guidePage.google.faq3.q": {
-    "zh-CN": "进入应用时提示 API has not been used in project",
-    "en": "Opening an app shows “API has not been used in project”"
+    "zh-CN": "提示 API has not been used in project or it is disabled",
+    "en": "Error: “API has not been used in project or it is disabled”"
   },
   "guidePage.google.faq3.a": {
-    "zh-CN": "有一个 API 没启用。回到第 2 步确认两个都已启用，几分钟后重试",
-    "en": "One of the APIs isn't enabled. Check both in step 2, then try again a few minutes later"
+    "zh-CN": "服务账号所属的 Google Cloud 项目尚未开启全部两项必需接口。请返回第 2 步核对并启用，等待数分钟生效后重试",
+    "en": "One of the two required APIs is not enabled in the service account's Google Cloud project. Enable both in Step 2 and retry after a few minutes"
   },
   "guidePage.google.faq4.q": {
-    "zh-CN": "同步内容时提示 The caller does not have permission",
-    "en": "Syncing shows “The caller does not have permission”"
+    "zh-CN": "同步或提交时提示 The caller does not have permission",
+    "en": "Error: “The caller does not have permission”"
   },
   "guidePage.google.faq4.a": {
-    "zh-CN": "服务账号缺少权限。在 Play Console 的「用户和权限」确认第 5 步的 4 项都已勾选；改完可能要等一段时间才生效",
-    "en": "The service account is missing a permission. Check all 4 items from step 5 under “Users and permissions” in Play Console. Changes may take a while to apply"
+    "zh-CN": "服务账号在 Play Console 中缺少对应权限。请前往 Play Console「用户和权限」核对第 5 步列出的 4 项权限是否均已授予该服务账号",
+    "en": "The service account lacks required permissions in Play Console. Check “Users and permissions” in Play Console and confirm all 4 permissions from Step 5 are granted"
   },
   "guidePage.google.faq5.q": {
-    "zh-CN": "提示 Package not found，或只能创建草稿",
-    "en": "“Package not found”, or only drafts can be created"
+    "zh-CN": "提示 Package not found，或仅允许保存为草稿",
+    "en": "Error: “Package not found”, or releases can only be saved as drafts"
   },
   "guidePage.google.faq5.a": {
-    "zh-CN": "应用还没完成首次发布。Google 要求首次上传和首次发布在 Play Console 手动完成，之后才能通过 API 操作",
-    "en": "The app hasn't had its first release. Google requires the first upload and release to be done by hand in Play Console before the API can manage them"
+    "zh-CN": "该应用尚未在 Play Console 完成首次上架初始化。受 Google 官方接口限制，全新应用的首次建包与首发提审须在 Play Console 网页端手动完成，后续版本即可全程通过 API 管理",
+    "en": "The app has not completed its initial setup on Google Play. Google requires the very first upload and initial submission of a new app to be completed in the Play Console web UI before API releases are unlocked"
   },
-  "guidePage.google.faq6.q": { "zh-CN": "选择文件后提示缺少字段", "en": "Picking the file reports missing fields" },
+  "guidePage.google.faq6.q": { "zh-CN": "导入 JSON 文件时提示缺少必要字段", "en": "Missing required fields when importing JSON" },
   "guidePage.google.faq6.a": {
-    "zh-CN": "选错了文件。要用服务账号「密钥」标签页下载的 JSON，OAuth 客户端的 JSON 不能用",
-    "en": "That's the wrong file. Use the JSON from the service account's “Keys” tab; an OAuth client JSON won't work"
+    "zh-CN": "导入的文件不是服务账号私钥（例如误选了 OAuth 2.0 客户端 ID 凭据文件）。请确认文件下载自服务账号详情页的「密钥」标签（包含 `type: \"service_account\"` 与 `private_key` 字段）",
+    "en": "The selected file is not a Service Account key (for example, an OAuth 2.0 Client ID JSON was chosen instead). Download the JSON key from the service account's “Keys” tab containing `type: \"service_account\"` and `private_key`"
   },
-  "guidePage.google.faq7.q": { "zh-CN": "授权或读取应用时超时", "en": "Authorization or the app search times out" },
+  "guidePage.google.faq7.q": { "zh-CN": "Google 鉴权或应用列表读取连接超时", "en": "Connection timeout during Google auth or app loading" },
   "guidePage.google.faq7.a": {
-    "zh-CN": "Releasy 连不上 googleapis.com。在中国大陆需要开启全局或 TUN 模式的代理",
-    "en": "Releasy can't reach googleapis.com. If your network blocks it, use a global or TUN-mode proxy"
+    "zh-CN": "本机无法直连 `*.googleapis.com`。若处于受限网络环境（如中国大陆），请开启系统级全局代理或 TUN 模式后再试",
+    "en": "Your machine could not reach `*.googleapis.com`. If your network restricts Google services, enable a system-wide or TUN-mode proxy and retry"
   },
-  "guidePage.google.faq8.q": { "zh-CN": "绑定时提示 Google 拒绝了密钥", "en": "Binding says Google rejected the key" },
+  "guidePage.google.faq8.q": { "zh-CN": "绑定时提示 Google 拒绝了该服务账号密钥", "en": "Google rejected the service account key during binding" },
   "guidePage.google.faq8.a": {
-    "zh-CN": "这把密钥没有保存，处理后重新选择文件\n在服务账号的「密钥」标签页确认密钥没有被删除或停用\n检查电脑时间是否准确\n刚创建的密钥可能要等一两分钟才能用，稍后再试",
-    "en": "The key wasn't saved. Fix the cause, then pick the file again\nCheck the service account's “Keys” tab to confirm the key hasn't been deleted or disabled\nCheck that your computer's clock is correct\nA new key can take a minute or two to start working, so try again shortly"
+    "zh-CN": "请前往 Google Cloud 服务账号「密钥」标签页，确认该密钥未被撤销或禁用\n校准本机系统时间（OAuth JWT 换取令牌要求系统时钟准确）\n若密钥刚创建不足 1 分钟，请稍候片刻再重新导入",
+    "en": "Confirm in the Google Cloud service account “Keys” tab that the key is active and has not been deleted or disabled\nVerify that your computer's system clock is accurate\nIf the key was created just seconds ago, wait a minute and import it again"
   },
   "uc.gpRolloutLabel": {
     "zh-CN": "分阶段发布比例",
