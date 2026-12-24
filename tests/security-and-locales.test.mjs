@@ -11,6 +11,7 @@ import {
   authorizeFilePath,
   resetAuthorizedFilePathsForTests
 } from "../electron/ipc/security.js";
+import { getAiTranslationConfig, saveAiTranslationConfig } from "../electron/services/aiConfig.js";
 import { upsertAccount, persistAccountWithSecrets } from "../electron/services/accounts.js";
 import { AccountResolutionError, resolveAccountId } from "../electron/services/appCache.js";
 import { parseAppleP8, parseGoogleServiceAccount } from "../electron/services/credentials.js";
@@ -248,6 +249,49 @@ test("persistAccountWithSecrets preserves existing working credentials when re-i
       /disk full/
     );
     assert.equal(await readSecret("google", "service-account", { accountId: "g_brandnew" }), null);
+  } finally {
+    setSafeStorageForTests(null);
+    if (prevEnv === undefined) delete process.env.RELEASY_USER_DATA_DIR;
+    else process.env.RELEASY_USER_DATA_DIR = prevEnv;
+    await fs.rm(tempUserData, { recursive: true, force: true });
+  }
+});
+
+test("getAiTranslationConfig reads masked key status from summary without triggering keychain decryption", async () => {
+  const tempUserData = await fs.mkdtemp(path.join(os.tmpdir(), "releasy-test-lazy-keychain-"));
+  const prevEnv = process.env.RELEASY_USER_DATA_DIR;
+  process.env.RELEASY_USER_DATA_DIR = tempUserData;
+  let decryptCalls = 0;
+  const spyStorage = {
+    isEncryptionAvailable: () => true,
+    getSelectedStorageBackend: () => "keychain",
+    encryptString: (s) => Buffer.from(`enc:${s}`, "utf8"),
+    decryptString: (b) => {
+      decryptCalls += 1;
+      return b.toString("utf8").replace(/^enc:/, "");
+    }
+  };
+  setSafeStorageForTests(spyStorage);
+  try {
+    // 1. Fresh install: reading AI config must NOT decrypt anything
+    const initial = await getAiTranslationConfig();
+    assert.equal(initial.hasApiKey, false);
+    assert.equal(decryptCalls, 0);
+
+    // 2. Save an AI key (encrypts once)
+    const saved = await saveAiTranslationConfig({
+      baseUrl: "https://api.openai.com/v1",
+      model: "gpt-4o-mini",
+      apiKey: "sk-proj-1234567890abcdef"
+    });
+    assert.equal(saved.ok, true);
+    assert.equal(decryptCalls, 0);
+
+    // 3. Opening Settings / reading AI config after saving reads summary masks WITHOUT calling decryptString!
+    const loaded = await getAiTranslationConfig({ baseUrl: "https://api.openai.com/v1" });
+    assert.equal(loaded.hasApiKey, true);
+    assert.equal(loaded.apiKeyPreview, "sk-p••••cdef");
+    assert.equal(decryptCalls, 0);
   } finally {
     setSafeStorageForTests(null);
     if (prevEnv === undefined) delete process.env.RELEASY_USER_DATA_DIR;

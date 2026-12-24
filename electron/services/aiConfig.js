@@ -2,9 +2,9 @@ import { readJson, writeJson } from "./storage.js";
 import { msg } from "./uiLanguage.js";
 import {
   deleteSecret,
-  getEncryptionBackend,
-  isStrongEncryptionAvailable,
+  getPassiveEncryptionStatus,
   readSecret,
+  readSecretSummary,
   saveSecret
 } from "./vault.js";
 
@@ -129,7 +129,18 @@ export async function readAiTranslationRuntime(override = {}) {
   return { baseUrl, model, apiKey, configured, translateErrors: stored.translateErrors };
 }
 
-/** 返回渲染层可安全展示的脱敏配置；支持传入 baseUrl 以查询对应服务商域名下是否已保存专属密钥。 */
+function buildMasksByOrigin(keysByOrigin) {
+  /** @type {Record<string, string>} */
+  const masks = {};
+  for (const [orig, rawKey] of Object.entries(keysByOrigin || {})) {
+    if (typeof rawKey === "string" && rawKey.trim()) {
+      masks[orig] = maskApiKey(rawKey);
+    }
+  }
+  return masks;
+}
+
+/** 返回渲染层可安全展示的脱敏配置；优先从凭据摘要读取脱敏掩码，未实际翻译前不触发系统钥匙串解密。 */
 export async function getAiTranslationConfig(payload = {}) {
   const stored = await readStoredMeta();
   let targetBaseUrl = stored.baseUrl;
@@ -141,17 +152,30 @@ export async function getAiTranslationConfig(payload = {}) {
     }
   }
   const origin = baseUrlOrigin(targetBaseUrl);
-  const keysByOrigin = await readKeysByOrigin(stored.baseUrl, payload.storage);
-  const apiKey = origin && typeof keysByOrigin[origin] === "string" ? keysByOrigin[origin].trim() : "";
-  const configured = Boolean(targetBaseUrl && stored.model && (apiKey || isLoopbackBaseUrl(targetBaseUrl)));
+  let apiKeyPreview = "";
+  const summaryEntry = await readSecretSummary(AI_VAULT_STORE, AI_VAULT_KEY);
+  if (summaryEntry) {
+    const masks = summaryEntry.summary?.masksByOrigin;
+    if (masks && typeof masks === "object") {
+      apiKeyPreview = origin && typeof masks[origin] === "string" ? masks[origin] : "";
+    } else {
+      // 仅旧版无 masksByOrigin 摘要的记录回退一次解密读取
+      const keysByOrigin = await readKeysByOrigin(stored.baseUrl, payload.storage);
+      const apiKey = origin && typeof keysByOrigin[origin] === "string" ? keysByOrigin[origin].trim() : "";
+      apiKeyPreview = maskApiKey(apiKey);
+    }
+  }
+  const hasApiKey = Boolean(apiKeyPreview);
+  const configured = Boolean(targetBaseUrl && stored.model && (hasApiKey || isLoopbackBaseUrl(targetBaseUrl)));
+  const enc = getPassiveEncryptionStatus(payload.storage);
   return {
     baseUrl: targetBaseUrl,
     model: stored.model,
-    hasApiKey: Boolean(apiKey),
-    apiKeyPreview: maskApiKey(apiKey),
+    hasApiKey,
+    apiKeyPreview,
     configured,
-    encryptionAvailable: isStrongEncryptionAvailable(payload.storage),
-    encryptionBackend: getEncryptionBackend(payload.storage),
+    encryptionAvailable: enc.available,
+    encryptionBackend: enc.backend,
     translateErrors: stored.translateErrors
   };
 }
@@ -191,11 +215,16 @@ export async function saveAiTranslationConfig(payload = {}) {
       await deleteSecret(AI_VAULT_STORE, AI_VAULT_KEY);
     } else {
       try {
+        const masksByOrigin = buildMasksByOrigin(keysByOrigin);
         await saveSecret(
           AI_VAULT_STORE,
           AI_VAULT_KEY,
           { keysByOrigin },
-          { label: "AI Translation API Keys", detail: `${Object.keys(keysByOrigin).length} provider(s)` },
+          {
+            label: "AI Translation API Keys",
+            detail: `${Object.keys(keysByOrigin).length} provider(s)`,
+            masksByOrigin
+          },
           { storage: payload.storage }
         );
       } catch (err) {
@@ -206,11 +235,16 @@ export async function saveAiTranslationConfig(payload = {}) {
     const nextKey = payload.apiKey.trim();
     if (origin) keysByOrigin[origin] = nextKey;
     try {
+      const masksByOrigin = buildMasksByOrigin(keysByOrigin);
       await saveSecret(
         AI_VAULT_STORE,
         AI_VAULT_KEY,
         { keysByOrigin },
-        { label: "AI Translation API Keys", detail: `${origin}: ${maskApiKey(nextKey)}` },
+        {
+          label: "AI Translation API Keys",
+          detail: `${origin}: ${maskApiKey(nextKey)}`,
+          masksByOrigin
+        },
         { storage: payload.storage }
       );
     } catch (err) {

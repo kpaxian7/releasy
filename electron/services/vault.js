@@ -54,8 +54,38 @@ export function isStrongEncryptionAvailable(customStorage) {
   return true;
 }
 
+/**
+ * 被动检查加密后端可用性（不触发操作系统钥匙串弹窗）：
+ * macOS 上调用 `safeStorage.isEncryptionAvailable()` 会立刻访问/创建钥匙串条目并在二进制变更时弹出密码框；
+ * 启动与设置页只读展示使用本函数，仅在真正加密写入或解密已有凭据（encryptValue / decryptValue）时才触碰钥匙串。
+ */
+export function getPassiveEncryptionStatus(customStorage = undefined) {
+  if (customStorage) {
+    return {
+      available: isStrongEncryptionAvailable(customStorage),
+      backend: getEncryptionBackend(customStorage)
+    };
+  }
+  const storage = resolveSafeStorage();
+  if (!storage) {
+    return { available: false, backend: "unavailable" };
+  }
+  if (process.platform === "darwin") {
+    return { available: true, backend: "keychain" };
+  }
+  if (process.platform === "win32") {
+    return { available: true, backend: "dpapi" };
+  }
+  const backend = getEncryptionBackend(storage);
+  return {
+    available: backend !== "basic_text" && backend !== "unknown",
+    backend
+  };
+}
+
 function assertStrongEncryption(customStorage) {
-  const backend = getEncryptionBackend(customStorage);
+  const storage = resolveSafeStorage(customStorage);
+  const backend = getEncryptionBackend(storage);
   if (backend === "basic_text") {
     throw new Error(
       msg(
@@ -64,7 +94,20 @@ function assertStrongEncryption(customStorage) {
       )
     );
   }
-  if (!isStrongEncryptionAvailable(customStorage)) {
+  // Electron 45+ 已弃用同步 isEncryptionAvailable()：真实运行时内直接校验加解密方法存在并交由底层调用把关，
+  // 既避免弃用警告，也保证仅在实际读写凭据时才触发系统钥匙串访问。
+  if (!customStorage && !testSafeStorageOverride && storage && typeof storage.isAsyncEncryptionAvailable === "function") {
+    if (typeof storage.encryptString !== "function" || typeof storage.decryptString !== "function") {
+      throw new Error(
+        msg(
+          "当前系统未启用 Electron safeStorage 强加密，无法安全保存或读取敏感凭据。",
+          "OS keychain encryption (Electron safeStorage) is unavailable; cannot securely store or read credentials."
+        )
+      );
+    }
+    return;
+  }
+  if (!isStrongEncryptionAvailable(storage)) {
     throw new Error(
       msg(
         "当前系统未启用 Electron safeStorage 强加密，无法安全保存或读取敏感凭据。",
@@ -131,6 +174,19 @@ export async function readSecret(store, key, options = {}) {
   const record = secrets[buildVaultKey(store, key, accountId)];
   if (!record) return null;
   return { ...record, value: decryptValue(record.cipherText, options.storage) };
+}
+
+/** 仅读取未加密的摘要元信息（如脱敏预览），不解密 cipherText、不访问系统钥匙串。 */
+export async function readSecretSummary(store, key, options = {}) {
+  const accountId = options.accountId || "";
+  const secrets = await readJson(VAULT_FILE, {});
+  const record = secrets[buildVaultKey(store, key, accountId)];
+  if (!record || typeof record !== "object") return null;
+  return {
+    summary: record.summary,
+    updatedAt: record.updatedAt,
+    accountId: record.accountId || accountId
+  };
 }
 
 export async function deleteSecret(store, key, options = {}) {

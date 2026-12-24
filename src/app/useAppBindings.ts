@@ -144,7 +144,7 @@ export function useAppBindings({
       if (appApi) {
         const workspaceInfo = await appApi.getWorkspace();
         setStatusText(
-          workspaceInfo.encryptionAvailable ? t("status.encryptionAvailable") : t("status.encryptionUnavailable")
+          workspaceInfo.encryptionAvailable ? t("status.ready") : t("status.encryptionUnavailable")
         );
         const accountIndex = await refreshAccounts();
         await refreshCredentialSummaries();

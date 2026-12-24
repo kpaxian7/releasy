@@ -5,7 +5,7 @@ import { testAiTranslation, translate } from "../adapters/translation.js";
 import { getAiTranslationConfig, saveAiTranslationConfig } from "../services/aiConfig.js";
 import { readJson, updateJson } from "../services/storage.js";
 import { msg } from "../services/uiLanguage.js";
-import { getEncryptionBackend, isStrongEncryptionAvailable } from "../services/vault.js";
+import { getPassiveEncryptionStatus } from "../services/vault.js";
 import {
   PREFS_FILE,
   applyNativeTheme,
@@ -22,11 +22,14 @@ import {
 } from "./security.js";
 
 export function registerSystemIpc() {
-  handleIpc("workspace:get", () => ({
-    userData: app.getPath("userData"),
-    encryptionAvailable: isStrongEncryptionAvailable(),
-    encryptionBackend: getEncryptionBackend()
-  }));
+  handleIpc("workspace:get", () => {
+    const enc = getPassiveEncryptionStatus();
+    return {
+      userData: app.getPath("userData"),
+      encryptionAvailable: enc.available,
+      encryptionBackend: enc.backend
+    };
+  });
 
   handleIpc(
     "file:select",
