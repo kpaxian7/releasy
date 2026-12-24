@@ -7,10 +7,9 @@
 
 | 文件名 | 内容 |
 | --- | --- |
-| `apple-01-users-access` | 用户和访问 → 集成页(第 1 步) |
-| `apple-03-generate-key` | 生成 API 密钥弹窗:名称 + 「访问」选「App 管理」(第 2 步) |
-| `apple-04-download-p8` | 新密钥这一行的下载按钮(第 3 步) |
-| `apple-02-team-keys` | 团队密钥页:顶部的 Issuer ID 与列表里的 Key ID(第 4 步) |
+| `apple-01-generate-key` | 团队密钥页：点「有效」旁的 `+` 新建「App 管理」密钥（第 1 步） |
+| `apple-02-download-p8` | 新密钥这一行的下载按钮（第 2 步） |
+| `apple-03-copy-ids` | 团队密钥页：上方的 Issuer ID 与列表里的密钥 ID（第 3 步） |
 
 ## Google Play Console
 

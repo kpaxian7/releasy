@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ExternalLink, Info, Lock } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, CircleHelp, ExternalLink, Info, Lock } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import type { StoreKind } from "../types";
 import { dictionary, useI18n, type TranslationKey } from "../i18n";
 
@@ -31,9 +31,10 @@ interface GuideLink {
 }
 
 interface GuideStep {
-  /** i18n 段:guidePage.{store}.{key}.title/.body(可选 .note / .aside) */
+  /** i18n 段:guidePage.{store}.{key}.title/.body(可选 .note / .aside / .branchToggle + .branchTitle + .branchBody) */
   key: string;
   links?: GuideLink[];
+  hasBranch?: boolean;
   hasNote?: boolean;
   /** 展示 Play Console 要勾选的权限清单 */
   permissions?: boolean;
@@ -60,26 +61,21 @@ const SECTIONS: Record<StoreKind, GuideSection[]> = {
         {
           key: "s1",
           links: [ASC_KEYS_LINK],
-          shotId: "apple-01-users-access",
+          hasBranch: true,
+          hasNote: true,
+          shotId: "apple-01-generate-key",
           shotCaption: "guidePage.shot.apple1"
         },
         {
           key: "s2",
-          links: [ASC_KEYS_LINK],
           hasNote: true,
-          shotId: "apple-03-generate-key",
+          shotId: "apple-02-download-p8",
           shotCaption: "guidePage.shot.apple2"
         },
         {
           key: "s3",
-          hasNote: true,
-          shotId: "apple-04-download-p8",
+          shotId: "apple-03-copy-ids",
           shotCaption: "guidePage.shot.apple3"
-        },
-        {
-          key: "s4",
-          shotId: "apple-02-team-keys",
-          shotCaption: "guidePage.shot.apple4"
         }
       ]
     }
@@ -212,6 +208,11 @@ export function ConnectGuidePage(props: ConnectGuidePageProps) {
   const store = props.store;
   const prefix = `guidePage.${store}`;
   const copy = (key: string) => t(`${prefix}.${key}` as TranslationKey);
+  const [openBranches, setOpenBranches] = useState<Record<string, boolean>>({});
+
+  const toggleBranch = (branchKey: string) => {
+    setOpenBranches((prev) => ({ ...prev, [branchKey]: !prev[branchKey] }));
+  };
 
   // 步骤号跨分组连续;最后一步固定是回到 Releasy
   let stepNumber = 0;
@@ -270,9 +271,9 @@ export function ConnectGuidePage(props: ConnectGuidePageProps) {
                   <span className="uc-cg-num">{stepNumber}</span>
                   <div className="uc-cg-body">
                     <h3>{copy(`${step.key}.title`)}</h3>
-                    {step.links ? (
+                    {step.links || step.hasBranch ? (
                       <div className="uc-cg-links">
-                        {step.links.map((link) => (
+                        {(step.links || []).map((link) => (
                           <a
                             className="uc-ghost-button uc-cg-link"
                             key={link.url}
@@ -285,6 +286,26 @@ export function ConnectGuidePage(props: ConnectGuidePageProps) {
                             <ExternalLink size={13} />
                           </a>
                         ))}
+                        {step.hasBranch ? (
+                          <button
+                            type="button"
+                            className={`uc-cg-branch-toggle${openBranches[`${store}:${step.key}`] ? " is-open" : ""}`}
+                            aria-expanded={Boolean(openBranches[`${store}:${step.key}`])}
+                            onClick={() => toggleBranch(`${store}:${step.key}`)}
+                          >
+                            <CircleHelp size={13} aria-hidden="true" />
+                            <span>{renderInline(copy(`${step.key}.branchToggle`))}</span>
+                            <ChevronDown size={13} aria-hidden="true" />
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {step.hasBranch && openBranches[`${store}:${step.key}`] ? (
+                      <div className="uc-cg-branch">
+                        <strong className="uc-cg-branch-title">
+                          {renderInline(copy(`${step.key}.branchTitle`))}
+                        </strong>
+                        <GuideLines text={copy(`${step.key}.branchBody`)} />
                       </div>
                     ) : null}
                     <GuideLines text={copy(`${step.key}.body`)} />

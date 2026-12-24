@@ -1408,8 +1408,8 @@ export const dictionary = {
     "en": "The Account Holder or an Admin"
   },
   "guidePage.apple.time": {
-    "zh-CN": "操作约 3–5 分钟；首次使用要等 Apple 审批，时长未公布",
-    "en": "About 3–5 minutes of work. First-time API access needs Apple's approval, which has no published timeline."
+    "zh-CN": "约 2–3 分钟（若团队从未开通过 API 权限，首次申请需等 Apple 批准）",
+    "en": "About 2–3 minutes (if your team has never enabled API access before, the one-time request needs Apple's approval)"
   },
   "guidePage.apple.result": { "zh-CN": "Issuer ID、Key ID 和 .p8 文件", "en": "Issuer ID, Key ID and a .p8 file" },
   "guidePage.google.who": {
@@ -1431,38 +1431,45 @@ export const dictionary = {
   "guidePage.linkApiReporting": { "zh-CN": "Developer Reporting API", "en": "Developer Reporting API" },
   "guidePage.linkCloudSa": { "zh-CN": "打开服务账号页", "en": "Open Service accounts" },
   "guidePage.linkPlayUsers": { "zh-CN": "打开用户和权限页", "en": "Open Users and permissions" },
-  "guidePage.apple.s1.title": { "zh-CN": "首次使用：请求 API 访问权限", "en": "First time only: request API access" },
-  "guidePage.apple.s1.body": {
-    "zh-CN": "能看到「团队密钥」标签就跳过这一步\n账户持有人打开「用户和访问」→「集成」\n点「请求访问权限」，勾选同意条款，再点「提交」\nApple 批准后才能生成密钥",
-    "en": "Skip this step if you can already see “Team Keys”\nAs the Account Holder, open “Users and Access” → “Integrations”\nClick “Request Access”, agree to the terms, then click “Submit”\nYou can generate keys once Apple approves the request"
+  "guidePage.apple.s1.title": { "zh-CN": "新建团队 API 密钥", "en": "Create a Team API key" },
+  "guidePage.apple.s1.branchToggle": {
+    "zh-CN": "无此按钮 / 看不到「团队密钥」？",
+    "en": "Don't see “+” or “Team Keys”?"
   },
-  "guidePage.apple.s2.title": { "zh-CN": "生成团队密钥", "en": "Generate a team key" },
+  "guidePage.apple.s1.branchTitle": {
+    "zh-CN": "看不到新建按钮或「团队密钥」标签的两种原因",
+    "en": "Why “Team Keys” or the create button may be missing"
+  },
+  "guidePage.apple.s1.branchBody": {
+    "zh-CN": "团队首次使用 API：页面会显示「请求访问权限」提示。请由账户持有人点击「请求访问权限」，勾选同意条款后点「提交」，Apple 批准后即可新建密钥\n当前登录账号权限不足：仅账户持有人或拥有「管理」职能的成员才能看到「团队密钥」并新建密钥（请勿切到「个人密钥」，个人密钥无法用于团队发布）",
+    "en": "First-time API use for this team: the page shows a “Request Access” banner instead. Have the Account Holder click “Request Access”, accept the terms and click “Submit”; once approved, you can create keys\nInsufficient role on your signed-in account: only the Account Holder or an “Admin” user can view “Team Keys” and create keys (do not switch to “Individual Keys”, which cannot publish team apps)"
+  },
+  "guidePage.apple.s1.body": {
+    "zh-CN": "在「用户和访问」→「集成」页，确认左侧选中「App Store Connect API」，右侧处于「团队密钥」标签\n点击列表标题「有效」右侧的蓝色「+」号新建一把密钥（若列表为空、尚未创建过任何密钥，则点击页面中的「生成 API 密钥」按钮）\n「名称」随意填写（例如 Releasy），「访问」选择「App 管理」，点击「生成」",
+    "en": "Under “Users and Access” → “Integrations”, make sure “App Store Connect API” is selected on the left and the “Team Keys” tab is active\nClick the blue “+” button next to the “Active” heading to create a new key (if your team has zero keys so far, click the “Generate API Key” button shown in the empty state instead)\nEnter any name (such as Releasy), set “Access” to “App Manager”, and click “Generate”"
+  },
+  "guidePage.apple.s1.note": {
+    "zh-CN": "「访问」必须选「App 管理」（或「管理」）：更低职能无法同时改信息、传构建和提审，且生成后不可更改。如果你电脑上还存着此前某把「App 管理 / 管理」团队密钥的 .p8 文件，也可以不新建，直接跳到第 3 步复用那把密钥",
+    "en": "Pick “App Manager” (or “Admin”) under “Access”: lower roles cannot edit metadata, upload builds and submit for review, and the role cannot be changed after creation. If you still have the .p8 file from an existing “App Manager” or “Admin” team key, you can skip creating a new one and jump to Step 3."
+  },
+  "guidePage.apple.s2.title": { "zh-CN": "下载 .p8 私钥文件", "en": "Download the .p8 private key" },
   "guidePage.apple.s2.body": {
-    "zh-CN": "在「集成」页打开「团队密钥」\n点「生成 API 密钥」；已有密钥时点「+」\n名称随便填，比如 Releasy\n「访问」选「App 管理」，再点「生成」",
-    "en": "On the “Integrations” page, open “Team Keys”\nClick “Generate API Key”, or “+” if you already have a key\nEnter any name, such as Releasy\nUnder “Access”, pick “App Manager”, then click “Generate”"
+    "zh-CN": "在列表中找到刚生成的密钥，点击该行右侧的「下载 API 密钥」\n下载得到的文件名形如 `AuthKey_2X9R4HXF34.p8`",
+    "en": "On the newly created key's row, click “Download API Key” on the right\nThe downloaded file is named like `AuthKey_2X9R4HXF34.p8`"
   },
   "guidePage.apple.s2.note": {
-    "zh-CN": "要选「App 管理」：Releasy 需要改内容、传构建和送审，更低的职能做不全。生成后不能再改，选错只能撤销重建",
-    "en": "Pick “App Manager” because Releasy edits content, uploads builds and submits for review, and lower roles can't do all three. The role can't be changed later: revoke the key and create a new one instead."
+    "zh-CN": "每把密钥的 .p8 文件仅能下载一次，刷新页面后下载按钮就会消失，请妥善保存。文件名以 `ApiKey_` 开头的是个人密钥，Releasy 无法使用",
+    "en": "Each key's .p8 file can only be downloaded once and the download link disappears after leaving or refreshing, so store it safely. Files starting with `ApiKey_` are individual keys and won't work in Releasy."
   },
-  "guidePage.apple.s3.title": { "zh-CN": "下载 .p8 私钥文件", "en": "Download the .p8 private key" },
+  "guidePage.apple.s3.title": { "zh-CN": "拷贝 Issuer ID 和密钥 ID", "en": "Copy the Issuer ID and Key ID" },
   "guidePage.apple.s3.body": {
-    "zh-CN": "在新密钥这一行点「下载 API 密钥 / Download API Key」\n文件名类似 `AuthKey_2X9R4HXF34.p8`",
-    "en": "On the new key's row, click “Download API Key”\nThe file is named like `AuthKey_2X9R4HXF34.p8`"
-  },
-  "guidePage.apple.s3.note": {
-    "zh-CN": "这个文件只能下载一次，下载后存好。文件名以 `ApiKey_` 开头的是个人密钥，Releasy 用不了",
-    "en": "This file can be downloaded only once, so keep it safe. A file starting with `ApiKey_` is an individual key, which Releasy can't use."
-  },
-  "guidePage.apple.s4.title": { "zh-CN": "复制 Key ID 和 Issuer ID", "en": "Copy the Key ID and Issuer ID" },
-  "guidePage.apple.s4.body": {
-    "zh-CN": "Key ID：鼠标移到新密钥的 Key ID 上，点出现的复制按钮\nIssuer ID：在页面顶部，点旁边的复制按钮",
-    "en": "Key ID: hover over the new key's Key ID and click the copy button\nIssuer ID: find it at the top of the page and click the copy button next to it"
+    "zh-CN": "Issuer ID：位于页面上方「团队密钥」说明文字下，点击旁边的「拷贝」\nKey ID（密钥 ID）：在列表的「密钥 ID」列找到这把密钥（如 `59G29V8A69`），鼠标移上去点击「拷贝密钥 ID」",
+    "en": "Issuer ID: shown near the top under the “Team Keys” description — click “Copy” next to it\nKey ID: find your key in the “Key ID” column (e.g. `59G29V8A69`), hover over it and click “Copy Key ID”"
   },
   "guidePage.apple.done.title": { "zh-CN": "填入并绑定", "en": "Fill in and bind" },
   "guidePage.apple.done.body": {
-    "zh-CN": "回到绑定页，填入 Issuer ID 和 Key ID\n粘贴 .p8 文件的内容；也可以留空，点按钮后再选文件\n点「绑定并读取 App Store 应用」",
-    "en": "Back on the binding page, enter the Issuer ID and Key ID\nPaste the contents of the .p8 file, or leave it empty and pick the file after clicking the button\nClick “Bind & load App Store apps”"
+    "zh-CN": "回到绑定页，填入刚才拷贝的 Issuer ID 和 Key ID\n可将 .p8 文件内容直接粘贴到输入框；也可留空，点下方绑定按钮后再选择该 .p8 文件\n点「绑定并读取 App Store 应用」",
+    "en": "Back on the binding page, paste the Issuer ID and Key ID\nPaste the text contents of the .p8 file, or leave it blank and choose the .p8 file after clicking the button\nClick “Bind & load App Store apps”"
   },
   "guidePage.google.s1.title": { "zh-CN": "新建 Cloud 项目", "en": "Create a Cloud project" },
   "guidePage.google.s1.body": {
@@ -1521,10 +1528,9 @@ export const dictionary = {
     "zh-CN": "凭据只保存在这台电脑，由系统加密，只用于直连 Apple 和 Google 的官方接口，不会上传到 Releasy 服务器",
     "en": "Credentials stay on this computer, encrypted by the system. They're used only to call Apple and Google directly and are never uploaded to Releasy servers."
   },
-  "guidePage.shot.apple1": { "zh-CN": "「用户和访问」→「集成」页", "en": "The “Users and Access” → “Integrations” page" },
-  "guidePage.shot.apple2": { "zh-CN": "生成密钥：「访问」选「App 管理」", "en": "Generate a key with “App Manager” access" },
-  "guidePage.shot.apple3": { "zh-CN": "新密钥这一行的下载按钮", "en": "The download button on the new key's row" },
-  "guidePage.shot.apple4": { "zh-CN": "页面顶部的 Issuer ID 和列表里的 Key ID", "en": "The Issuer ID at the top and the Key ID in the list" },
+  "guidePage.shot.apple1": { "zh-CN": "在「团队密钥」页新建「App 管理」密钥", "en": "Create an “App Manager” key under “Team Keys”" },
+  "guidePage.shot.apple2": { "zh-CN": "新密钥这一行的下载按钮", "en": "The download button on the new key's row" },
+  "guidePage.shot.apple3": { "zh-CN": "页面上方的 Issuer ID 和列表里的密钥 ID", "en": "The Issuer ID near the top and the Key ID in the list" },
   "guidePage.shot.google1": { "zh-CN": "在 API 页面点「启用」", "en": "Click “Enable” on the API page" },
   "guidePage.shot.google2": { "zh-CN": "创建服务账号", "en": "Create the service account" },
   "guidePage.shot.google3": { "zh-CN": "「密钥」标签页：添加密钥 → JSON", "en": "The “Keys” tab: Add key → JSON" },
