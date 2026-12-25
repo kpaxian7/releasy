@@ -508,6 +508,35 @@ function buildInitialMockState() {
               }
             },
             screenshots: []
+          },
+          {
+            id: "as_ver_sk_100",
+            versionString: "1.0.0",
+            state: "READY_FOR_SALE",
+            platform: "IOS",
+            releaseType: "AFTER_APPROVAL",
+            createdDate: "2026-10-15T09:00:00Z",
+            copyright: "© 2026 Mock Studio Inc.",
+            usesIdfa: false,
+            phasedReleaseEnabled: false,
+            phasedReleaseState: "COMPLETE",
+            selectedBuildId: "",
+            reviewDetail: null,
+            locales: {
+              "en-US": {
+                appName: "SketchPad Pro",
+                subtitle: "Vector & pencil canvas for iPad",
+                promotionalText: "",
+                description: "Initial App Store release of SketchPad Pro.",
+                keywords: "sketch,drawing,vector,canvas,pencil",
+                releaseNotes: "",
+                websiteUrl: "https://sketchpad.mockstudio.dev",
+                supportUrl: "https://sketchpad.mockstudio.dev/support",
+                privacyUrl: "https://sketchpad.mockstudio.dev/privacy",
+                privacyChoicesUrl: ""
+              }
+            },
+            screenshots: []
           }
         ]
       }

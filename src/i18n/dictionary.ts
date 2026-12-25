@@ -387,12 +387,12 @@ export const dictionary = {
   "uc.syncCloud": { "zh-CN": "同步云端", "en": "Sync to cloud" },
   "uc.syncNoChanges": { "zh-CN": "无改动,已是最新,无需上传", "en": "No changes — already up to date" },
   "uc.lockedTipAll": {
-    "zh-CN": "该发布两端均已发布上线,内容只读;如需修改请创建新发布",
-    "en": "Both store versions are live; read-only. Create a new release to make changes."
+    "zh-CN": "当前选中的版本均处于只读锁定状态（审核中或已上架）；如需修改请新建版本",
+    "en": "Selected store versions are locked (in review or live). Create a new release to make changes."
   },
   "uc.lockedTipStore": {
-    "zh-CN": "{store} 当前选中的版本已发布(LOCKED),该端内容不可编辑;在左侧切到可编辑版本或创建新发布后可修改",
-    "en": "The selected {store} version is live (LOCKED); this side is read-only. Pick an editable version or create a new release."
+    "zh-CN": "{store} 当前选中的版本处于只读锁定状态（审核中或已上架），可在左侧切换至草稿版本或创建新发布后修改",
+    "en": "The selected {store} version is locked (in review or live). Switch to an editable draft or create a new release on the left."
   },
   "uc.railTipLabel": { "zh-CN": "存在不可编辑的版本", "en": "Locked version selected" },
   "uc.railTipBothLocked": {
@@ -517,8 +517,16 @@ export const dictionary = {
     "en": "Screenshots present · check feature graphic in Play Console"
   },
   "uc.wnFirstVersionHint": {
-    "zh-CN": "App Store 应用的首个版本没有「更新说明」，这里的内容不会发送到 App Store",
-    "en": "The first version of an App Store app has no “What's New”, so this text is not sent to the App Store."
+    "zh-CN": "App Store 规定首次上架的应用（第 1 个版本）不提供「更新说明」字段，无需填写；从第 2 个版本起自动开放编辑。",
+    "en": "App Store does not support “What's New” on an app's initial version; this field unlocks starting from your second release."
+  },
+  "uc.wnFirstVersionTip": {
+    "zh-CN": "App Store 规定应用首次上架（第 1 个版本）无「更新说明」字段，无需填写；发布第 2 个版本时会自动开放编辑",
+    "en": "App Store does not allow “What's New” on an app's first version; editable starting from your second release."
+  },
+  "uc.wnFirstVersionPlaceholder": {
+    "zh-CN": "首次上架无需填写更新说明（第 2 个版本起开放）",
+    "en": "Not used for an app's initial App Store launch (unlocks on v2+)"
   },
   "uc.wnWarnGpSingle": {
     "zh-CN": "Google Play 超过 500 字,请精简文案",
@@ -528,7 +536,7 @@ export const dictionary = {
     "zh-CN": "补绑完成:已有端内容已成为同步值,新端专属字段待填",
     "en": "Paired: existing content became the synced value; new-store fields are empty"
   },
-  "uc.pairOtherEnd": { "zh-CN": "+ 补绑 {store}", "en": "+ Pair {store}" },
+  "uc.pairOtherEnd": { "zh-CN": "补绑 {store}", "en": "Pair {store}" },
   "uc.langUnit": { "zh-CN": "语言", "en": "languages" },
   "uc.railSwitchAria": { "zh-CN": "切换商店端", "en": "Switch store" },
   "uc.gpVersionTitle": {

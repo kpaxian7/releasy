@@ -401,7 +401,10 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                         localeControls={
                           <LocaleBar
                             embedded
-                            readOnly={ucReadOnly}
+                            readOnly={
+                              ucReadOnly ||
+                              (ucMode === "apple" && ucAppleFirstVersion && !ucReadOnlyByStore.apple)
+                            }
                             locales={consoleUi.locales}
                             status={consoleUi.localeStatus}
                             active={consoleUi.activeLocale}

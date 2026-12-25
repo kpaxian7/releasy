@@ -45,6 +45,8 @@ export function Step2WhatsNew(props: Step2WhatsNewProps) {
   const effectiveReadOnlyByStore = props.appleFirstVersion
     ? { ...props.readOnlyByStore, apple: true }
     : props.readOnlyByStore;
+  const stepAllReadOnly =
+    props.readOnly || (mode === "apple" && Boolean(props.appleFirstVersion));
 
   const activeValue = getEntryValue(pair, spec, ui.activeLocale);
   const gpOver = Boolean(pair.google) && charLength(activeValue.google) > (spec.limits?.google ?? 500);
@@ -85,6 +87,12 @@ export function Step2WhatsNew(props: Step2WhatsNewProps) {
               pendingLocale={pendingLocale}
               readOnly={props.readOnly}
               readOnlyByStore={effectiveReadOnlyByStore}
+              readOnlyTipByStore={
+                props.appleFirstVersion ? { apple: t("uc.wnFirstVersionTip") } : undefined
+              }
+              placeholderByStore={
+                props.appleFirstVersion ? { apple: t("uc.wnFirstVersionPlaceholder") } : undefined
+              }
               multiline
               rows={6}
               onChange={(target, value) => props.onEntryChange(spec, target, value)}
@@ -106,8 +114,8 @@ export function Step2WhatsNew(props: Step2WhatsNewProps) {
           {t("uc.prevStep")}
         </button>
         <div className="uc-panel-footer-group">
-          {/* 只读（两端全锁）：「同步云端」整体不展示 */}
-          {props.readOnly ? null : (
+          {/* 只读（两端全锁，或仅 App Store 单端且为首个版本无更新说明）：「同步云端」不展示 */}
+          {stepAllReadOnly ? null : (
             <button
               type="button"
               className="uc-primary-button"

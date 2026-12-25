@@ -32,6 +32,10 @@ interface EntryFieldProps {
   readOnly?: boolean;
   /** 按端只读（该端选中的版本不可编辑时,条目里该端的行为只读态） */
   readOnlyByStore?: Partial<Record<StoreKind, boolean>>;
+  /** 按端覆盖只读悬停说明（如 App Store 首次上架无「更新说明」时区分于「版本已发布锁定」） */
+  readOnlyTipByStore?: Partial<Record<StoreKind, string>>;
+  /** 按端覆盖空值占位提示 */
+  placeholderByStore?: Partial<Record<StoreKind, string>>;
   multiline?: boolean;
   rows?: number;
   onChange: (target: EntryTarget, value: string) => void;
@@ -59,8 +63,9 @@ export function EntryField(props: EntryFieldProps) {
   const placeholder =
     props.pendingLocale && spec.localized ? t("uc.pendingPlaceholder") : undefined;
 
-  /** 某端行的只读原因(悬停气泡):整体锁定 or 该端选中版本已发布。 */
+  /** 某端行的只读原因(悬停气泡):优先使用按端自定义原因，否则按整体锁定 / 版本锁定提示。 */
   const lockTip = (store: StoreKind): string | undefined => {
+    if (props.readOnlyTipByStore?.[store]) return props.readOnlyTipByStore[store];
     if (props.readOnly) return t("uc.lockedTipAll");
     return props.readOnlyByStore?.[store]
       ? t("uc.lockedTipStore", { store: STORE_NAMES[store] })
@@ -73,6 +78,7 @@ export function EntryField(props: EntryFieldProps) {
    */
   const renderInput = (store: StoreKind, writeTarget: EntryTarget, current: string, max?: number) => {
     const readOnly = sideReadOnly(store);
+    const inputPlaceholder = props.placeholderByStore?.[store] ?? placeholder;
     const handle = (next: string) => {
       if (!readOnly) props.onChange(writeTarget, next);
     };
@@ -84,7 +90,7 @@ export function EntryField(props: EntryFieldProps) {
             className="uc-bare"
             rows={props.rows ?? 5}
             value={current}
-            placeholder={placeholder}
+            placeholder={inputPlaceholder}
             readOnly={readOnly}
             onChange={(event) => handle(event.target.value)}
           />
@@ -93,7 +99,7 @@ export function EntryField(props: EntryFieldProps) {
             className="uc-bare"
             type="text"
             value={current}
-            placeholder={placeholder}
+            placeholder={inputPlaceholder}
             readOnly={readOnly}
             onChange={(event) => handle(event.target.value)}
           />
