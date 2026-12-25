@@ -51,6 +51,7 @@ export function LocaleBar(props: LocaleBarProps) {
         className={`uc-lang-chip${code === props.active ? " is-active" : ""}${
           status === "pending" ? " is-pending" : ""
         }`}
+        title={status === "pending" ? t("uc.localeChipPendingTip") : undefined}
         onClick={() => props.onSelect(code)}
       >
         <span>{localeNameOf(code, language)}</span>
@@ -121,6 +122,7 @@ export function LocaleBar(props: LocaleBarProps) {
                   className={`uc-lang-more-item${code === props.active ? " is-active" : ""}${
                     status === "pending" ? " is-pending" : ""
                   }`}
+                  title={status === "pending" ? t("uc.localeChipPendingTip") : undefined}
                   onClick={() => {
                     setMoreOpen(false);
                     props.onSelect(code);

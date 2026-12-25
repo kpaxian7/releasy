@@ -264,7 +264,7 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                     : t("uc.stepComplete")
                   : t("uc.editing"),
                 2: consoleUi
-                  ? `${consoleUi.locales.filter((code) => consoleUi.localeStatus[code] !== "pending").length}/${consoleUi.locales.length} ${t("uc.langUnit")}`
+                  ? `${consoleUi.locales.filter((code) => locales.localeStatusByStep[2][code] !== "pending").length}/${consoleUi.locales.length} ${t("uc.langUnit")}`
                   : t("uc.stepPending"),
                 3: ucChecklist
                   ? (() => {
@@ -346,12 +346,13 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                         ui={consoleUi}
                         readOnly={ucReadOnly}
                         readOnlyByStore={ucReadOnlyByStore}
+                        stepLocaleStatus={locales.localeStatusByStep[1]}
                         localeControls={
                           <LocaleBar
                             embedded
                             readOnly={ucReadOnly}
                             locales={consoleUi.locales}
-                            status={consoleUi.localeStatus}
+                            status={locales.localeStatusByStep[1]}
                             active={consoleUi.activeLocale}
                             translating={locales.ucTranslating}
                             stale={locales.ucTranslateStaleByStep[1]}
@@ -398,6 +399,7 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                         appleFirstVersion={ucAppleFirstVersion && !ucReadOnlyByStore.apple}
                         readOnly={ucReadOnly}
                         readOnlyByStore={ucReadOnlyByStore}
+                        stepLocaleStatus={locales.localeStatusByStep[2]}
                         localeControls={
                           <LocaleBar
                             embedded
@@ -406,7 +408,7 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                               (ucMode === "apple" && ucAppleFirstVersion && !ucReadOnlyByStore.apple)
                             }
                             locales={consoleUi.locales}
-                            status={consoleUi.localeStatus}
+                            status={locales.localeStatusByStep[2]}
                             active={consoleUi.activeLocale}
                             translating={locales.ucTranslating}
                             stale={locales.ucTranslateStaleByStep[2]}

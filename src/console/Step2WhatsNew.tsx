@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useT } from "../i18n";
-import type { ConsoleUiState } from "./bindings";
+import type { ConsoleUiState, LocaleStatus } from "./bindings";
 import { EntryField } from "./EntryField";
 import { specOf, type UnifiedFieldSpec } from "./fields";
 import { getEntryValue, type BindingMode, type EntryTarget, type MetadataPair } from "./unified";
@@ -18,6 +18,8 @@ interface Step2WhatsNewProps {
   readOnly: boolean;
   /** 按端只读 */
   readOnlyByStore: Record<"apple" | "google", boolean>;
+  /** 当前步骤的按语言完成态（用于判定当前语言在本步是否仍待翻译） */
+  stepLocaleStatus?: Record<string, LocaleStatus>;
   /** AS 应用的首个版本:没有更新说明,填了也不会发到 App Store */
   appleFirstVersion?: boolean;
   onEntryChange: (spec: UnifiedFieldSpec, target: EntryTarget, value: string) => void;
@@ -40,7 +42,7 @@ export function Step2WhatsNew(props: Step2WhatsNewProps) {
   const { pair, mode, ui } = props;
   const spec = specOf("whatsnew");
   const split = ui.splitFields.includes("whatsnew");
-  const pendingLocale = ui.localeStatus[ui.activeLocale] === "pending";
+  const pendingLocale = (props.stepLocaleStatus?.[ui.activeLocale] ?? ui.localeStatus[ui.activeLocale]) === "pending";
 
   const effectiveReadOnlyByStore = props.appleFirstVersion
     ? { ...props.readOnlyByStore, apple: true }

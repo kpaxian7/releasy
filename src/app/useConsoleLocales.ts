@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { bindingEnd, defaultConsoleUiState, loadBindingUi, saveBindingUi } from "../console/bindings";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { bindingEnd, defaultConsoleUiState, loadBindingUi, saveBindingUi, type LocaleStatus } from "../console/bindings";
 import { specOf, strictLimit, UNIFIED_FIELDS, type UnifiedFieldKey, type UnifiedFieldSpec } from "../console/fields";
 import { localeNameOf, type LocaleProgress } from "../console/LocaleDialog";
 import {
@@ -90,6 +90,60 @@ export function useConsoleLocales({
   const [ucTranslateProgress, setUcTranslateProgress] = useState<{ done: number; total: number } | null>(null);
   const ucTranslateCancelRef = useRef(false);
   const ucLocaleResetDoneRef = useRef("");
+
+  const isStep1LocaleReady = useCallback(
+    (code: string, pair: MetadataPair = metadataPair): boolean => {
+      const nameValue = getEntryValue(pair, specOf("appName"), code);
+      const descValue = getEntryValue(pair, specOf("desc"), code);
+      return (["apple", "google"] as StoreKind[]).every((store) => {
+        const meta = pair[store];
+        if (!meta || code === meta.defaultLocale) return true;
+        if (ucReadOnlyByStore[store] && !meta.translations?.[code]) return true;
+        const needName = Boolean(meta.primary.appName.trim());
+        const needDesc = Boolean(meta.primary.description.trim());
+        const valName = store === "apple" ? nameValue.apple : nameValue.google;
+        const valDesc = store === "apple" ? descValue.apple : descValue.google;
+        return (!needName || Boolean(valName.trim())) && (!needDesc || Boolean(valDesc.trim()));
+      });
+    },
+    [metadataPair, ucReadOnlyByStore]
+  );
+
+  const isStep2LocaleReady = useCallback(
+    (code: string, pair: MetadataPair = metadataPair): boolean => {
+      const wn = getEntryValue(pair, specOf("whatsnew"), code);
+      return (["apple", "google"] as StoreKind[]).every((store) => {
+        const meta = pair[store];
+        if (!meta || code === meta.defaultLocale) return true;
+        if (store === "apple" && ucAppleFirstVersion) return true;
+        if (ucReadOnlyByStore[store] && !meta.translations?.[code]) return true;
+        if (!meta.primary.releaseNotes.trim()) return true;
+        const valWn = store === "apple" ? wn.apple : wn.google;
+        return Boolean(valWn.trim());
+      });
+    },
+    [metadataPair, ucAppleFirstVersion, ucReadOnlyByStore]
+  );
+
+  const localeStatusByStep = useMemo((): Record<1 | 2, Record<string, LocaleStatus>> => {
+    if (!consoleUi) return { 1: {}, 2: {} };
+    const primary =
+      consoleUi.locales.find((code) => consoleUi.localeStatus[code] === "source") ||
+      (metadataPair.apple || metadataPair.google)?.defaultLocale ||
+      "zh-CN";
+    const step1: Record<string, LocaleStatus> = {};
+    const step2: Record<string, LocaleStatus> = {};
+    for (const code of consoleUi.locales) {
+      if (code === primary || consoleUi.localeStatus[code] === "source") {
+        step1[code] = "source";
+        step2[code] = "source";
+      } else {
+        step1[code] = isStep1LocaleReady(code) ? "done" : "pending";
+        step2[code] = isStep2LocaleReady(code) ? "done" : "pending";
+      }
+    }
+    return { 1: step1, 2: step2 };
+  }, [consoleUi, isStep1LocaleReady, isStep2LocaleReady, metadataPair]);
 
   const ucTranslateStaleByStep = useMemo((): Record<1 | 2, boolean> => {
     if (!consoleUi || !activeBinding) return { 1: false, 2: false };
@@ -346,26 +400,31 @@ export function useConsoleLocales({
 
   const handleEntryChange = (spec: UnifiedFieldSpec, target: EntryTarget, value: string) => {
     if (!consoleUi) return;
-    if (target === "sync") {
-      const locked = { ...ucReadOnlyByStore };
-      const locale = consoleUi.activeLocale;
-      updatePair((pair) => {
+    const locale = consoleUi.activeLocale;
+    const applyEdit = (pair: MetadataPair): MetadataPair => {
+      if (target === "sync") {
         let next = pair;
         (["apple", "google"] as StoreKind[]).forEach((store) => {
-          if (locked[store]) return;
+          if (ucReadOnlyByStore[store]) return;
           next = setEntryValue(next, spec, locale, store, value);
         });
         return next;
-      });
-    } else {
-      if (ucReadOnlyByStore[target]) return;
-      const locale = consoleUi.activeLocale;
-      updatePair((pair) => setEntryValue(pair, spec, locale, target, value));
-    }
-    if (spec.localized && value.trim() && consoleUi.localeStatus[consoleUi.activeLocale] === "pending") {
+      }
+      if (ucReadOnlyByStore[target]) return pair;
+      return setEntryValue(pair, spec, locale, target, value);
+    };
+    const previewPair = applyEdit(metadataPair);
+    updatePair(applyEdit);
+    if (
+      spec.localized &&
+      value.trim() &&
+      consoleUi.localeStatus[locale] === "pending" &&
+      isStep1LocaleReady(locale, previewPair) &&
+      isStep2LocaleReady(locale, previewPair)
+    ) {
       setConsoleUi({
         ...consoleUi,
-        localeStatus: { ...consoleUi.localeStatus, [consoleUi.activeLocale]: "done" }
+        localeStatus: { ...consoleUi.localeStatus, [locale]: "done" }
       });
     }
   };
@@ -771,16 +830,9 @@ export function useConsoleLocales({
   };
 
   const localeProgressOf = (code: string): LocaleProgress => {
-    const nameValue = getEntryValue(metadataPair, specOf("appName"), code);
-    const descValue = getEntryValue(metadataPair, specOf("desc"), code);
-    const info =
-      (!metadataPair.apple || Boolean(nameValue.apple.trim() && descValue.apple.trim())) &&
-      (!metadataPair.google || Boolean(nameValue.google.trim() && descValue.google.trim()));
-    const wn = getEntryValue(metadataPair, specOf("whatsnew"), code);
+    const info = isStep1LocaleReady(code);
     const whatsnew =
-      (Boolean(metadataPair.apple) || Boolean(metadataPair.google)) &&
-      (!metadataPair.apple || ucAppleFirstVersion || Boolean(wn.apple.trim())) &&
-      (!metadataPair.google || Boolean(wn.google.trim()));
+      (Boolean(metadataPair.apple) || Boolean(metadataPair.google)) && isStep2LocaleReady(code);
     const normLoc = (val?: string) => (val || "").toLowerCase().replace(/_/g, "-");
     const targetNorm = normLoc(code);
     const countShotsFor = (store: StoreKind): number | null => {
@@ -809,6 +861,7 @@ export function useConsoleLocales({
     ucTranslateProgress,
     cancelTranslate,
     ucTranslateStaleByStep,
+    localeStatusByStep,
     handleEntryChange,
     handleToggleSplit,
     handleAddUnifiedLocale,

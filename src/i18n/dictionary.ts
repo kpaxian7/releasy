@@ -512,6 +512,10 @@ export const dictionary = {
     "en": "{count} fields differ between stores and were auto-split (restore sync per field)"
   },
   "uc.localePrimaryMark": { "zh-CN": "主", "en": "src" },
+  "uc.localeChipPendingTip": {
+    "zh-CN": "当前步骤下该语言仍有内容待翻译或补充",
+    "en": "Incomplete in this step — click “Translate all” or fill manually"
+  },
   "uc.checkShotsOkGp": {
     "zh-CN": "已有截图 · 置顶大图请在 Play Console 核对",
     "en": "Screenshots present · check feature graphic in Play Console"

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { APPLE_CATEGORIES, defaultReviewDetail } from "../constants";
 import { useT } from "../i18n";
 import type { AppReviewDetailDraft, MetadataState } from "../types";
-import type { ConsoleUiState } from "./bindings";
+import type { ConsoleUiState, LocaleStatus } from "./bindings";
 import { EntryField } from "./EntryField";
 import { specOf, type UnifiedFieldKey, type UnifiedFieldSpec } from "./fields";
 import type { BindingMode, EntryTarget, MetadataPair } from "./unified";
@@ -19,6 +19,8 @@ interface Step1BasicProps {
   readOnly: boolean;
   /** 按端只读:该端选中的版本不可编辑时,条目里该端的部分为只读态 */
   readOnlyByStore: Record<"apple" | "google", boolean>;
+  /** 当前步骤的按语言完成态 */
+  stepLocaleStatus?: Record<string, LocaleStatus>;
   onEntryChange: (spec: UnifiedFieldSpec, target: EntryTarget, value: string) => void;
   onToggleSplit: (spec: UnifiedFieldSpec) => void;
   onMetaPatch: (store: "apple" | "google", patch: Partial<MetadataState>) => void;
@@ -57,7 +59,7 @@ export function Step1Basic(props: Step1BasicProps) {
       ? t("uc.lockedTipStore", { store: store === "apple" ? "App Store" : "Google Play" })
       : undefined;
   };
-  const pendingLocale = ui.localeStatus[ui.activeLocale] === "pending";
+  const pendingLocale = (props.stepLocaleStatus?.[ui.activeLocale] ?? ui.localeStatus[ui.activeLocale]) === "pending";
 
   const fieldVisible = (spec: UnifiedFieldSpec) =>
     mode === "dual" || spec.stores.includes(mode);
