@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, dialog } from "electron";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -6,13 +6,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { registerAllIpcHandlers } from "../electron/ipc/index.js";
 import { seedMockAccountsIfNeeded } from "../electron/services/mockStore.js";
 import { installCsp } from "../electron/window.js";
+import { buildGradientPng } from "./setup-mock-kit.mjs";
 
 // 冒烟测试：使用独立临时 userData 目录，在开启 sandbox: true + contextIsolation: true + preload.cjs 的真实安全边界下，
 // 校验 window.releasy IPC 桥接、未授权路径拦截以及绑定页 → 连接引导页 → 返回绑定页 → 账号与设置页完整渲染无报错。
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const targetUrl = process.env.SMOKE_URL || pathToFileURL(path.join(rootDir, "dist", "index.html")).toString();
 const STEP_TIMEOUT_MS = 8000;
-const TOTAL_TIMEOUT_MS = 45000;
+const TOTAL_TIMEOUT_MS = 60000;
 
 const smokeUserData = await fs.mkdtemp(path.join(os.tmpdir(), "releasy-smoke-userdata-"));
 app.setPath("userData", smokeUserData);
@@ -64,8 +65,8 @@ app.whenReady().then(async () => {
   });
   win.webContents.on("console-message", (event, ...legacyArgs) => {
     const level = event?.level ?? legacyArgs[0];
-    const message = event?.message ?? legacyArgs[1];
-    if (level === "error" || level === 3) rendererErrors.push(String(message));
+    const message = String(event?.message ?? legacyArgs[1]);
+    if (level === "error" || level === 3) rendererErrors.push(message);
   });
 
   const watchdog = setTimeout(() => fail(`no result within ${TOTAL_TIMEOUT_MS}ms`), TOTAL_TIMEOUT_MS);
@@ -82,6 +83,7 @@ app.whenReady().then(async () => {
     result = await win.webContents.executeJavaScript(`
       (async () => {
         const STEP_TIMEOUT_MS = ${STEP_TIMEOUT_MS};
+        window.confirm = () => true;
         const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         const waitFor = async (probe) => {
           const deadline = Date.now() + STEP_TIMEOUT_MS;
@@ -243,13 +245,22 @@ app.whenReady().then(async () => {
   //    b) 异名双端应用（SketchPad Pro ⇄ SketchPad Android）在配对抽屉确认后留在绑定页、同时展示双图标与双名称；
   //    c) 点击已绑定条目进入工作台后，左侧栏应用卡同样展示双图标与双名称。
   let mockResult;
+  const mockWatchdog = setTimeout(() => fail("mock smoke timeout after 30s"), 30000);
   try {
     process.env.RELEASY_MOCK = "1";
+    const smokeTabletShotPath = path.join(smokeUserData, "smoke-dual-tablet-2048x2732.png");
+    await fs.writeFile(
+      smokeTabletShotPath,
+      buildGradientPng({ width: 2048, height: 2732, topRgb: [37, 99, 235], bottomRgb: [109, 40, 217] })
+    );
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [smokeTabletShotPath] });
+
     await seedMockAccountsIfNeeded();
     await win.loadURL(targetUrl);
     mockResult = await win.webContents.executeJavaScript(`
       (async () => {
         const STEP_TIMEOUT_MS = ${STEP_TIMEOUT_MS};
+        window.confirm = () => true;
         const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         const waitFor = async (probe) => {
           const deadline = Date.now() + STEP_TIMEOUT_MS;
@@ -260,8 +271,42 @@ app.whenReady().then(async () => {
             await wait(80);
           }
         };
+        const waitUntilIdle = async () => {
+          await wait(60);
+          return waitFor(() => !document.querySelector(".uc-busy-blocker"));
+        };
         const buttonByText = (root, pattern) =>
           [...root.querySelectorAll("button")].find((button) => pattern.test(button.textContent || ""));
+        const setNativeValue = (el, val) => {
+          const proto = el.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          const setter = Object.getOwnPropertyDescriptor(proto, "value").set;
+          setter.call(el, val);
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        };
+        const fillEntry = async (labelPattern, val) => {
+          const entry = [...document.querySelectorAll(".uc-entry")].find((item) =>
+            labelPattern.test(item.querySelector(".uc-entry-label")?.textContent || "")
+          );
+          if (!entry) return false;
+          const inputs = [...entry.querySelectorAll("input.uc-bare, textarea.uc-bare")].filter(
+            (input) => !input.readOnly
+          );
+          if (inputs.length === 0) return false;
+          for (const input of inputs) {
+            setNativeValue(input, val);
+            await wait(35);
+          }
+          return true;
+        };
+        const clickStepTab = async (stepPattern) => {
+          const tab = [...document.querySelectorAll(".uc-step-tab")].find((btn) =>
+            stepPattern.test(btn.textContent || "")
+          );
+          if (!tab) return false;
+          tab.click();
+          await wait(60);
+          return true;
+        };
 
         const pendingRows = await waitFor(() => {
           const rows = document.querySelectorAll(".uc-bind-page .uc-bind-prow");
@@ -366,7 +411,7 @@ app.whenReady().then(async () => {
           return { stage: "mock-cross-row-text-column-misaligned", row1TextLeft, row2TextLeft };
         }
 
-        // c) 点击已绑定条目进入工作台，校验左侧栏顶部应用卡同时展示双图标与双名称且标签/名称严格对齐
+        // c) 点击已绑定条目进入双应用可编辑工作台（SketchPad Pro ⇄ SketchPad Android）
         const enterBtn = sketchBoundRow.querySelector(".uc-bind-row-main");
         if (!enterBtn) return { stage: "mock-bound-row-main-btn-missing" };
         enterBtn.click();
@@ -392,6 +437,141 @@ app.whenReady().then(async () => {
         if (document.querySelector(".uc-side-appcard .uc-side-switch")) {
           return { stage: "mock-rail-appcard-switch-btn-still-present" };
         }
+
+        // d) 【流程 1 · 双应用可编辑 + 新增语言跨三步 & 移除语言同步清脏标记】
+        const manageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage locales/));
+        if (!manageBtn) return { stage: "dual-manage-locales-btn-missing" };
+        manageBtn.click();
+        const localeDialog = await waitFor(() => document.querySelector(".uc-locale-dialog"));
+        if (!localeDialog) return { stage: "dual-locale-dialog-timeout" };
+        const addFrBtn = buttonByText(localeDialog, /法语（法国）|French/);
+        if (!addFrBtn) return { stage: "dual-add-fr-chip-missing" };
+        addFrBtn.click();
+        const closeDialogBtn = buttonByText(localeDialog, /^完成$|^Done$/);
+        closeDialogBtn.click();
+        await waitFor(() => !document.querySelector(".uc-locale-dialog"));
+
+        const frChipStep1 = await waitFor(() =>
+          [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
+            /法语（法国）|French/.test(btn.textContent || "")
+          )
+        );
+        if (!frChipStep1 || !frChipStep1.classList.contains("is-pending")) {
+          return { stage: "dual-fr-chip-not-pending-initially" };
+        }
+        frChipStep1.click();
+        await wait(50);
+
+        // 仅填应用名称与应用描述时，因 App Store 关键词与 Google Play 简短描述尚未填写，Step 1 仍应保持 pending
+        await fillEntry(/^应用名称$|^App name$/i, "SketchPad FR");
+        await fillEntry(/^应用描述$|^Description$/i, "Toile vectorielle infinie avec moteur haute précision.");
+        const frChipPartial = [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
+          /法语（法国）|French/.test(btn.textContent || "")
+        );
+        if (!frChipPartial || !frChipPartial.classList.contains("is-pending")) {
+          return { stage: "dual-step1-falsely-ready-without-keywords-or-shortdesc" };
+        }
+
+        // 补齐关键词与简短描述后，Step 1 立即就绪（2/2），而 Step 2 仍为 1/2
+        await fillEntry(/^关键词$|^Keywords$/i, "croquis,dessin,vecteur");
+        await fillEntry(/^简短描述$|^Short description$/i, "Toile vectorielle infinie pour stylet");
+        const step1Ready = await waitFor(() => {
+          const chip = [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
+            /法语（法国）|French/.test(btn.textContent || "")
+          );
+          return chip && !chip.classList.contains("is-pending");
+        });
+        if (!step1Ready) return { stage: "dual-step1-not-ready-after-all-required-fields" };
+        const step2TabBefore = [...document.querySelectorAll(".uc-step-tab")][1]?.textContent || "";
+        if (!step2TabBefore.includes("1/2")) {
+          return { stage: "dual-step2-tab-count-wrong-before-whatsnew", step2TabBefore };
+        }
+
+        // 进入 Step 2（不先点 Step 1 同步云端），填写新增语言更新说明
+        await clickStepTab(/02/);
+        const frChipStep2 = await waitFor(() =>
+          [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
+            /法语（法国）|French/.test(btn.textContent || "")
+          )
+        );
+        if (!frChipStep2 || !frChipStep2.classList.contains("is-pending")) {
+          return { stage: "dual-step2-fr-chip-not-pending-before-fill" };
+        }
+        await fillEntry(/更新|What's New/i, "Performances des calques améliorées.");
+        const step2Ready = await waitFor(() => {
+          const chip = [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
+            /法语（法国）|French/.test(btn.textContent || "")
+          );
+          return chip && !chip.classList.contains("is-pending");
+        });
+        if (!step2Ready) return { stage: "dual-step2-not-ready-after-whatsnew" };
+
+        // 直接进入 Step 3（此时远端尚未创建 fr-FR 语言条目），上传双端平板截图并点同步云端，验证自动前置建档 + 双端截图落盘
+        await clickStepTab(/03/);
+        const uploadShotBtn = await waitFor(() => document.querySelector(".s3-create"));
+        if (!uploadShotBtn) return { stage: "dual-step3-upload-btn-missing" };
+        uploadShotBtn.click();
+        const queuedCard = await waitFor(() => document.querySelector(".s3-panel .s3-card"));
+        if (!queuedCard) return { stage: "dual-step3-shot-card-not-queued" };
+
+        const syncStep3Btn = document.querySelector(".uc-panel-footer .uc-primary-button");
+        if (!syncStep3Btn) return { stage: "dual-step3-sync-btn-missing" };
+        syncStep3Btn.click();
+        await waitUntilIdle();
+
+        const appleRemoteAfterShot = await window.releasy.fetchRemoteMetadata({
+          store: "apple",
+          appleId: "6500100004",
+          appStoreVersionId: "as_ver_sk_110"
+        });
+        const googleRemoteAfterShot = await window.releasy.fetchRemoteMetadata({
+          store: "google",
+          packageName: "com.mockstudio.sketchpad.gp"
+        });
+        if (
+          !appleRemoteAfterShot?.ok ||
+          !appleRemoteAfterShot.data?.translations?.["fr-FR"] ||
+          !(appleRemoteAfterShot.data?.remoteAssets?.screenshots || []).some((s) => s.locale === "fr-FR") ||
+          !googleRemoteAfterShot?.ok ||
+          !googleRemoteAfterShot.data?.translations?.["fr-FR"] ||
+          !(googleRemoteAfterShot.data?.remoteAssets?.screenshots || []).some((s) => s.locale === "fr-FR")
+        ) {
+          return {
+            stage: "dual-step3-preflight-meta-or-shot-sync-failed",
+            appleLocales: Object.keys(appleRemoteAfterShot?.data?.translations || {}),
+            appleShots: (appleRemoteAfterShot?.data?.remoteAssets?.screenshots || []).length,
+            googleLocales: Object.keys(googleRemoteAfterShot?.data?.translations || {}),
+            googleShots: (googleRemoteAfterShot?.data?.remoteAssets?.screenshots || []).length
+          };
+        }
+
+        // 返回 Step 1 移除 fr-FR 并同步云端，校验第一次同步后红点立即消失（removedLocales 基线对齐）
+        await clickStepTab(/01/);
+        const manageBtn2 = await waitFor(() => buttonByText(document, /管理语言|Manage locales/));
+        manageBtn2.click();
+        const localeDialog2 = await waitFor(() => document.querySelector(".uc-locale-dialog"));
+        const frRow = [...localeDialog2.querySelectorAll(".uc-locale-row")].find((row) =>
+          (row.textContent || "").includes("fr-FR")
+        );
+        const removeFrBtn = frRow?.querySelector("button.uc-icon-button");
+        if (!removeFrBtn) return { stage: "dual-remove-fr-btn-missing" };
+        removeFrBtn.click();
+        buttonByText(localeDialog2, /^完成$|^Done$/).click();
+        await waitFor(() => !document.querySelector(".uc-locale-dialog"));
+
+        const syncStep1Btn = await waitFor(() => {
+          const btn = document.querySelector(".uc-panel-footer .uc-primary-button");
+          return btn && btn.querySelector(".unsynced-dot") ? btn : null;
+        });
+        if (!syncStep1Btn) return { stage: "dual-unsynced-dot-missing-after-remove-locale" };
+        syncStep1Btn.click();
+        await waitUntilIdle();
+        const dotCleared = await waitFor(
+          () => !document.querySelector(".uc-panel-footer .uc-primary-button .unsynced-dot")
+        );
+        if (!dotCleared) return { stage: "dual-unsynced-dot-stuck-after-remove-locale-sync" };
+
+        // e) 【流程 2 · 双应用单端锁定（PixelSnap: iOS 审核中锁定 + Android 可编辑）& 解锁自动补建新增语言】
         const switchAppBtn = document.querySelector(".sidebar .switch-app-entry");
         if (!switchAppBtn || !/切换应用|Switch app/.test(switchAppBtn.textContent || "")) {
           return { stage: "mock-sidebar-switch-app-entry-missing" };
@@ -404,20 +584,209 @@ app.whenReady().then(async () => {
           return { stage: "mock-switch-app-did-not-return-to-binding-page" };
         }
 
+        const pixelBoundRow = [...document.querySelectorAll(".uc-bind-page .uc-bind-row")].find((row) =>
+          (row.textContent || "").includes("PixelSnap")
+        );
+        if (!pixelBoundRow) return { stage: "pixel-bound-row-missing" };
+        pixelBoundRow.querySelector(".uc-bind-row-main").click();
+        await waitFor(() => document.querySelector(".uc-workbench"));
+        // 等待两端元数据就绪（韩语 chip 出现）
+        const koChip = await waitFor(() =>
+          [...document.querySelectorAll(".uc-lang-chip")].find((btn) => /韩语|Korean/.test(btn.textContent || ""))
+        );
+        if (!koChip) return { stage: "pixel-ko-chip-missing" };
+        koChip.click();
+        await wait(40);
+
+        // 进入 Step 3：因 iOS 锁定且无 ko，默认面板应落在可写且含 ko 的 Google Play；切到 App Store 应提示未添加语言而非假回退
+        await clickStepTab(/03/);
+        const activeSeg = await waitFor(() => document.querySelector(".s3-segmented button.is-on"));
+        if (!activeSeg || !(activeSeg.textContent || "").includes("Google Play")) {
+          return { stage: "pixel-step3-did-not-default-to-writable-google", text: activeSeg?.textContent };
+        }
+        const appleSeg = buttonByText(document.querySelector(".s3-segmented"), /App Store/);
+        appleSeg.click();
+        const noLocaleBar = await waitFor(() => {
+          const bar = document.querySelector(".s3-fallback-bar");
+          return bar && /尚未启用|does not have/.test(bar.textContent || "") ? bar : null;
+        });
+        if (!noLocaleBar) return { stage: "pixel-step3-missing-no-locale-guard-on-apple" };
+
+        // 在 iOS 锁定时新增意大利语（it），随后为 App Store 创建新版本 1.8.1 解锁，验证 iOS 自动补建 it 语言包
+        await clickStepTab(/01/);
+        const pixelManageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage locales/));
+        pixelManageBtn.click();
+        const pixelLocaleDialog = await waitFor(() => document.querySelector(".uc-locale-dialog"));
+        const addItBtn = buttonByText(pixelLocaleDialog, /意大利语|Italian/);
+        if (!addItBtn) return { stage: "pixel-add-it-chip-missing" };
+        addItBtn.click();
+        buttonByText(pixelLocaleDialog, /^完成$|^Done$/).click();
+        await waitFor(() => !document.querySelector(".uc-locale-dialog"));
+
+        const itChip = await waitFor(() =>
+          [...document.querySelectorAll(".uc-lang-chip")].find((btn) => /意大利语|Italian/.test(btn.textContent || ""))
+        );
+        if (!itChip) return { stage: "pixel-it-chip-missing" };
+        itChip.click();
+        await wait(40);
+        await fillEntry(/^应用名称$|^App name$/i, "PixelSnap IT");
+
+        // 切左侧发布栏到 App Store 并点击「创建新发布」解锁 iOS 端
+        const railAppleTab = [...document.querySelectorAll(".uc-rail-switch button")].find(
+          (btn) => (btn.textContent || "").trim() === "App Store"
+        );
+        if (!railAppleTab) return { stage: "pixel-rail-apple-tab-missing" };
+        railAppleTab.click();
+        await wait(60);
+        const newAppleReleaseBtn = await waitFor(() => document.querySelector(".uc-side-newrelease"));
+        if (!newAppleReleaseBtn) return { stage: "pixel-new-apple-release-btn-missing" };
+        newAppleReleaseBtn.click();
+        const createModalSubmit = await waitFor(() => document.querySelector(".modal .modal-actions .primary"));
+        if (!createModalSubmit) return { stage: "pixel-create-version-modal-timeout" };
+        createModalSubmit.click();
+        await waitUntilIdle();
+        await waitFor(() => !document.querySelector(".modal"));
+
+        // 解锁后，意大利语下原本只读的 App Store 关键词输入框应变为可编辑，且 App Store 应用名称已自动镜像 PixelSnap IT
+        const unlockedAppleEditable = await waitFor(() => {
+          const kwEntry = [...document.querySelectorAll(".uc-entry")].find((item) =>
+            /^关键词$|^Keywords$/i.test(item.querySelector(".uc-entry-label")?.textContent || "")
+          );
+          const kwInput = kwEntry?.querySelector("input.uc-bare");
+          return kwInput && !kwInput.readOnly ? kwInput : null;
+        });
+        if (!unlockedAppleEditable) return { stage: "pixel-unlocked-apple-did-not-seed-added-locale" };
+
+        // f) 【流程 3 · 单一应用可编辑流程（CloudVault Backup · Google Play 单端）+ 新增语言跨三步全链路】
+        document.querySelector(".sidebar .switch-app-entry").click();
+        await waitFor(() => document.querySelector(".uc-bind-page"));
+        const vaultPending = await waitFor(() =>
+          [...document.querySelectorAll(".uc-bind-page .uc-bind-prow")].find((row) =>
+            (row.textContent || "").includes("CloudVault Backup")
+          )
+        );
+        if (!vaultPending) return { stage: "single-cloudvault-pending-row-missing" };
+        const vaultBindBtn = vaultPending.querySelector(".uc-bind-actions button");
+        if (!vaultBindBtn) return { stage: "single-cloudvault-bind-btn-missing" };
+        vaultBindBtn.click();
+
+        const vaultBound = await waitFor(() =>
+          [...document.querySelectorAll(".uc-bind-page .uc-bind-row")].find((row) =>
+            (row.textContent || "").includes("CloudVault Backup")
+          )
+        );
+        if (!vaultBound) return { stage: "single-cloudvault-bound-row-missing" };
+        vaultBound.querySelector(".uc-bind-row-main").click();
+        await waitFor(() => document.querySelector(".uc-workbench"));
+
+        // CloudVault 初始版本 v1.0.4 已完结锁定，新建草稿发布 v1.0.5 进入单端可编辑流程
+        const newGpReleaseBtn = await waitFor(() => document.querySelector(".uc-side-newrelease"));
+        if (!newGpReleaseBtn) return { stage: "single-new-gp-release-btn-missing" };
+        newGpReleaseBtn.click();
+        const createGpSubmit = await waitFor(() => document.querySelector(".modal .modal-actions .primary"));
+        if (!createGpSubmit) return { stage: "single-create-gp-modal-timeout" };
+        createGpSubmit.click();
+        await waitUntilIdle();
+
+        const singleEditableReady = await waitFor(() => {
+          const input = document.querySelector(".uc-entry input.uc-bare");
+          return input && !input.readOnly ? input : null;
+        });
+        if (!singleEditableReady) return { stage: "single-gp-draft-not-editable-after-create" };
+
+        // 新增德语（de-DE），依次完成 Step 1 -> Step 2（直推云端自动升级建 listing）-> Step 3（上传并同步单端截图）
+        const singleManageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage locales/));
+        singleManageBtn.click();
+        const singleDialog = await waitFor(() => document.querySelector(".uc-locale-dialog"));
+        const addDeBtn = buttonByText(singleDialog, /^德语$|^German$/);
+        if (!addDeBtn) return { stage: "single-add-de-chip-missing" };
+        addDeBtn.click();
+        buttonByText(singleDialog, /^完成$|^Done$/).click();
+        await waitFor(() => !document.querySelector(".uc-locale-dialog"));
+
+        const deChip = await waitFor(() =>
+          [...document.querySelectorAll(".uc-lang-chip")].find((btn) => /^德语$|^German$/.test(btn.textContent || ""))
+        );
+        if (!deChip) return { stage: "single-de-chip-missing" };
+        deChip.click();
+        await wait(40);
+        await fillEntry(/^应用名称$|^App name$/i, "CloudVault Backup DE");
+        await fillEntry(/^简短描述$|^Short description$/i, "Verschlüsselte lokale Sicherung & NAS-Sync");
+        await fillEntry(/^应用描述$|^Description$/i, "Zero-Knowledge-Backup-Dienstprogramm für Android.");
+
+        const singleStep1Ready = await waitFor(() => {
+          const chip = [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
+            /^德语$|^German$/.test(btn.textContent || "")
+          );
+          return chip && !chip.classList.contains("is-pending");
+        });
+        if (!singleStep1Ready) return { stage: "single-step1-de-not-ready" };
+
+        await clickStepTab(/02/);
+        const enChipStep2 = await waitFor(() =>
+          [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
+            /英语|English/.test(btn.textContent || "")
+          )
+        );
+        if (!enChipStep2) return { stage: "single-step2-en-chip-missing" };
+        enChipStep2.click();
+        await wait(40);
+        await fillEntry(/更新|What's New/i, "Faster local-first NAS archive sync.");
+        const deChipStep2 = [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
+          /^德语$|^German$/.test(btn.textContent || "")
+        );
+        if (!deChipStep2) return { stage: "single-step2-de-chip-missing" };
+        deChipStep2.click();
+        await wait(40);
+        await fillEntry(/更新|What's New/i, "Schnellere lokale NAS-Synchronisierung.");
+        const syncSingleStep2Btn = document.querySelector(".uc-panel-footer .uc-primary-button");
+        if (!syncSingleStep2Btn) return { stage: "single-step2-sync-btn-missing" };
+        syncSingleStep2Btn.click();
+        await waitUntilIdle();
+
+        await clickStepTab(/03/);
+        const singleUploadBtn = await waitFor(() => document.querySelector(".s3-create"));
+        if (!singleUploadBtn) return { stage: "single-step3-upload-btn-missing" };
+        singleUploadBtn.click();
+        await waitFor(() => document.querySelector(".s3-panel .s3-card"));
+        document.querySelector(".uc-panel-footer .uc-primary-button").click();
+        await waitUntilIdle();
+
+        const vaultRemoteAfter = await window.releasy.fetchRemoteMetadata({
+          store: "google",
+          packageName: "com.mockstudio.cloudvault"
+        });
+        if (
+          !vaultRemoteAfter?.ok ||
+          vaultRemoteAfter.data?.translations?.["de-DE"]?.appName !== "CloudVault Backup DE" ||
+          !(vaultRemoteAfter.data?.remoteAssets?.screenshots || []).some((s) => s.locale === "de-DE")
+        ) {
+          return {
+            stage: "single-gp-locale-or-shot-sync-failed",
+            deMeta: vaultRemoteAfter?.data?.translations?.["de-DE"],
+            shots: vaultRemoteAfter?.data?.remoteAssets?.screenshots
+          };
+        }
+
         return {
           stage: "ok",
-          boundCount: 2,
+          boundCount: 3,
           dualIconsVerified: true,
           dualNamesVerified: true,
           railDualDisplayVerified: true,
-          switchAppReturnedToBinding: true
+          switchAppReturnedToBinding: true,
+          dualEditableAddAndRemoveLocaleVerified: true,
+          dualLockedSideGuardAndUnlockSeedVerified: true,
+          singleEditableAddLocaleVerified: true
         };
       })()
     `);
   } catch (err) {
+    clearTimeout(mockWatchdog);
     fail("mock binding smoke threw", err?.message || String(err));
     return;
   }
+  clearTimeout(mockWatchdog);
 
   console.log(JSON.stringify({ mockBindingSmoke: mockResult }, null, 2));
   if (!mockResult || mockResult.stage !== "ok") {

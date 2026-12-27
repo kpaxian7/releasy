@@ -108,13 +108,16 @@ export function buildChecklist(args: {
   const { pair, ui, deploy, googleFirstSubmission, appleState, googleState, appleFirstVersion } = args;
   const rows: CheckRow[] = [];
   const wn = specOf("whatsnew");
-  const localeCount = ui.locales.length;
-  // 按端计算待翻译语言：只检查该端缺失或无更新说明的 pending 语言，避免锁定的另一端阻塞当前可编辑端
+  const storeLocaleCount = (meta?: MetadataState): number =>
+    meta
+      ? new Set([meta.defaultLocale, ...Object.keys(meta.translations || {})].filter(Boolean)).size
+      : ui.locales.length;
+  // 按端计算待翻译语言：检查该端所有非主语言译文中尚未填写更新说明的语言（不依赖历史版本的 ui.localeStatus 缓存）
   const pendingLocalesFor = (meta?: MetadataState): string[] => {
     if (!meta) return [];
-    return ui.locales.filter((code) => {
-      if (ui.localeStatus[code] !== "pending") return false;
-      const entry = code === meta.defaultLocale ? meta.primary : meta.translations?.[code];
+    return Object.keys(meta.translations || {}).filter((code) => {
+      if (!code || code === meta.defaultLocale) return false;
+      const entry = meta.translations?.[code];
       return !entry || !String(entry.releaseNotes || "").trim();
     });
   };
@@ -139,7 +142,7 @@ export function buildChecklist(args: {
       ...validateVersionAttributes(store, normalized)
     ];
     return issues.length === 0
-      ? { ok: true, textKey: "uc.checkInfoOk", textVars: { count: localeCount } }
+      ? { ok: true, textKey: "uc.checkInfoOk", textVars: { count: storeLocaleCount(meta) } }
       : {
           ok: false,
           textKey: "uc.checkInfoMissing",
@@ -178,7 +181,11 @@ export function buildChecklist(args: {
         ? { ok: true, textKey: "uc.checkWnFirstVersion" }
         : applePendingLocales.length
         ? makeWnPendingCell(applePendingLocales)
-        : notesInvalidCell("apple", pair.apple) ?? { ok: true, textKey: "uc.checkWnOk", textVars: { count: localeCount } }
+        : notesInvalidCell("apple", pair.apple) ?? {
+            ok: true,
+            textKey: "uc.checkWnOk",
+            textVars: { count: storeLocaleCount(pair.apple) }
+          }
       : undefined,
     google: pair.google
       ? gpOverLocales.length

@@ -213,7 +213,7 @@ function buildInitialMockState() {
               },
               "en-US": {
                 appName: "FocusFlow: Pomodoro & Notes",
-                subtitle: "Deep work timer & ambient sound",
+                subtitle: "Deep work timer & white noise",
                 promotionalText: "New in 2.4: Live Activities timer and weekly deep-work heatmaps!",
                 description:
                   "FocusFlow combines a distraction-free Pomodoro timer with lightweight markdown notes.\n\nHighlights:\n• Live Activities & Home Screen widgets\n• 12 lossless ambient soundscapes\n• Weekly focus heatmaps with local-first Markdown export",
@@ -388,7 +388,7 @@ function buildInitialMockState() {
               },
               "en-US": {
                 appName: "PixelSnap Photo Studio",
-                subtitle: "On-device cutout & film presets",
+                subtitle: "On-device cutout & film looks",
                 promotionalText: "",
                 description: "Instant on-device subject cutout and analog film color grading.",
                 keywords: "photo,editor,cutout,film,filter",
@@ -498,7 +498,7 @@ function buildInitialMockState() {
             locales: {
               "en-US": {
                 appName: "SketchPad Pro",
-                subtitle: "Vector & pencil canvas for iPad",
+                subtitle: "Vector & pencil canvas on iPad",
                 promotionalText: "",
                 description: "Infinite vector canvas with low-latency Apple Pencil brush engine.",
                 keywords: "sketch,drawing,vector,canvas,pencil",
@@ -527,7 +527,7 @@ function buildInitialMockState() {
             locales: {
               "en-US": {
                 appName: "SketchPad Pro",
-                subtitle: "Vector & pencil canvas for iPad",
+                subtitle: "Vector & pencil canvas on iPad",
                 promotionalText: "",
                 description: "Initial App Store release of SketchPad Pro.",
                 keywords: "sketch,drawing,vector,canvas,pencil",
@@ -1216,6 +1216,14 @@ export function mockUploadAppleScreenshots({ appleId, versionId, localeCode, ima
   if (!app) return { ok: false, reason: `Mock Apple app not found: ${appleId}`, logs: [] };
   const ver = app.versions.find((item) => item.id === versionId) || app.versions[0];
   if (!ver) return { ok: false, reason: "Mock Apple version not found", logs: [] };
+  if (!ver.locales || !ver.locales[localeCode]) {
+    return {
+      ok: false,
+      reason: `no version localization for ${localeCode}`,
+      results: [],
+      logs: [`[mock] rejected screenshot upload: no version localization for ${localeCode}`]
+    };
+  }
 
   const results = [];
   for (const img of images) {
@@ -1282,6 +1290,14 @@ export function mockReorderAppleScreenshots({ screenshotSetId, orderedIds }) {
 export function mockUploadGoogleScreenshots({ packageName, language, images }) {
   const app = state.googleApps[String(packageName || "").trim()];
   if (!app) return { ok: false, reason: `Mock Google app not found: ${packageName}`, logs: [] };
+  if (!app.listings || !app.listings[language]) {
+    return {
+      ok: false,
+      reason: `no store listing for ${language}`,
+      results: [],
+      logs: [`[mock] rejected screenshot upload: no store listing for ${language}`]
+    };
+  }
 
   const results = [];
   for (const img of images) {

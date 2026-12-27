@@ -230,9 +230,24 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
         return false;
       }
 
+      const baselineBeforePush = tempSnapshotsRef.current[ucStore];
       const currentMeta = metadataRef.current[ucStore];
-      const healedMeta = healSyncedLocales(ucStore, currentMeta, section);
-      const filledMeta = section === "releaseNotes" ? healedMeta : fillWriteThroughLocales(healedMeta, ucStore);
+      const normLoc = (val?: string) => (val || "").toLowerCase().replace(/_/g, "-");
+      const hasBrandNewRemoteLocale = Boolean(
+        baselineBeforePush.base &&
+          Object.keys(currentMeta.translations || {}).some((code) => {
+            const norm = normLoc(code);
+            if (!norm || norm === normLoc(baselineBeforePush.base?.defaultLocale)) return false;
+            return !Object.keys(baselineBeforePush.base?.translations || {}).some((b) => normLoc(b) === norm);
+          })
+      );
+      // 尚未在远端创建过的新增语言若只推 releaseNotes，会产生无 listing / appInfoLocalization 的孤立说明，自动升级为全量校验与推送
+      const requestedSection: "basic" | "releaseNotes" | undefined =
+        section === "releaseNotes" && hasBrandNewRemoteLocale ? undefined : section;
+
+      const healedMeta = healSyncedLocales(ucStore, currentMeta, requestedSection);
+      const filledMeta =
+        requestedSection === "releaseNotes" ? healedMeta : fillWriteThroughLocales(healedMeta, ucStore);
       if (filledMeta !== currentMeta) {
         setMetadata((current) => ({ ...current, [ucStore]: filledMeta }));
       }
@@ -240,7 +255,11 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
       const localeIssues = validateMetadataLocales(ucStore, filledMeta, {
         appleFirstVersion: ucAppleFirstVersion
       }).filter((issue) =>
-        !section ? true : section === "releaseNotes" ? issue.field === "releaseNotes" : issue.field !== "releaseNotes"
+        !requestedSection
+          ? true
+          : requestedSection === "releaseNotes"
+            ? issue.field === "releaseNotes"
+            : issue.field !== "releaseNotes"
       );
       if (localeIssues.length > 0) {
         const detail = formatIssue(localeIssues[0], ucStore);
@@ -256,10 +275,9 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
         return false;
       }
 
-      const baselineBeforePush = tempSnapshotsRef.current[ucStore];
-      let effectiveSection: "basic" | "releaseNotes" | undefined = section;
+      let effectiveSection: "basic" | "releaseNotes" | undefined = requestedSection;
       let remoteNeeded = true;
-      if (!section && baselineBeforePush.base) {
+      if (!requestedSection && baselineBeforePush.base) {
         const basicUnsynced = hasUnsyncedSectionChanges(
           filledMeta,
           baselineBeforePush.base,
@@ -353,6 +371,8 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
           const sameApp =
             activeBindingIdRef.current === startBindingId && (selectedAppsRef.current[ucStore] || "") === startAppId;
           const sameVersion = sameApp && selectedVersionIdsRef.current[ucStore] === startVersionId;
+          const syncedMeta: MetadataState =
+            effectiveSection !== "releaseNotes" ? { ...filledMeta, removedLocales: [] } : filledMeta;
           if (result?.remote && result.partial) {
             const partialMsg = t("status.metaPushedRemotePartial", {
               store: storeLabels[ucStore],
@@ -361,14 +381,14 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
             if (!opts.requireComplete) openStoreError(partialMsg, ucStore);
             else setStatusTextState(partialMsg);
           } else if (result?.remote) {
-            if (sameVersion) markLocaleLocalized(ucStore, filledMeta.defaultLocale);
+            if (sameVersion) markLocaleLocalized(ucStore, syncedMeta.defaultLocale);
             if (ucStore === "google" && result.changesNotSentForReview) {
               setStatusText(t("uc.gpSavedNotSentForReview"), { level: "warning" });
             } else {
               setStatusText(t("status.metaPushedRemote", { store: storeLabels[ucStore] }), { level: "success" });
             }
-            if (!section && sameVersion) {
-              const remoteSnap = updateTempSnapshot(filledMeta, deployRef.current[ucStore]);
+            if (!effectiveSection && sameVersion) {
+              const remoteSnap = updateTempSnapshot(syncedMeta, deployRef.current[ucStore]);
               remoteSnapshotsRef.current = { ...remoteSnapshotsRef.current, [ucStore]: remoteSnap };
               setRemoteSnapshots((current) => ({ ...current, [ucStore]: remoteSnap }));
             }
@@ -386,8 +406,8 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
               const previous = tempSnapshotsRef.current[ucStore];
               const nextBase =
                 effectiveSection && previous.base
-                  ? mergeSectionIntoBaseline(previous.base, filledMeta, effectiveSection)
-                  : filledMeta;
+                  ? mergeSectionIntoBaseline(previous.base, syncedMeta, effectiveSection)
+                  : syncedMeta;
               const snapshots: SyncBaseline = {
                 ...updateTempSnapshot(nextBase, deployRef.current[ucStore]),
                 base: nextBase
@@ -399,8 +419,8 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
               if (cached) {
                 const nextBase =
                   effectiveSection && cached.temp.base
-                    ? mergeSectionIntoBaseline(cached.temp.base, filledMeta, effectiveSection)
-                    : filledMeta;
+                    ? mergeSectionIntoBaseline(cached.temp.base, syncedMeta, effectiveSection)
+                    : syncedMeta;
                 const nextTemp: SyncBaseline = {
                   ...updateTempSnapshot(nextBase, cached.deploy),
                   base: nextBase
@@ -408,19 +428,19 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
                 versionDataCache.current[ucStore][startVersionId] = {
                   ...cached,
                   temp: nextTemp,
-                  remote: !section ? updateTempSnapshot(filledMeta, cached.deploy) : cached.remote
+                  remote: !effectiveSection ? updateTempSnapshot(syncedMeta, cached.deploy) : cached.remote
                 };
               }
             }
           }
 
-          if (result?.remote && !result.partial && section !== "releaseNotes" && sameVersion) {
+          if (result?.remote && !result.partial && effectiveSection !== "releaseNotes" && sameVersion) {
             setMetadata((current) => ({
               ...current,
               [ucStore]: {
                 ...current[ucStore],
                 removedLocales: [],
-                ...(!section ? { primaryBackup: { ...current[ucStore].primary } } : {})
+                ...(!effectiveSection ? { primaryBackup: { ...current[ucStore].primary } } : {})
               }
             }));
           }
@@ -430,8 +450,7 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
             if (startVersionId && appIdentifier) {
               const key = draftKey(ucStore, appIdentifier, startVersionId);
               const nextBaseline = tempSnapshotsRef.current[ucStore];
-              const cleanedMeta: MetadataState =
-                section !== "releaseNotes" ? { ...filledMeta, removedLocales: [] } : filledMeta;
+              const cleanedMeta = syncedMeta;
               const appleReleaseTypeStillDirty =
                 ucStore === "apple" &&
                 Boolean(nextBaseline.base) &&
@@ -460,7 +479,7 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
           if (
             ucStore === "apple" &&
             result.remote &&
-            section !== "releaseNotes" &&
+            effectiveSection !== "releaseNotes" &&
             sameVersion &&
             deployRef.current.apple.reviewDetailDirty &&
             appApi?.saveAppStoreReviewDetail

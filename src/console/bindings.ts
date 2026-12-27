@@ -44,6 +44,8 @@ export interface ConsoleUiState {
   /** 统一语言集（含主语言，三步共用） */
   locales: string[];
   localeStatus: Record<string, LocaleStatus>;
+  /** 用户在工作台显式新增的统一语言码（某端当时锁定时，待后续新建可编辑版本后自动补建） */
+  addedLocales?: string[];
   /** 当前编辑语言（点击 chip 全局切换） */
   activeLocale: string;
   /** 最近一次「翻译全部」时各 localized 字段的主语言源文;当前源文与之不同 → 翻译全部红点。 */

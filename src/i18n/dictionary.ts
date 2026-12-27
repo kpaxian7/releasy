@@ -653,6 +653,18 @@ export const dictionary = {
     "zh-CN": "{lang}暂无截图，正在展示主语言「{primary}」的内容；同步云端时不会为 {code} 上传。",
     "en": "No screenshots for {lang}; showing primary language {primary}. Sync will not upload for {code}."
   },
+  "s3.storeNoLocaleHint": {
+    "zh-CN": "{store} 当前版本尚未启用「{lang}」本地化，无法在该端上传此语言截图。",
+    "en": "{store} does not have the {lang} localization enabled on the selected version."
+  },
+  "s3.switchStorePanel": {
+    "zh-CN": "切换到 {store}",
+    "en": "Switch to {store}"
+  },
+  "s3.switchPrimaryLocale": {
+    "zh-CN": "切回{lang}",
+    "en": "Switch to {lang}"
+  },
   "s3.dropLangHint": {
     "zh-CN": "{lang} 已有专属截图；可删除并改用{primary}截图",
     "en": "{lang} has its own screenshots; you can drop them and fall back to {primary}"
@@ -1057,6 +1069,10 @@ export const dictionary = {
   "shot.fileReject.locale": {
     "zh-CN": "这个尺寸只有 {stores} 接受，而它还没有 {locale} 这门语言",
     "en": "only {stores} accepts this size, and it doesn't have the {locale} localization yet"
+  },
+  "shot.fileReject.locked": {
+    "zh-CN": "这个尺寸只有 {stores} 接受，而它的当前版本已锁定不可修改",
+    "en": "only {stores} accepts this size, and its selected version is currently read-only"
   },
   "shot.filesAdded": { "zh-CN": "已添加 {count} 张截图，点「同步云端」上传", "en": "Added {count} screenshot(s). Click Sync to upload." },
   "shot.filesAlreadyQueued": {

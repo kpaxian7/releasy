@@ -80,6 +80,7 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
     accounts: storeAccounts,
     release,
     remote,
+    metadataSync,
     shotsDraft,
     status
   });
@@ -273,7 +274,9 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                     : t("uc.stepComplete")
                   : t("uc.editing"),
                 2: consoleUi
-                  ? `${consoleUi.locales.filter((code) => locales.localeStatusByStep[2][code] !== "pending").length}/${consoleUi.locales.length} ${t("uc.langUnit")}`
+                  ? ucMode === "apple" && ucAppleFirstVersion && !ucReadOnlyByStore.apple
+                    ? t("uc.stepComplete")
+                    : `${consoleUi.locales.filter((code) => locales.isStep2LocaleReady(code)).length}/${consoleUi.locales.length} ${t("uc.langUnit")}`
                   : t("uc.stepPending"),
                 3: ucChecklist
                   ? (() => {

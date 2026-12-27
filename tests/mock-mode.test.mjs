@@ -10,19 +10,23 @@ import { readImageInfo, stripPngAlpha } from "../electron/services/images.js";
 import {
   isMockMode,
   mockFetchAppleMetadata,
+  mockFetchGoogleMetadata,
   mockListAppleApps,
   mockListGoogleApps,
   mockListGoogleVersions,
   mockPollAppleBuild,
   mockPublishGoogle,
   mockPushAppleMetadata,
+  mockPushGoogleMetadata,
   mockSetAppleBuildCompliance,
   mockSubmitAppleForReview,
   mockUploadAppleBuild,
+  mockUploadAppleScreenshots,
   mockUploadGoogleBundle,
+  mockUploadGoogleScreenshots,
   resetMockStoreForTests
 } from "../electron/services/mockStore.js";
-import { generateMockKit } from "../scripts/setup-mock-kit.mjs";
+import { buildGradientPng, generateMockKit } from "../scripts/setup-mock-kit.mjs";
 
 test("isMockMode strictly refuses activation when app is packaged", () => {
   const prev = process.env.RELEASY_MOCK;
@@ -162,6 +166,134 @@ test("generateMockKit creates valid credentials, screenshots, IPA, and AAB fixtu
     assert.equal(gpVersions.versions[0]?.userFraction, 0.25);
   } finally {
     await fs.rm(tempRoot, { recursive: true, force: true });
+    resetMockStoreForTests();
+  }
+});
+
+test("mockStore requires remote localization or store listing before uploading screenshots for newly added locales", () => {
+  resetMockStoreForTests();
+  try {
+    const tabletPng = buildGradientPng({
+      width: 2048,
+      height: 2732,
+      topRgb: [37, 99, 235],
+      bottomRgb: [109, 40, 217]
+    });
+
+    // 1. 未推送新增语言基础信息前，双端截图上传均拒绝（对齐真实 ASC / Google Play API）
+    const rejectedApple = mockUploadAppleScreenshots({
+      appleId: "6500100004",
+      versionId: "as_ver_sk_110",
+      localeCode: "fr-FR",
+      images: [
+        {
+          shotId: "shot-fr-1",
+          fileName: "ipad-fr-01.png",
+          displayType: "APP_IPAD_PRO_3GEN_129",
+          bytes: tabletPng,
+          mimeType: "image/png"
+        }
+      ]
+    });
+    assert.equal(rejectedApple.ok, false);
+    assert.match(rejectedApple.reason || "", /no version localization for fr-FR/);
+
+    const rejectedGoogle = mockUploadGoogleScreenshots({
+      packageName: "com.mockstudio.sketchpad.gp",
+      language: "fr-FR",
+      images: [
+        {
+          shotId: "shot-fr-1",
+          fileName: "ipad-fr-01.png",
+          imageType: "tenInchScreenshots",
+          bytes: tabletPng,
+          mimeType: "image/png"
+        }
+      ]
+    });
+    assert.equal(rejectedGoogle.ok, false);
+    assert.match(rejectedGoogle.reason || "", /no store listing for fr-FR/);
+
+    // 2. 先推送 basic 元数据建出远端语言条目后，双端新增语言截图上传成功并可回读
+    assert.equal(
+      mockPushAppleMetadata({
+        appleId: "6500100004",
+        appStoreVersionId: "as_ver_sk_110",
+        section: "basic",
+        metadata: {
+          defaultLocale: "en-US",
+          translations: {
+            "fr-FR": {
+              appName: "SketchPad Pro",
+              subtitle: "Toile vectorielle iPad",
+              description: "Toile vectorielle infinie pour Apple Pencil.",
+              keywords: "croquis,dessin,vecteur"
+            }
+          }
+        }
+      }).ok,
+      true
+    );
+    assert.equal(
+      mockPushGoogleMetadata({
+        packageName: "com.mockstudio.sketchpad.gp",
+        section: "basic",
+        metadata: {
+          defaultLocale: "en-US",
+          translations: {
+            "fr-FR": {
+              appName: "SketchPad Android",
+              subtitle: "Toile vectorielle infinie pour stylet",
+              description: "Toile vectorielle fluide pour tablettes Android."
+            }
+          }
+        }
+      }).ok,
+      true
+    );
+
+    const uploadedApple = mockUploadAppleScreenshots({
+      appleId: "6500100004",
+      versionId: "as_ver_sk_110",
+      localeCode: "fr-FR",
+      images: [
+        {
+          shotId: "shot-fr-1",
+          fileName: "ipad-fr-01.png",
+          displayType: "APP_IPAD_PRO_3GEN_129",
+          bytes: tabletPng,
+          mimeType: "image/png"
+        }
+      ]
+    });
+    assert.equal(uploadedApple.ok, true);
+
+    const uploadedGoogle = mockUploadGoogleScreenshots({
+      packageName: "com.mockstudio.sketchpad.gp",
+      language: "fr-FR",
+      images: [
+        {
+          shotId: "shot-fr-1",
+          fileName: "ipad-fr-01.png",
+          imageType: "tenInchScreenshots",
+          bytes: tabletPng,
+          mimeType: "image/png"
+        }
+      ]
+    });
+    assert.equal(uploadedGoogle.ok, true);
+
+    const appleAfter = mockFetchAppleMetadata({ appleId: "6500100004", appStoreVersionId: "as_ver_sk_110" });
+    const googleAfter = mockFetchGoogleMetadata({ packageName: "com.mockstudio.sketchpad.gp" });
+    assert.equal(
+      appleAfter.ok && appleAfter.data.remoteAssets.screenshots.some((item) => item.locale === "fr-FR"),
+      true
+    );
+    assert.equal(
+      googleAfter.ok && googleAfter.data.remoteAssets.screenshots.some((item) => item.locale === "fr-FR"),
+      true
+    );
+  } finally {
     resetMockStoreForTests();
   }
 });

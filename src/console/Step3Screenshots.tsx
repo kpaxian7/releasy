@@ -130,8 +130,20 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
   const { t, language } = useI18n();
   const langBackdrop = useBackdropDismiss(() => setLangOpen(false));
   const deleteBackdrop = useBackdropDismiss(() => setDeleteTarget(null));
+  const preferredStore = (): StoreKind => {
+    const viewNorm = normLocale(props.viewLocale);
+    const hasViewOn = (kind: StoreKind) =>
+      props.present[kind] &&
+      !props.readOnlyByStore[kind] &&
+      Array.from(props.shotContext[kind]?.locales || []).some((code) => normLocale(code) === viewNorm);
+    if (hasViewOn("apple")) return "apple";
+    if (hasViewOn("google")) return "google";
+    if (props.present.apple && !props.readOnlyByStore.apple) return "apple";
+    if (props.present.google && !props.readOnlyByStore.google) return "google";
+    return props.present.apple ? "apple" : "google";
+  };
   const firstStore: StoreKind = props.present.apple ? "apple" : "google";
-  const [panelStore, setPanelStore] = useState<StoreKind>(firstStore);
+  const [panelStore, setPanelStore] = useState<StoreKind>(preferredStore);
   const [fileDragOver, setFileDragOver] = useState(false);
   const [langOpen, setLangOpen] = useState(false);
   // 删除确认弹窗仅用于本地成品；线上图删除走「标记待删除→同步云端执行」，草稿本身即缓冲
@@ -188,6 +200,15 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
 
   const viewLang = props.viewLocale || meta.defaultLocale;
   const isPrimaryLang = normLocale(viewLang) === normLocale(meta.defaultLocale);
+  const storeHasViewLang =
+    isPrimaryLang ||
+    Array.from(props.shotContext[store]?.locales || []).some((code) => normLocale(code) === normLocale(viewLang));
+  const otherStoreKind: StoreKind = store === "apple" ? "google" : "apple";
+  const otherStoreHasViewLang =
+    props.present[otherStoreKind] &&
+    Array.from(props.shotContext[otherStoreKind]?.locales || []).some(
+      (code) => normLocale(code) === normLocale(viewLang)
+    );
   /** 顺序草稿的 key：组 × 当前展示语言（操作仅在非回退的精确语言视图下开放） */
   const orderKeyOf = (group: "phone" | "tablet" | "feature") => `${group}|${normLocale(viewLang)}`;
 
@@ -215,8 +236,9 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
   // 曾不分端:本端明明没有这门语言的截图,却显示「已有专属截图」,点「删除本语言截图」删掉的是另一端要传的图
   const isOwnHere = (shot: LocalShot) => shotTargetsStore(shot, store, props.shotContext) && !absorbedHere(shot);
   const createdHasLang = ownLocal.some(isOwnHere);
-  // 语言回退：非主语言 && 该语言在本端既无线上素材、也没有以本端为目标的本地图片 → 展示主语言内容 + 蒙版
+  // 语言回退：本端确实包含该语言 && 非主语言 && 该语言在本端既无线上素材、也没有以本端为目标的本地图片 → 展示主语言内容 + 蒙版
   const fallbackActive =
+    storeHasViewLang &&
     !isPrimaryLang &&
     exactRemote.length === 0 &&
     !createdHasLang &&
@@ -626,8 +648,8 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
   // 有没有可展示的卡片(队列里已被线上那张取代的记录不算,否则面板既没有卡片也没有空状态)
   const hasAny = (["phone", "tablet", "feature"] as const).some((group) => groupCards(group).length > 0);
 
-  // 拖入图片文件即添加到当前语言(只读或本端锁定时不接收);主进程会再按内容校验一遍
-  const canAdd = !props.readOnly && !storeLocked && !props.adding;
+  // 拖入图片文件即添加到当前语言(只读、本端锁定或本端未包含该语言时不接收);主进程会再按内容校验一遍
+  const canAdd = !props.readOnly && !storeLocked && storeHasViewLang && !props.adding;
   // 不用「是否正在拖卡片」的状态来挡:被拖的卡片中途被刷新卸载时收不到 dragend,状态会一直留着,
   // 之后拖入文件就再也没有反应。卡片拖拽不带 Files 类型,按类型区分就够了
   const onFileDragOver = (event: DragEvent<HTMLElement>) => {
@@ -693,7 +715,7 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
               <span>{t("s3.langTotal", { count: targetLanguages.length + 1 })}</span>
               <ChevronDown size={12} />
             </button>
-            {!props.readOnly && !storeLocked ? (
+            {!props.readOnly && !storeLocked && storeHasViewLang ? (
               <button
                 type="button"
                 className="s3-create"
@@ -730,7 +752,28 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
 
         <div className="s3-hairline" />
 
-        {fallbackActive ? (
+        {!storeHasViewLang ? (
+          <div className="s3-fallback-bar">
+            <Info size={13} />
+            <span>
+              {t("s3.storeNoLocaleHint", {
+                store: store === "apple" ? "App Store" : "Google Play",
+                lang: langLabel(viewLang)
+              })}
+            </span>
+            {otherStoreHasViewLang ? (
+              <button type="button" onClick={() => setPanelStore(otherStoreKind)}>
+                {t("s3.switchStorePanel", {
+                  store: otherStoreKind === "apple" ? "App Store" : "Google Play"
+                })}
+              </button>
+            ) : (
+              <button type="button" onClick={() => props.onSelectLocale(meta.defaultLocale)}>
+                {t("s3.switchPrimaryLocale", { lang: langLabel(meta.defaultLocale) })}
+              </button>
+            )}
+          </div>
+        ) : fallbackActive ? (
           <div className="s3-fallback-bar">
             <Info size={13} />
             <span>
@@ -781,7 +824,9 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
           <div className="s3-empty">
             {props.loading[store] ? <RefreshCw size={20} className="spin" /> : <ImageIcon size={20} />}
             <span>{props.loading[store] ? t("remoteMedia.loading") : t("s3.emptyTitle")}</span>
-            {!props.loading[store] && !props.readOnly && !storeLocked ? <span>{t("s3.emptyHint")}</span> : null}
+            {!props.loading[store] && !props.readOnly && !storeLocked && storeHasViewLang ? (
+              <span>{t("s3.emptyHint")}</span>
+            ) : null}
           </div>
         ) : (
           <>

@@ -1,6 +1,7 @@
+import { APPLE_FIELD_LIMITS, GOOGLE_FIELD_LIMITS } from "../../shared/limits.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bindingEnd, defaultConsoleUiState, loadBindingUi, saveBindingUi, type LocaleStatus } from "../console/bindings";
-import { specOf, strictLimit, UNIFIED_FIELDS, type UnifiedFieldKey, type UnifiedFieldSpec } from "../console/fields";
+import { strictLimit, UNIFIED_FIELDS, type UnifiedFieldKey, type UnifiedFieldSpec } from "../console/fields";
 import { localeNameOf, type LocaleProgress } from "../console/LocaleDialog";
 import {
   getEntryValue,
@@ -72,6 +73,8 @@ export function useConsoleLocales({
     versionsRef,
     selectedVersionIds,
     selectedVersionIdsRef,
+    setPendingRemoteDeletes,
+    setPendingRemoteOrders,
     consoleBootLoading,
     loadedVersionIdRef,
     ucReadOnlyByStore,
@@ -92,37 +95,68 @@ export function useConsoleLocales({
   const ucLocaleResetDoneRef = useRef("");
 
   const isStep1LocaleReady = useCallback(
-    (code: string, pair: MetadataPair = metadataPair): boolean => {
-      const nameValue = getEntryValue(pair, specOf("appName"), code);
-      const descValue = getEntryValue(pair, specOf("desc"), code);
-      return (["apple", "google"] as StoreKind[]).every((store) => {
+    (code: string, pair: MetadataPair = metadataPair): boolean =>
+      (["apple", "google"] as StoreKind[]).every((store) => {
         const meta = pair[store];
-        if (!meta || code === meta.defaultLocale) return true;
-        if (ucReadOnlyByStore[store] && !meta.translations?.[code]) return true;
-        const needName = Boolean(meta.primary.appName.trim());
-        const needDesc = Boolean(meta.primary.description.trim());
-        const valName = store === "apple" ? nameValue.apple : nameValue.google;
-        const valDesc = store === "apple" ? descValue.apple : descValue.google;
-        return (!needName || Boolean(valName.trim())) && (!needDesc || Boolean(valDesc.trim()));
-      });
-    },
-    [metadataPair, ucReadOnlyByStore]
+        if (!meta) return true;
+        const isPrimaryOnStore = code === meta.defaultLocale;
+        const data = isPrimaryOnStore ? meta.primary : meta.translations?.[code];
+        if (ucReadOnlyByStore[store]) {
+          return true;
+        }
+        // 非用户显式新增、仅存在于另一端的远端语言，且本端尚未建立该语言包时，不强求本端必填
+        if (!data) {
+          return !(consoleUiRef.current?.addedLocales || []).includes(code);
+        }
+        if (store === "apple") {
+          const nameLen = charLength(data.appName);
+          const descLen = charLength(data.description);
+          const kwLen = charLength(data.keywords);
+          const subLen = charLength(data.subtitle);
+          const promoLen = charLength(data.promotionalText);
+          return (
+            Boolean(data.appName.trim()) &&
+            nameLen <= APPLE_FIELD_LIMITS.appName &&
+            Boolean(data.description.trim()) &&
+            descLen <= APPLE_FIELD_LIMITS.description &&
+            Boolean(data.keywords.trim()) &&
+            kwLen <= APPLE_FIELD_LIMITS.keywords &&
+            subLen <= APPLE_FIELD_LIMITS.subtitle &&
+            promoLen <= APPLE_FIELD_LIMITS.promotionalText
+          );
+        }
+        const nameLen = charLength(data.appName);
+        const shortLen = charLength(data.subtitle);
+        const descLen = charLength(data.description);
+        return (
+          Boolean(data.appName.trim()) &&
+          nameLen <= GOOGLE_FIELD_LIMITS.appName &&
+          Boolean(data.subtitle.trim()) &&
+          shortLen <= GOOGLE_FIELD_LIMITS.shortDescription &&
+          Boolean(data.description.trim()) &&
+          descLen <= GOOGLE_FIELD_LIMITS.description
+        );
+      }),
+    [consoleUiRef, metadataPair, ucReadOnlyByStore]
   );
 
   const isStep2LocaleReady = useCallback(
-    (code: string, pair: MetadataPair = metadataPair): boolean => {
-      const wn = getEntryValue(pair, specOf("whatsnew"), code);
-      return (["apple", "google"] as StoreKind[]).every((store) => {
+    (code: string, pair: MetadataPair = metadataPair): boolean =>
+      (["apple", "google"] as StoreKind[]).every((store) => {
         const meta = pair[store];
-        if (!meta || code === meta.defaultLocale) return true;
+        if (!meta) return true;
         if (store === "apple" && ucAppleFirstVersion) return true;
-        if (ucReadOnlyByStore[store] && !meta.translations?.[code]) return true;
-        if (!meta.primary.releaseNotes.trim()) return true;
-        const valWn = store === "apple" ? wn.apple : wn.google;
-        return Boolean(valWn.trim());
-      });
-    },
-    [metadataPair, ucAppleFirstVersion, ucReadOnlyByStore]
+        if (ucReadOnlyByStore[store]) return true;
+        const isPrimaryOnStore = code === meta.defaultLocale;
+        const data = isPrimaryOnStore ? meta.primary : meta.translations?.[code];
+        if (!data) {
+          return !(consoleUiRef.current?.addedLocales || []).includes(code);
+        }
+        const notes = data.releaseNotes || "";
+        const limit = store === "apple" ? APPLE_FIELD_LIMITS.releaseNotes : GOOGLE_FIELD_LIMITS.releaseNotes;
+        return Boolean(notes.trim()) && charLength(notes) <= limit;
+      }),
+    [consoleUiRef, metadataPair, ucAppleFirstVersion, ucReadOnlyByStore]
   );
 
   const localeStatusByStep = useMemo((): Record<1 | 2, Record<string, LocaleStatus>> => {
@@ -272,13 +306,69 @@ export function useConsoleLocales({
         const meta = metadata[store];
         return code === meta.defaultLocale || Boolean(meta.translations[code]);
       });
-    const filledInAllEnds = (code: string) =>
-      (["apple", "google"] as StoreKind[]).every((store) => {
-        if (!bindingEnd(activeBinding, store)) return true;
+    const filledInAllEnds = (code: string) => {
+      const currentPair: MetadataPair = {
+        apple: activeBinding.apple ? metadata.apple : undefined,
+        google: activeBinding.google ? metadata.google : undefined
+      };
+      return isStep1LocaleReady(code, currentPair) && isStep2LocaleReady(code, currentPair);
+    };
+
+    // 若用户此前在某端锁定时新增过统一语言（addedLocales），待该端切换/新建为可编辑版本后自动补建语言骨架并镜像共享文案
+    const userAdded = consoleUiRef.current?.addedLocales || [];
+    if (userAdded.length > 0) {
+      (["apple", "google"] as StoreKind[]).forEach((store) => {
+        if (!bindingEnd(activeBinding, store) || !editableLoaded(store)) return;
         const meta = metadata[store];
-        const data = code === meta.defaultLocale ? meta.primary : meta.translations[code];
-        return Boolean(data && (data.appName || "").trim() && (data.description || "").trim());
+        const missingCodes = userAdded.filter(
+          (code) =>
+            code &&
+            code !== meta.defaultLocale &&
+            !meta.translations?.[code] &&
+            !(meta.removedLocales || []).includes(code)
+        );
+        if (missingCodes.length === 0) return;
+        const other: StoreKind = store === "apple" ? "google" : "apple";
+        const otherMeta = bindingEnd(activeBinding, other) ? metadata[other] : undefined;
+        const splitSet = new Set(consoleUiRef.current?.splitFields || []);
+        setMetadata((current) => {
+          const curMeta = current[store];
+          let nextTranslations = { ...curMeta.translations };
+          let available = [...(curMeta.availableLanguages || [])];
+          let changed = false;
+          for (const code of missingCodes) {
+            if (code === curMeta.defaultLocale || nextTranslations[code]) continue;
+            const otherData =
+              otherMeta && (code === otherMeta.defaultLocale ? otherMeta.primary : otherMeta.translations?.[code]);
+            const seed: MetadataLocale = {
+              ...emptyLocalePack(),
+              appName: !splitSet.has("appName") && otherData?.appName ? otherData.appName : "",
+              description: !splitSet.has("desc") && otherData?.description ? otherData.description : "",
+              releaseNotes:
+                !(store === "apple" && ucAppleFirstVersion) && !splitSet.has("whatsnew") && otherData?.releaseNotes
+                  ? otherData.releaseNotes
+                  : "",
+              websiteUrl: curMeta.websiteUrl || curMeta.primary.websiteUrl || "",
+              supportUrl: curMeta.supportUrl || curMeta.primary.supportUrl || "",
+              privacyUrl: curMeta.privacyUrl || curMeta.primary.privacyUrl || "",
+              privacyChoicesUrl: curMeta.privacyChoicesUrl || curMeta.primary.privacyChoicesUrl || ""
+            };
+            nextTranslations = { ...nextTranslations, [code]: seed };
+            if (!available.includes(code)) available = [...available, code];
+            changed = true;
+          }
+          if (!changed) return current;
+          return {
+            ...current,
+            [store]: {
+              ...curMeta,
+              translations: nextTranslations,
+              availableLanguages: available
+            }
+          };
+        });
       });
+    }
 
     const resetActiveLocale = ucLocaleResetDoneRef.current !== activeBinding.id;
     if (resetActiveLocale) ucLocaleResetDoneRef.current = activeBinding.id;
@@ -321,11 +411,15 @@ export function useConsoleLocales({
     bindingUiLoadedFor,
     consoleBootLoading,
     consoleUiRef,
+    isStep1LocaleReady,
+    isStep2LocaleReady,
     loadedVersionIdRef,
     metadata,
     setConsoleUi,
+    setMetadata,
     showUcToast,
     t,
+    ucAppleFirstVersion,
     ucDivergenceKeyRef,
     versionsRef,
     workspace
@@ -457,10 +551,10 @@ export function useConsoleLocales({
       const available = meta.availableLanguages || [];
       const seed: MetadataLocale = {
         ...emptyLocalePack(),
-        websiteUrl: meta.primary.websiteUrl || "",
-        supportUrl: meta.primary.supportUrl || "",
-        privacyUrl: meta.primary.privacyUrl || "",
-        privacyChoicesUrl: meta.primary.privacyChoicesUrl || ""
+        websiteUrl: meta.websiteUrl || meta.primary.websiteUrl || "",
+        supportUrl: meta.supportUrl || meta.primary.supportUrl || "",
+        privacyUrl: meta.privacyUrl || meta.primary.privacyUrl || "",
+        privacyChoicesUrl: meta.privacyChoicesUrl || meta.primary.privacyChoicesUrl || ""
       };
       return {
         ...current,
@@ -498,9 +592,11 @@ export function useConsoleLocales({
     (["apple", "google"] as StoreKind[]).forEach((store) => {
       if (bindingEnd(activeBinding, store) && !ucReadOnlyByStore[store]) addLocaleToStore(store, code);
     });
+    const nextAdded = Array.from(new Set([...(consoleUi.addedLocales || []), code]));
     setConsoleUi({
       ...consoleUi,
       locales: [...consoleUi.locales, code],
+      addedLocales: nextAdded,
       localeStatus: { ...consoleUi.localeStatus, [code]: "pending" }
     });
     showUcToast(t("uc.toastLocaleAdded", { name: localeNameOf(code, uiLanguage) }));
@@ -529,15 +625,37 @@ export function useConsoleLocales({
     });
     const nextStatus = { ...consoleUi.localeStatus };
     delete nextStatus[code];
+    const nextAdded = (consoleUi.addedLocales || []).filter((item) => item !== code);
     setConsoleUi({
       ...consoleUi,
       locales: consoleUi.locales.filter((item) => item !== code),
+      addedLocales: nextAdded,
       localeStatus: nextStatus,
       activeLocale: consoleUi.activeLocale === code ? primary : consoleUi.activeLocale
     });
+    const normRemoved = code.toLowerCase().replace(/_/g, "-");
     setLocalShots((current) => {
       const queueStore: StoreKind = activeBinding.apple ? "apple" : "google";
-      return { ...current, [queueStore]: current[queueStore].filter((shot) => shot.locale !== code) };
+      return {
+        ...current,
+        [queueStore]: current[queueStore].filter(
+          (shot) => (shot.locale || "").toLowerCase().replace(/_/g, "-") !== normRemoved
+        )
+      };
+    });
+    setPendingRemoteDeletes((current) => ({
+      apple: current.apple.filter((asset) => (asset.locale || "").toLowerCase().replace(/_/g, "-") !== normRemoved),
+      google: current.google.filter((asset) => (asset.locale || "").toLowerCase().replace(/_/g, "-") !== normRemoved)
+    }));
+    setPendingRemoteOrders((current) => {
+      const filterOrders = (orders: Record<string, (typeof current.apple)[string]>) =>
+        Object.fromEntries(
+          Object.entries(orders).filter(([orderKey]) => !orderKey.toLowerCase().endsWith(`|${normRemoved}`))
+        );
+      return {
+        apple: filterOrders(current.apple),
+        google: filterOrders(current.google)
+      };
     });
     showUcToast(t("uc.toastLocaleRemoved", { name: localeNameOf(code, uiLanguage) }));
   };
@@ -715,18 +833,29 @@ export function useConsoleLocales({
 
       const writtenCodes = new Set<string>();
       const lockSnapshot = { ...ucReadOnlyByStore };
+      const shouldSkipStoreField = (
+        basePair: MetadataPair,
+        store: StoreKind,
+        spec: UnifiedFieldSpec,
+        locale: string
+      ) => {
+        if (lockSnapshot[store]) return true;
+        // 双端主语言不同时（如 AS 主语言 en-US、GP 主语言 zh-CN）：若另一端该字段已有人工原文则保护不覆盖，为空则允许翻译自动补齐
+        if (locale !== primary && basePair[store]?.defaultLocale === locale) {
+          return Boolean(getEntryValue(basePair, spec, locale)[store].trim());
+        }
+        return false;
+      };
       const applyChangesToPair = (basePair: MetadataPair): MetadataPair => {
         let pair = basePair;
-        const skipStore = (store: StoreKind, locale: string) =>
-          lockSnapshot[store] || (locale !== primary && pair[store]?.defaultLocale === locale);
         for (const change of changes) {
           if (change.target === "sync") {
             for (const store of change.spec.stores) {
-              if (skipStore(store, change.locale)) continue;
+              if (shouldSkipStoreField(pair, store, change.spec, change.locale)) continue;
               pair = setEntryValue(pair, change.spec, change.locale, store, change.text);
             }
           } else {
-            if (skipStore(change.target, change.locale)) continue;
+            if (shouldSkipStoreField(pair, change.target, change.spec, change.locale)) continue;
             pair = setEntryValue(pair, change.spec, change.locale, change.target, change.text);
           }
         }
@@ -738,19 +867,21 @@ export function useConsoleLocales({
         google: activeBinding?.google ? metadataRef.current.google : undefined
       };
       if (changes.length > 0) {
-        const liveMeta = metadataRef.current;
-        const skipStoreFor = (store: StoreKind, locale: string) =>
-          lockSnapshot[store] || (locale !== primary && liveMeta[store]?.defaultLocale === locale);
         for (const change of changes) {
           if (change.target === "sync") {
             if (
               change.spec.stores.some(
-                (store) => Boolean(activeBinding?.[store]) && !skipStoreFor(store, change.locale)
+                (store) =>
+                  Boolean(activeBinding?.[store]) &&
+                  !shouldSkipStoreField(previewAfterPair, store, change.spec, change.locale)
               )
             ) {
               writtenCodes.add(change.locale);
             }
-          } else if (activeBinding?.[change.target] && !skipStoreFor(change.target, change.locale)) {
+          } else if (
+            activeBinding?.[change.target] &&
+            !shouldSkipStoreField(previewAfterPair, change.target, change.spec, change.locale)
+          ) {
             writtenCodes.add(change.locale);
           }
         }
@@ -775,24 +906,8 @@ export function useConsoleLocales({
       }
       const otherStepHasMissingRequired = (code: string): boolean => {
         if (targetStep === undefined) return false;
-        if (targetStep === 2) {
-          return (["apple", "google"] as StoreKind[]).some((store) => {
-            const meta = previewAfterPair[store];
-            if (!meta || lockSnapshot[store] || meta.defaultLocale === code) return false;
-            const hasPrimary = Boolean(meta.primary.appName.trim() || meta.primary.description.trim());
-            if (!hasPrimary) return false;
-            const loc = meta.translations?.[code];
-            return !loc || !loc.appName.trim() || !loc.description.trim();
-          });
-        }
-        return (["apple", "google"] as StoreKind[]).some((store) => {
-          const meta = previewAfterPair[store];
-          if (!meta || lockSnapshot[store] || meta.defaultLocale === code) return false;
-          if (store === "apple" && ucAppleFirstVersion) return false;
-          if (!meta.primary.releaseNotes.trim()) return false;
-          const loc = meta.translations?.[code];
-          return !loc || !loc.releaseNotes.trim();
-        });
+        if (targetStep === 2) return !isStep1LocaleReady(code, previewAfterPair);
+        return !isStep2LocaleReady(code, previewAfterPair);
       };
 
       setConsoleUi((current) => {
@@ -862,6 +977,8 @@ export function useConsoleLocales({
     cancelTranslate,
     ucTranslateStaleByStep,
     localeStatusByStep,
+    isStep1LocaleReady,
+    isStep2LocaleReady,
     handleEntryChange,
     handleToggleSplit,
     handleAddUnifiedLocale,

@@ -96,20 +96,20 @@ export function LocaleDialog(props: LocaleDialogProps) {
             </div>
             <div className="uc-locale-table">
               {props.locales.map((code) => {
-                const status = props.status[code];
                 const primary = code === props.primary;
                 const undeletable = primary || protectedCodes.has(code);
                 const progress = props.progressOf(code);
+                const isPending = !primary && (!progress.info || !progress.whatsnew);
                 return (
                   <div className="uc-locale-row" key={code}>
                     <span className="uc-locale-name">{localeNameOf(code, language)}</span>
                     <span className="uc-mono uc-dim">{code}</span>
                     <span
-                      className={`uc-locale-status${primary ? " is-primary" : ""}${status === "pending" ? " is-pending" : ""}`}
+                      className={`uc-locale-status${primary ? " is-primary" : ""}${isPending ? " is-pending" : ""}`}
                     >
                       {primary
                         ? t("uc.localePrimary")
-                        : status === "pending"
+                        : isPending
                         ? t("uc.localePending")
                         : t("uc.localeDone")}
                     </span>

@@ -12,6 +12,7 @@ import {
 } from "../console/shots";
 import { useT, type TranslationKey } from "../i18n";
 import type { LocalShot, RemoteAsset, StoreKind } from "../types";
+import type { MetadataSyncActions } from "./useMetadataSync";
 import type { ReleaseStoreState } from "./useReleaseStoreState";
 import type { RemoteMetadataActions } from "./useRemoteMetadata";
 import type { ShotsDraftStore } from "./useShotsDraftStore";
@@ -24,6 +25,7 @@ interface UseScreenshotsSyncDeps {
   accounts: StoreAccountsState;
   release: ReleaseStoreState;
   remote: RemoteMetadataActions;
+  metadataSync: MetadataSyncActions;
   shotsDraft: ShotsDraftStore;
   status: StatusBridge;
 }
@@ -34,7 +36,14 @@ interface UseScreenshotsSyncDeps {
  * - 管理线上截图的「待删除」与「顺序调整」本地草稿；
  * - 「同步云端」依次执行先删、后排、再按端按语言上传，按端独立记录已传状态以支持单端重试。
  */
-export function useScreenshotsSync({ accounts, release, remote, shotsDraft, status }: UseScreenshotsSyncDeps) {
+export function useScreenshotsSync({
+  accounts,
+  release,
+  remote,
+  metadataSync,
+  shotsDraft,
+  status
+}: UseScreenshotsSyncDeps) {
   const t = useT();
   const { apps, selectedApps, selectedAppsRef } = accounts;
   const {
@@ -49,6 +58,7 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
     setPendingRemoteDeletes,
     pendingRemoteOrders,
     setPendingRemoteOrders,
+    tempSnapshotsRef,
     ucReadOnlyByStore,
     ucShotContext
   } = release;
@@ -127,6 +137,34 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
 
     shotsSyncingRef.current = true;
     setShotsSyncing(true);
+
+    // 若待传截图中包含刚新增但尚未同步至远端的语言（远端尚无 versionLocalization / store listing），
+    // 先自动同步该端的基础信息以在远端建出语言条目；若基础信息必填项未填妥则由校验提示引导补全并中止本次截图上传。
+    const normLoc = (val?: string) => (val || "").toLowerCase().replace(/_/g, "-");
+    for (const p of perStore) {
+      if (p.blocked || p.locked) continue;
+      const base = tempSnapshotsRef.current[p.store].base;
+      if (!base) continue;
+      const remoteLocales = new Set(
+        [base.defaultLocale, ...Object.keys(base.translations || {})].map(normLoc).filter(Boolean)
+      );
+      const hasUnsyncedShotLocale = items.some(
+        (shot) => needs(shot, p.store) && !remoteLocales.has(normLoc(shot.locale))
+      );
+      if (hasUnsyncedShotLocale) {
+        let synced = false;
+        try {
+          synced = await metadataSync.pushMetadataRemote(p.store, "basic");
+        } finally {
+          if (!synced) {
+            shotsSyncingRef.current = false;
+            setShotsSyncing(false);
+          }
+        }
+        if (!synced) return;
+      }
+    }
+
     setLocalShots((current) => ({
       ...current,
       [ucStore]: current[ucStore].map((shot) =>
@@ -537,11 +575,20 @@ export function useScreenshotsSync({ accounts, release, remote, shotsDraft, stat
           rejected.push(`${info.fileName}：${t("shot.fileReject.size", { size: `${info.width}×${info.height}` })}`);
           continue;
         }
-        if (!sizeStores.some((store) => shotTargetsStore(shot, store, ucShotContext))) {
+        const localeMatchingStores = sizeStores.filter((store) => shotTargetsStore(shot, store, ucShotContext));
+        if (localeMatchingStores.length === 0) {
           rejected.push(
             `${info.fileName}：${t("shot.fileReject.locale", {
               stores: sizeStores.map((store) => storeLabels[store]).join(" / "),
               locale
+            })}`
+          );
+          continue;
+        }
+        if (!localeMatchingStores.some((store) => Boolean(ucShotContext[store]?.writable))) {
+          rejected.push(
+            `${info.fileName}：${t("shot.fileReject.locked", {
+              stores: localeMatchingStores.map((store) => storeLabels[store]).join(" / ")
             })}`
           );
           continue;
