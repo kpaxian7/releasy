@@ -309,17 +309,61 @@ app.whenReady().then(async () => {
           };
         }
 
-        // c) 点击已绑定条目进入工作台，校验左侧栏顶部应用卡同时展示双图标与双名称
+        // 等待飞入动画落位后校验像素级严格网格对齐（图标同高无遮挡、iOS/Android 标签等宽、应用名与包名起始 X 轴严格一致、跨行对齐）
+        await Promise.all(sketchBoundRow.getAnimations().map((anim) => anim.finished.catch(() => {})));
+        const near = (a, b) => Math.abs(a - b) < 0.5;
+        const iconRect0 = sketchDualIcons[0].getBoundingClientRect();
+        const iconRect1 = sketchDualIcons[1].getBoundingClientRect();
+        if (!near(iconRect0.top, iconRect1.top) || iconRect0.right > iconRect1.left + 0.5) {
+          return { stage: "mock-dual-icons-misaligned", iconRect0, iconRect1 };
+        }
+        const tagRect0 = nameRows[0].querySelector(".uc-bind-store-tag").getBoundingClientRect();
+        const tagRect1 = nameRows[1].querySelector(".uc-bind-store-tag").getBoundingClientRect();
+        const nameRect0 = nameRows[0].querySelector(".uc-bind-app-name").getBoundingClientRect();
+        const nameRect1 = nameRows[1].querySelector(".uc-bind-app-name").getBoundingClientRect();
+        const idRect0 = nameRows[0].querySelector(".uc-bind-app-id").getBoundingClientRect();
+        const idRect1 = nameRows[1].querySelector(".uc-bind-app-id").getBoundingClientRect();
+        if (
+          !near(tagRect0.left, tagRect1.left) ||
+          !near(tagRect0.width, tagRect1.width) ||
+          !near(nameRect0.left, nameRect1.left) ||
+          !near(idRect0.left, idRect1.left)
+        ) {
+          return {
+            stage: "mock-bound-row-columns-misaligned",
+            tags: [tagRect0, tagRect1],
+            names: [nameRect0, nameRect1],
+            ids: [idRect0, idRect1]
+          };
+        }
+        const row1TextLeft = boundRow1.querySelector(".uc-bind-app-text").getBoundingClientRect().left;
+        const row2TextLeft = sketchBoundRow.querySelector(".uc-bind-app-text").getBoundingClientRect().left;
+        if (!near(row1TextLeft, row2TextLeft)) {
+          return { stage: "mock-cross-row-text-column-misaligned", row1TextLeft, row2TextLeft };
+        }
+
+        // c) 点击已绑定条目进入工作台，校验左侧栏顶部应用卡同时展示双图标与双名称且标签/名称严格对齐
         const enterBtn = sketchBoundRow.querySelector(".uc-bind-row-main");
         if (!enterBtn) return { stage: "mock-bound-row-main-btn-missing" };
         enterBtn.click();
 
         const workbench = await waitFor(() => document.querySelector(".uc-workbench"));
         if (!workbench) return { stage: "mock-enter-workbench-timeout" };
-        const railDualIcons = document.querySelectorAll(".uc-side-appcard .uc-side-dual-tile").length;
-        const railNameRows = document.querySelectorAll(".uc-side-appcard .uc-side-name-row").length;
-        if (railDualIcons !== 2 || railNameRows !== 2) {
-          return { stage: "mock-rail-dual-display-mismatch", railDualIcons, railNameRows };
+        const railDualTiles = document.querySelectorAll(".uc-side-appcard .uc-side-dual-tile");
+        const railRows = document.querySelectorAll(".uc-side-appcard .uc-side-name-row");
+        if (railDualTiles.length !== 2 || railRows.length !== 2) {
+          return {
+            stage: "mock-rail-dual-display-mismatch",
+            railDualIcons: railDualTiles.length,
+            railNameRows: railRows.length
+          };
+        }
+        const railTag0 = railRows[0].querySelector(".uc-side-store-tag").getBoundingClientRect();
+        const railTag1 = railRows[1].querySelector(".uc-side-store-tag").getBoundingClientRect();
+        const railName0 = railRows[0].querySelector(".uc-side-name-text").getBoundingClientRect();
+        const railName1 = railRows[1].querySelector(".uc-side-name-text").getBoundingClientRect();
+        if (!near(railTag0.width, railTag1.width) || !near(railName0.left, railName1.left)) {
+          return { stage: "mock-rail-tags-or-names-misaligned", railTag0, railTag1, railName0, railName1 };
         }
 
         return {

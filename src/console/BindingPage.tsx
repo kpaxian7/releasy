@@ -267,16 +267,18 @@ function BoundAppRow(props: BoundAppRowProps) {
         onPointerLeave={() => setHoveredStore(null)}
       >
         <span className="uc-bind-app">
-          {apple && google ? (
-            <DualAppIcon
-              apple={apple}
-              google={google}
-              activeStore={hoveredStore}
-              onHoverStore={handleHoverStore}
-            />
-          ) : (
-            <AppIcon name={name} iconUrl={display.iconUrl} size="lg" />
-          )}
+          <span className="uc-bind-media">
+            {apple && google ? (
+              <DualAppIcon
+                apple={apple}
+                google={google}
+                activeStore={hoveredStore}
+                onHoverStore={handleHoverStore}
+              />
+            ) : (
+              <AppIcon name={name} iconUrl={display.iconUrl} size="lg" />
+            )}
+          </span>
 
           {apple && google && display.hasDistinctNames ? (
             <span className="uc-bind-app-text is-dual-names">
@@ -1141,7 +1143,11 @@ export function BindingPage(props: BindingPageProps) {
               <h2 id="uc-bind-bound-title">{t("binding.boundTitle")}</h2>
               <span className="uc-bind-count">{props.bindings.length}</span>
             </div>
-            <div className="uc-bind-table">
+            <div
+              className={`uc-bind-table${
+                visibleBound.some((item) => Boolean(item.apple && item.google)) ? " has-dual" : ""
+              }`}
+            >
               {visibleBound.length === 0 ? <p className="uc-bind-none">{t("binding.noMatch")}</p> : null}
               {visibleBound.map((binding) => (
                 <BoundAppRow
