@@ -351,9 +351,9 @@ export function useConsoleLocales({
 
   // 补绑合并（spec 步骤 00-A）
   useEffect(() => {
-    const seed = pendingSeedRef.current;
-    if (!seed || !activeBinding || !consoleUi) return;
-    if (seed.bindingId !== activeBinding.id) return;
+    if (!activeBinding || !consoleUi) return;
+    const seed = pendingSeedRef.current[activeBinding.id];
+    if (!seed) return;
     if (consoleBootLoading.apple || consoleBootLoading.google) return;
     if (!metadataPair.apple || !metadataPair.google) return;
     if (
@@ -362,7 +362,7 @@ export function useConsoleLocales({
     ) {
       return;
     }
-    pendingSeedRef.current = null;
+    delete pendingSeedRef.current[activeBinding.id];
     if (ucReadOnlyByStore[seed.to]) return;
     const locales = consoleUi.locales;
     const present = { apple: Boolean(metadataPair.apple), google: Boolean(metadataPair.google) };

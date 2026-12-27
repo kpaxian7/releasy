@@ -66,15 +66,46 @@ export function bindingModeOfBinding(binding: AppBinding): BindingMode {
   return binding.apple ? "apple" : "google";
 }
 
+export interface BindingDisplayInfo {
+  /** 综合展示名：双端异名时拼为 "iOS 名 / Android 名"，双端同名或单端时返回单一名称 */
+  name: string;
+  /** 主名称（优先 App Store，无则 Google Play） */
+  primaryName: string;
+  appleName: string;
+  googleName: string;
+  /** 双端均已绑定且去除首尾空白后的名称不同 */
+  hasDistinctNames: boolean;
+  /** 是否同时绑定了 App Store 与 Google Play 两端 */
+  isDual: boolean;
+  /** 主图标回退（优先 App Store，无则 Google Play） */
+  iconUrl?: string;
+  appleIconUrl?: string;
+  googleIconUrl?: string;
+}
+
 /**
- * 展示名与图标：优先 App Store 端，无 AS 端则取 Google Play 端（spec 步骤 00-A 规则 8）。
- * 图标按值回落：AS 端存在但没图标时用 GP 端图标兜底（名同理），避免显示占位灰块。
+ * 展示名与图标：
+ * - 单端或双端同名时返回单一名称；双端名称不同时同时保留两端名称并拼出综合名，供通知、弹窗与双行组件使用。
+ * - 图标同时透出两端独立 iconUrl 及主回退 iconUrl。
  * 无名时返回空串，由调用方用 t("common.unnamedApp") 兜底（保持 i18n）。
  */
-export function bindingDisplay(binding: AppBinding): { name: string; iconUrl?: string } {
+export function bindingDisplay(binding: AppBinding): BindingDisplayInfo {
+  const appleName = (binding.apple?.name || "").trim();
+  const googleName = (binding.google?.name || "").trim();
+  const isDual = Boolean(binding.apple && binding.google);
+  const hasDistinctNames = Boolean(isDual && appleName && googleName && appleName !== googleName);
+  const primaryName = appleName || googleName;
+  const name = hasDistinctNames ? `${appleName} / ${googleName}` : primaryName;
   return {
-    name: binding.apple?.name || binding.google?.name || "",
-    iconUrl: binding.apple?.iconUrl || binding.google?.iconUrl
+    name,
+    primaryName,
+    appleName,
+    googleName,
+    hasDistinctNames,
+    isDual,
+    iconUrl: binding.apple?.iconUrl || binding.google?.iconUrl,
+    appleIconUrl: binding.apple?.iconUrl,
+    googleIconUrl: binding.google?.iconUrl
   };
 }
 

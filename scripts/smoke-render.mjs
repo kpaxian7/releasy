@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { registerAllIpcHandlers } from "../electron/ipc/index.js";
+import { seedMockAccountsIfNeeded } from "../electron/services/mockStore.js";
 import { installCsp } from "../electron/window.js";
 
 // 冒烟测试：使用独立临时 userData 目录，在开启 sandbox: true + contextIsolation: true + preload.cjs 的真实安全边界下，
@@ -212,6 +213,134 @@ app.whenReady().then(async () => {
   }
   if (result.guideSteps === 0) return fail("connect guide page rendered no steps");
   if (result.settingsPanels === 0) return fail("settings page rendered no panels");
+
+  // 5. 开启沙盒 Mock 数据源，校验：
+  //    a) 同名双端应用点「绑定」后留在绑定页、移入上方「已绑定」并同时展示两端不同图标；
+  //    b) 异名双端应用（SketchPad Pro ⇄ SketchPad Android）在配对抽屉确认后留在绑定页、同时展示双图标与双名称；
+  //    c) 点击已绑定条目进入工作台后，左侧栏应用卡同样展示双图标与双名称。
+  let mockResult;
+  try {
+    process.env.RELEASY_MOCK = "1";
+    await seedMockAccountsIfNeeded();
+    await win.loadURL(targetUrl);
+    mockResult = await win.webContents.executeJavaScript(`
+      (async () => {
+        const STEP_TIMEOUT_MS = ${STEP_TIMEOUT_MS};
+        const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const waitFor = async (probe) => {
+          const deadline = Date.now() + STEP_TIMEOUT_MS;
+          for (;;) {
+            const value = probe();
+            if (value) return value;
+            if (Date.now() > deadline) return null;
+            await wait(80);
+          }
+        };
+        const buttonByText = (root, pattern) =>
+          [...root.querySelectorAll("button")].find((button) => pattern.test(button.textContent || ""));
+
+        const pendingRows = await waitFor(() => {
+          const rows = document.querySelectorAll(".uc-bind-page .uc-bind-prow");
+          return rows.length >= 4 ? rows : null;
+        });
+        if (!pendingRows) return { stage: "mock-pending-rows-timeout" };
+
+        // a) 绑定 PixelSnap（同名、双端不同图标）
+        const pixelPending = [...pendingRows].find((row) => (row.textContent || "").includes("PixelSnap"));
+        if (!pixelPending) return { stage: "mock-pixelsnap-row-missing" };
+        const bindPairBtn = buttonByText(pixelPending, /^绑定$|^Bind$/);
+        if (!bindPairBtn) return { stage: "mock-pixelsnap-bind-btn-missing" };
+        bindPairBtn.click();
+
+        const boundRow1 = await waitFor(() => document.querySelector(".uc-bind-page .uc-bind-row"));
+        if (!boundRow1) return { stage: "mock-bound-row-not-created" };
+        if (document.querySelector(".uc-workbench")) {
+          return { stage: "mock-unexpectedly-entered-workbench-on-pair-bind" };
+        }
+        const dualImgs1 = [...boundRow1.querySelectorAll(".uc-bind-dual-icons img")];
+        if (dualImgs1.length !== 2 || dualImgs1[0].getAttribute("src") === dualImgs1[1].getAttribute("src")) {
+          return { stage: "mock-dual-icons-missing-or-identical", count: dualImgs1.length };
+        }
+
+        // b) 通过配对抽屉绑定异名应用 SketchPad Pro ⇄ SketchPad Android
+        const sketchPending = [...document.querySelectorAll(".uc-bind-page .uc-bind-prow")].find((row) =>
+          (row.textContent || "").includes("SketchPad Pro")
+        );
+        if (!sketchPending) return { stage: "mock-sketchpad-row-missing" };
+        const openDrawerBtn = sketchPending.querySelector("button.uc-bind-slot");
+        if (!openDrawerBtn) return { stage: "mock-sketchpad-slot-btn-missing" };
+        openDrawerBtn.click();
+
+        const drawer = await waitFor(() => document.querySelector(".uc-bind-drawer"));
+        if (!drawer) return { stage: "mock-pair-drawer-timeout" };
+        const candidateBtn = [...drawer.querySelectorAll(".uc-bind-cand")].find((btn) =>
+          (btn.textContent || "").includes("SketchPad Android")
+        );
+        if (!candidateBtn) return { stage: "mock-sketchpad-candidate-missing" };
+        candidateBtn.click();
+
+        const confirmPairBtn = await waitFor(() => {
+          const btn = buttonByText(drawer, /配对并绑定|Pair & bind/);
+          return btn && !btn.disabled ? btn : null;
+        });
+        if (!confirmPairBtn) {
+          return { stage: "mock-confirm-pair-btn-missing" };
+        }
+        confirmPairBtn.click();
+
+        const sketchBoundRow = await waitFor(() =>
+          [...document.querySelectorAll(".uc-bind-page .uc-bind-row")].find(
+            (row) =>
+              (row.textContent || "").includes("SketchPad Pro") &&
+              (row.textContent || "").includes("SketchPad Android")
+          )
+        );
+        if (!sketchBoundRow) return { stage: "mock-sketchpad-bound-row-missing" };
+        if (document.querySelector(".uc-workbench")) {
+          return { stage: "mock-unexpectedly-entered-workbench-on-drawer-bind" };
+        }
+        const nameRows = sketchBoundRow.querySelectorAll(".uc-bind-name-row");
+        const sketchDualIcons = sketchBoundRow.querySelectorAll(".uc-bind-dual-icons .uc-bind-dual-tile");
+        if (nameRows.length !== 2 || sketchDualIcons.length !== 2) {
+          return {
+            stage: "mock-dual-names-or-icons-mismatch",
+            nameRows: nameRows.length,
+            dualIcons: sketchDualIcons.length
+          };
+        }
+
+        // c) 点击已绑定条目进入工作台，校验左侧栏顶部应用卡同时展示双图标与双名称
+        const enterBtn = sketchBoundRow.querySelector(".uc-bind-row-main");
+        if (!enterBtn) return { stage: "mock-bound-row-main-btn-missing" };
+        enterBtn.click();
+
+        const workbench = await waitFor(() => document.querySelector(".uc-workbench"));
+        if (!workbench) return { stage: "mock-enter-workbench-timeout" };
+        const railDualIcons = document.querySelectorAll(".uc-side-appcard .uc-side-dual-tile").length;
+        const railNameRows = document.querySelectorAll(".uc-side-appcard .uc-side-name-row").length;
+        if (railDualIcons !== 2 || railNameRows !== 2) {
+          return { stage: "mock-rail-dual-display-mismatch", railDualIcons, railNameRows };
+        }
+
+        return {
+          stage: "ok",
+          boundCount: 2,
+          dualIconsVerified: true,
+          dualNamesVerified: true,
+          railDualDisplayVerified: true
+        };
+      })()
+    `);
+  } catch (err) {
+    fail("mock binding smoke threw", err?.message || String(err));
+    return;
+  }
+
+  console.log(JSON.stringify({ mockBindingSmoke: mockResult }, null, 2));
+  if (!mockResult || mockResult.stage !== "ok") {
+    fail(`mock binding smoke reported stage=${mockResult?.stage || "unknown"}`, mockResult);
+    return;
+  }
   if (rendererErrors.length > 0) return fail("renderer logged console.error during smoke run");
 
   finished = true;

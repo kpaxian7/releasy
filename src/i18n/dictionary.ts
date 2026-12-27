@@ -254,7 +254,9 @@ export const dictionary = {
   "binding.unbind": { "zh-CN": "解绑", "en": "Unbind" },
   "binding.created": { "zh-CN": "已创建绑定「{name}」", "en": "Binding \"{name}\" created" },
   "binding.deleted": { "zh-CN": "已解绑「{name}」，相关草稿已作废", "en": "\"{name}\" unbound; drafts discarded" },
-  "binding.bindAndEnter": { "zh-CN": "绑定并进入工作台", "en": "Bind & open console" },
+  "binding.bindAndEnter": { "zh-CN": "配对并绑定", "en": "Pair & bind" },
+  "binding.storeTagApple": { "zh-CN": "iOS", "en": "iOS" },
+  "binding.storeTagGoogle": { "zh-CN": "Android", "en": "Android" },
   "binding.drawerMissingBody": { "zh-CN": "它可能只在 {store} 上架。先单独绑定，以后在应用的「···」菜单里补绑 {other}。", "en": "It may only be on {store}. Bind it on its own and pair {other} later from the app's ··· menu." },
   "binding.drawerMissingTitle": { "zh-CN": "{other} 里没有这个应用？", "en": "Not on {other}?" },
   "binding.drawerHidden": { "zh-CN": "{store} 里共 {total} 个应用，已绑定的 {hidden} 个不显示。", "en": "{total} apps on {store}; {hidden} already bound are hidden." },
@@ -570,7 +572,7 @@ export const dictionary = {
     "en": "One side is a read-only live version, so the two sides can't be re-synced right now"
   },
 
-  "binding.completePair": { "zh-CN": "补绑并进入工作台", "en": "Pair & open console" },
+  "binding.completePair": { "zh-CN": "确认补绑", "en": "Complete pair" },
   "binding.paired": { "zh-CN": "已补绑「{name}」", "en": "\"{name}\" paired" },
 
   "uc.card.whatsnew": { "zh-CN": "本次更新 · 一份文案,双端使用", "en": "This update · one text, both stores" },

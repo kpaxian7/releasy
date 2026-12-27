@@ -115,8 +115,8 @@ export function useAppBindings({
   const [replacingAppleKey, setReplacingAppleKey] = useState(false);
   const [ucBootedIds, setUcBootedIds] = useState<Record<string, boolean>>({});
 
-  /** 补绑完成后的内容合并任务:双端载入完成后执行（已有端 → 同步值） */
-  const pendingSeedRef = useRef<{ bindingId: string; from: StoreKind; to: StoreKind } | null>(null);
+  /** 补绑完成后的内容合并任务（按 bindingId 索引，用户后续点击进入该绑定工作台时执行） */
+  const pendingSeedRef = useRef<Record<string, { from: StoreKind; to: StoreKind }>>({});
   const bindingsLoadedRef = useRef(false);
   const unifiedVersionsFetchedRef = useRef("");
   const bootStartedRef = useRef(false);
@@ -687,8 +687,8 @@ export function useAppBindings({
     });
   };
 
-  const handleCreateBinding = (selection: BindingSelection, options?: { enter?: boolean }) => {
-    if (!selection.apple && !selection.google) return;
+  const handleCreateBinding = (selection: BindingSelection, options?: { enter?: boolean }): AppBinding | null => {
+    if (!selection.apple && !selection.google) return null;
     const now = new Date().toISOString();
     const binding: AppBinding = {
       id: newBindingId(),
@@ -703,10 +703,12 @@ export function useAppBindings({
     setStatusText(t("binding.created", { name: bindingDisplay(binding).name || t("common.unnamedApp") }), {
       level: "success"
     });
-    if (options?.enter !== false) enterBinding(binding);
+    if (options?.enter === true) enterBinding(binding);
+    return binding;
   };
 
   const handleDeleteBinding = (binding: AppBinding) => {
+    delete pendingSeedRef.current[binding.id];
     (["apple", "google"] as StoreKind[]).forEach((store) => {
       const end = bindingEnd(binding, store);
       if (!end) return;
@@ -722,9 +724,13 @@ export function useAppBindings({
     });
   };
 
-  const handleCompletePairing = (store: StoreKind, app: StoreApp) => {
+  const handleCompletePairing = (
+    store: StoreKind,
+    app: StoreApp,
+    options?: { enter?: boolean }
+  ): AppBinding | null => {
     const binding = bindings.find((item) => item.id === pairingBindingId);
-    if (!binding || bindingEnd(binding, store)) return;
+    if (!binding || bindingEnd(binding, store)) return null;
     if (store === "apple" && binding.google?.appId) {
       void migrateShotsQueue("google", binding.google.appId, "apple", app.id);
     }
@@ -737,15 +743,18 @@ export function useAppBindings({
     setBindings(next);
     void saveBindings(next);
     pendingSeedRef.current = {
-      bindingId: binding.id,
-      from: store === "apple" ? "google" : "apple",
-      to: store
+      ...pendingSeedRef.current,
+      [binding.id]: {
+        from: store === "apple" ? "google" : "apple",
+        to: store
+      }
     };
     setPairingBindingId("");
     setStatusText(t("binding.paired", { name: bindingDisplay(updated).name || t("common.unnamedApp") }), {
       level: "success"
     });
-    enterBinding(updated);
+    if (options?.enter === true) enterBinding(updated);
+    return updated;
   };
 
   const handleRailSelectVersion = (store: StoreKind, versionId: string) => {

@@ -110,8 +110,10 @@ function buildInitialMockState() {
   const icons = {
     focus: makeAppIcon("#2563eb", "#7c3aed", "FF"),
     pixel: makeAppIcon("#ec4899", "#f97316", "PS"),
+    pixelGp: makeAppIcon("#8b5cf6", "#06b6d4", "PA"),
     note: makeAppIcon("#059669", "#0d9488", "NP"),
     sketch: makeAppIcon("#4f46e5", "#06b6d4", "SK"),
+    sketchGp: makeAppIcon("#0d9488", "#10b981", "SA"),
     vault: makeAppIcon("#334155", "#0f172a", "CV")
   };
 
@@ -662,7 +664,7 @@ function buildInitialMockState() {
         packageName: "com.mockstudio.pixelsnap",
         name: "PixelSnap - 智能修图室",
         platform: "ANDROID",
-        appIconUrl: icons.pixel,
+        appIconUrl: icons.pixelGp,
         defaultLocale: "zh-CN",
         contactEmail: "pixelsnap@mockstudio.dev",
         contactPhone: "",
@@ -746,7 +748,7 @@ function buildInitialMockState() {
         packageName: "com.mockstudio.sketchpad.gp",
         name: "SketchPad Android",
         platform: "ANDROID",
-        appIconUrl: icons.sketch,
+        appIconUrl: icons.sketchGp,
         defaultLocale: "en-US",
         contactEmail: "support@mockstudio.dev",
         contactPhone: "",

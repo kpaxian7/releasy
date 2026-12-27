@@ -104,19 +104,71 @@ export function ReleaseRail(props: ReleaseRailProps) {
   return (
     <div className="uc-rail">
       <section className="uc-side-appcard" aria-label={t("uc.currentApp")}>
-        {display.iconUrl ? (
+        {props.binding.apple && props.binding.google ? (
+          <div className="uc-side-dual-icons">
+            <button
+              type="button"
+              className={`uc-side-dual-tile is-apple${store === "apple" ? " is-front" : " is-back"}`}
+              title={`App Store · ${props.binding.apple.name}`}
+              aria-label={`App Store · ${props.binding.apple.name}`}
+              onClick={() => props.onRailStoreChange("apple")}
+            >
+              {props.binding.apple.iconUrl ? (
+                <img className="uc-glyph is-dual" src={props.binding.apple.iconUrl} alt="" />
+              ) : (
+                <span className="uc-glyph uc-side-glyph is-dual">{glyphOf(props.binding.apple.name)}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              className={`uc-side-dual-tile is-google${store === "google" ? " is-front" : " is-back"}`}
+              title={`Google Play · ${props.binding.google.name}`}
+              aria-label={`Google Play · ${props.binding.google.name}`}
+              onClick={() => props.onRailStoreChange("google")}
+            >
+              {props.binding.google.iconUrl ? (
+                <img className="uc-glyph is-dual" src={props.binding.google.iconUrl} alt="" />
+              ) : (
+                <span className="uc-glyph uc-side-glyph is-dual">{glyphOf(props.binding.google.name)}</span>
+              )}
+            </button>
+          </div>
+        ) : display.iconUrl ? (
           <img className="uc-glyph" src={display.iconUrl} alt="" />
         ) : (
           <span className="uc-glyph uc-side-glyph">{glyphOf(display.name)}</span>
         )}
-        <div className="uc-side-appname">
-          <strong>{display.name || t("common.unnamedApp")}</strong>
-          <span className="uc-mono">
-            {props.binding.apple && props.binding.google
-              ? `${props.binding.apple.identifier} ⇄ ${props.binding.google.identifier}`
-              : (props.binding.apple || props.binding.google)?.identifier}
-          </span>
-        </div>
+        {props.binding.apple && props.binding.google && display.hasDistinctNames ? (
+          <div className="uc-side-appname is-dual-names">
+            <button
+              type="button"
+              className={`uc-side-name-row${store === "apple" ? " is-active" : ""}`}
+              title={`App Store · ${props.binding.apple.name} (${props.binding.apple.identifier})`}
+              onClick={() => props.onRailStoreChange("apple")}
+            >
+              <span className="uc-side-store-tag">{t("binding.storeTagApple")}</span>
+              <span className="uc-side-name-text">{props.binding.apple.name}</span>
+            </button>
+            <button
+              type="button"
+              className={`uc-side-name-row${store === "google" ? " is-active" : ""}`}
+              title={`Google Play · ${props.binding.google.name} (${props.binding.google.identifier})`}
+              onClick={() => props.onRailStoreChange("google")}
+            >
+              <span className="uc-side-store-tag">{t("binding.storeTagGoogle")}</span>
+              <span className="uc-side-name-text">{props.binding.google.name}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="uc-side-appname">
+            <strong>{display.name || t("common.unnamedApp")}</strong>
+            <span className="uc-mono">
+              {props.binding.apple && props.binding.google
+                ? `${props.binding.apple.identifier} ⇄ ${props.binding.google.identifier}`
+                : (props.binding.apple || props.binding.google)?.identifier}
+            </span>
+          </div>
+        )}
         <button type="button" className="uc-side-switch" onClick={props.onSwitchBinding}>
           {t("uc.switch")}
         </button>
