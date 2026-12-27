@@ -933,7 +933,7 @@ textarea.is-invalid {
 
 .uc-side-appcard {
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) auto;
+  grid-template-columns: 38px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
   padding: 10px;
@@ -945,16 +945,6 @@ textarea.is-invalid {
 .uc-side-appname { display: grid; gap: 1px; min-width: 0; }
 .uc-side-appname strong { color: var(--uc-side-text); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .uc-side-appname .uc-mono { color: var(--uc-side-dim); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.uc-side-switch {
-  border: 1px solid var(--nd-line2);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--uc-side-muted);
-  font-size: 11px;
-  padding: 4px 8px;
-  cursor: pointer;
-}
-.uc-side-switch:hover { border-color: var(--nd-t0); color: var(--nd-t0); }
 
 .uc-side-block { display: grid; gap: 8px; }
 .uc-side-minilabel { color: var(--uc-side-dim); font-size: 10.5px; font-weight: 400; letter-spacing: 0.02em; }

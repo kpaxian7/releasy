@@ -140,6 +140,30 @@ app.whenReady().then(async () => {
         ) {
           return { stage: "sidebar-status-or-pending-count-still-present" };
         }
+        await document.fonts.ready;
+        const brandMark = document.querySelector(".sidebar .brand-mark");
+        const brandWordmark = document.querySelector(".sidebar .brand-wordmark");
+        if (!brandMark || !brandWordmark) {
+          return { stage: "sidebar-brand-elements-missing" };
+        }
+        const wordmarkStyle = window.getComputedStyle(brandWordmark);
+        if (
+          !wordmarkStyle.fontFamily.toLowerCase().includes("poppins") ||
+          wordmarkStyle.fontStyle !== "italic" ||
+          Math.abs(brandMark.getBoundingClientRect().height - brandWordmark.getBoundingClientRect().height) > 1
+        ) {
+          return {
+            stage: "sidebar-brand-wordmark-style-mismatch",
+            fontFamily: wordmarkStyle.fontFamily,
+            fontStyle: wordmarkStyle.fontStyle,
+            markHeight: brandMark.getBoundingClientRect().height,
+            wordmarkHeight: brandWordmark.getBoundingClientRect().height
+          };
+        }
+        const sidebarText = (document.querySelector(".sidebar")?.textContent || "");
+        if (/App Deployer|发布工作台|Release Console/.test(sidebarText)) {
+          return { stage: "legacy-sidebar-subtitle-or-release-console-still-present", sidebarText };
+        }
 
         // 2. 点「查看获取步骤」进入连接引导页
         const guideButton = buttonByText(connectCards[0], /查看获取步骤|How to get credentials/);
@@ -365,13 +389,28 @@ app.whenReady().then(async () => {
         if (!near(railTag0.width, railTag1.width) || !near(railName0.left, railName1.left)) {
           return { stage: "mock-rail-tags-or-names-misaligned", railTag0, railTag1, railName0, railName1 };
         }
+        if (document.querySelector(".uc-side-appcard .uc-side-switch")) {
+          return { stage: "mock-rail-appcard-switch-btn-still-present" };
+        }
+        const switchAppBtn = document.querySelector(".sidebar .switch-app-entry");
+        if (!switchAppBtn || !/切换应用|Switch app/.test(switchAppBtn.textContent || "")) {
+          return { stage: "mock-sidebar-switch-app-entry-missing" };
+        }
+        switchAppBtn.click();
+        const backToBinding = await waitFor(
+          () => !document.querySelector(".uc-workbench") && document.querySelector(".uc-bind-page")
+        );
+        if (!backToBinding) {
+          return { stage: "mock-switch-app-did-not-return-to-binding-page" };
+        }
 
         return {
           stage: "ok",
           boundCount: 2,
           dualIconsVerified: true,
           dualNamesVerified: true,
-          railDualDisplayVerified: true
+          railDualDisplayVerified: true,
+          switchAppReturnedToBinding: true
         };
       })()
     `);

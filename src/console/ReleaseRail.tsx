@@ -21,7 +21,8 @@ interface ReleaseRailProps {
   selectedVersionIds: Record<StoreKind, string>;
   railStore: StoreKind;
   onRailStoreChange: (store: StoreKind) => void;
-  onSwitchBinding: () => void;
+  /** 当前在设置页时点击应用卡可切回工作台主区 */
+  onFocusWorkbench?: () => void;
   onSelectVersion: (store: StoreKind, versionId: string) => void;
   onRefreshVersions: () => void;
   onCreateVersion: (store: StoreKind) => void;
@@ -103,7 +104,11 @@ export function ReleaseRail(props: ReleaseRailProps) {
 
   return (
     <div className="uc-rail">
-      <section className="uc-side-appcard" aria-label={t("uc.currentApp")}>
+      <section
+        className={`uc-side-appcard${props.onFocusWorkbench ? " is-clickable" : ""}`}
+        aria-label={t("uc.currentApp")}
+        onClick={props.onFocusWorkbench}
+      >
         {props.binding.apple && props.binding.google ? (
           <div className="uc-side-dual-icons">
             <button
@@ -169,9 +174,6 @@ export function ReleaseRail(props: ReleaseRailProps) {
             </span>
           </div>
         )}
-        <button type="button" className="uc-side-switch" onClick={props.onSwitchBinding}>
-          {t("uc.switch")}
-        </button>
       </section>
 
       {mode === "dual" ? (

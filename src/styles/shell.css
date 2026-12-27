@@ -15,6 +15,8 @@
 }
 
 .brand {
+  display: flex;
+  align-items: center;
   gap: 10px;
   padding: 34px 8px 4px;
 }
@@ -28,26 +30,41 @@
     0 0 0 1px var(--border);
 }
 
-.brand strong {
-  font-family: var(--font-heading);
-  font-size: 14.5px;
-  font-weight: 600;
-  font-style: normal;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+.brand .brand-wordmark {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding-right: 4px;
+  font-family: var(--font-brand);
+  font-size: 31px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  line-height: 32px;
   color: var(--foreground);
-}
-
-.brand span {
-  margin-top: 2px;
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  line-height: 1.25;
-  color: var(--muted-foreground);
+  transform: translateY(1.5px);
+  user-select: none;
 }
 
 .store-nav {
   gap: 4px;
+}
+
+.switch-app-entry {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+  box-shadow: var(--shadow-2xs);
+}
+:where(:root[data-theme="dark"]) .switch-app-entry {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  border-color: var(--border);
+  box-shadow: inset 0 1px rgb(255 255 255 / 0.04);
+}
+.switch-app-entry:hover {
+  background: var(--accent);
+  border-color: var(--border-strong);
+  color: var(--foreground);
 }
 
 .nav-button {
@@ -109,13 +126,19 @@
 }
 
 .uc-side-appcard {
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 9px;
-  padding: 8px 9px;
+  padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--card);
   box-shadow: var(--shadow-2xs);
+}
+.uc-side-appcard.is-clickable {
+  cursor: pointer;
+}
+.uc-side-appcard.is-clickable:hover {
+  border-color: var(--border-strong);
 }
 
 .uc-glyph {
@@ -247,31 +270,6 @@
 .uc-side-appname .uc-mono {
   font-size: 10.5px;
   color: var(--muted-foreground);
-}
-
-.uc-side-switch {
-  min-height: 24px;
-  padding: 0 8px;
-  border: 1px solid var(--input);
-  border-radius: var(--radius-sm);
-  background: var(--card);
-  color: var(--muted-foreground);
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  box-shadow: var(--shadow-2xs);
-  transition:
-    background-color var(--duration-fast),
-    border-color var(--duration-fast),
-    color var(--duration-fast);
-}
-:where(:root[data-theme="dark"]) .uc-side-switch {
-  background: color-mix(in oklab, var(--input) 32%, transparent);
-}
-.uc-side-switch:hover {
-  border-color: var(--border-strong);
-  background: var(--accent);
-  color: var(--foreground);
 }
 
 .uc-rail-switch button {

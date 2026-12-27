@@ -217,9 +217,9 @@ export const dictionary = {
     "en": "Remote assets refreshed; no previews or screenshots are available for this version"
   },
 
-  "sidebar.brandSubtitle": { "zh-CN": "App Deployer", "en": "App Deployer" },
   "sidebar.settingsEntry": { "zh-CN": "账号与设置", "en": "Accounts & Settings" },
-  "sidebar.unifiedEntry": { "zh-CN": "发布工作台", "en": "Release Console" },
+  "sidebar.switchApp": { "zh-CN": "切换应用", "en": "Switch app" },
+  "sidebar.chooseApp": { "zh-CN": "选择应用", "en": "Choose app" },
 
   "notice.regionLabel": { "zh-CN": "通知", "en": "Notifications" },
   "notice.level.success": { "zh-CN": "已完成", "en": "Done" },

@@ -168,6 +168,16 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
     <div className="shell">
       <Sidebar
         workspace={workspace}
+        hasActiveBinding={Boolean(activeBinding)}
+        showChooseApp={!activeBinding && (workspace !== "unified" || Boolean(bindingActions.connectGuideStore))}
+        onSwitchApp={() => {
+          if (activeBinding && metadataSync.ucUnsyncedAnyVersion() && !window.confirm(t("uc.confirmLeaveUnsynced"))) {
+            return;
+          }
+          bindingActions.setConnectGuideStore(null);
+          setActiveBindingId("");
+          setWorkspace("unified");
+        }}
         unifiedRail={
           activeBinding ? (
             <ReleaseRail
@@ -177,12 +187,11 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
               versionsError={versionsError}
               selectedVersionIds={selectedVersionIds}
               railStore={railStore}
-              onRailStoreChange={setRailStore}
-              onSwitchBinding={() => {
-                if (metadataSync.ucUnsyncedAnyVersion() && !window.confirm(t("uc.confirmLeaveUnsynced"))) return;
-                setActiveBindingId("");
+              onRailStoreChange={(nextStore) => {
                 setWorkspace("unified");
+                setRailStore(nextStore);
               }}
+              onFocusWorkbench={workspace !== "unified" ? () => setWorkspace("unified") : undefined}
               onSelectVersion={bindingActions.handleRailSelectVersion}
               onRefreshVersions={bindingActions.handleRefreshReleases}
               onCreateVersion={versionLifecycle.handleCreateVersionFor}
