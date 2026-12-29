@@ -14,6 +14,199 @@
   background: var(--background);
 }
 
+/* 首页 / 未进入具体应用时：收起左侧栏，全宽居中画布 + 顶部原生窗口栏 */
+.main.is-home-canvas {
+  margin-left: 0;
+  padding: 0 0 36px;
+  gap: 0;
+}
+.main.is-home-canvas > .status-bar,
+.main.is-home-canvas > .workspace-header,
+.main.is-home-canvas > .settings-grid {
+  width: min(100% - 56px, 980px);
+  max-width: 980px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.main.is-home-canvas > .status-bar {
+  margin-top: 20px;
+}
+.main.is-home-canvas > .workspace-header {
+  margin-top: 22px;
+  margin-bottom: 16px;
+}
+
+.home-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 18;
+  height: 50px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--background) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  -webkit-app-region: drag;
+}
+.home-topbar.is-mac {
+  padding-left: 88px;
+}
+
+.home-topbar-inner {
+  width: 100%;
+  max-width: 1080px;
+  height: 100%;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.home-topbar.is-mac .home-topbar-inner {
+  max-width: none;
+}
+
+.home-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  -webkit-app-region: no-drag;
+}
+.home-brand.is-clickable {
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.home-brand.is-clickable:hover {
+  opacity: 0.82;
+}
+.home-brand .brand-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  overflow: hidden;
+}
+.home-brand .brand-mark img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.home-brand .brand-wordmark {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding-right: 4px;
+  font-family: var(--font-brand);
+  font-size: 25px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  line-height: 28px;
+  color: var(--foreground);
+  transform: translateY(1px);
+  user-select: none;
+}
+
+.home-topbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  -webkit-app-region: no-drag;
+}
+
+.home-store-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home-store-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  user-select: none;
+}
+.home-store-pill.is-connected {
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-2xs);
+}
+:where(:root[data-theme="dark"]) .home-store-pill.is-connected {
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+
+.home-store-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--neutral-400);
+  opacity: 0.65;
+}
+.home-store-pill.is-connected .home-store-dot {
+  opacity: 1;
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--success) 16%, transparent);
+}
+
+.home-topbar-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
+}
+
+.home-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-md);
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+.home-nav-btn.settings-entry {
+  margin-bottom: 0;
+  padding-top: 0;
+  border-top-color: transparent;
+}
+.home-nav-btn:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.home-nav-btn.is-active {
+  border-color: var(--border);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: var(--shadow-2xs);
+}
+:where(:root[data-theme="dark"]) .home-nav-btn.is-active {
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+
 .brand {
   display: flex;
   align-items: center;

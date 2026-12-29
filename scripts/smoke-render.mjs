@@ -137,16 +137,34 @@ app.whenReady().then(async () => {
           return { stage: "apple-p8-file-picker-missing" };
         }
         if (
-          document.querySelector(".sidebar .nt-activity") ||
+          document.querySelector(".sidebar") ||
           document.querySelector("#uc-bind-pending-title + .uc-bind-count")
         ) {
-          return { stage: "sidebar-status-or-pending-count-still-present" };
+          return { stage: "home-sidebar-still-present-or-pending-count-shown" };
         }
         await document.fonts.ready;
-        const brandMark = document.querySelector(".sidebar .brand-mark");
-        const brandWordmark = document.querySelector(".sidebar .brand-wordmark");
-        if (!brandMark || !brandWordmark) {
-          return { stage: "sidebar-brand-elements-missing" };
+        const brandMark = document.querySelector(".home-topbar .brand-mark");
+        const brandWordmark = document.querySelector(".home-topbar .brand-wordmark");
+        const storePills = document.querySelectorAll(".home-topbar .home-store-pill");
+        const brandFormula = document.querySelector(".uc-bind-page .uc-brand-formula");
+        const brandSlogan = document.querySelector(".uc-bind-page .uc-brand-slogan");
+        if (!brandMark || !brandWordmark || storePills.length !== 2 || !brandFormula || !brandSlogan) {
+          return {
+            stage: "home-topbar-or-brand-formula-missing",
+            hasMark: Boolean(brandMark),
+            hasWordmark: Boolean(brandWordmark),
+            storePills: storePills.length,
+            hasFormula: Boolean(brandFormula),
+            hasSlogan: Boolean(brandSlogan)
+          };
+        }
+        const formulaText = (brandFormula.textContent || "").replace(/\\s+/g, "");
+        if (formulaText !== "Release+easy=Releasy" || !(brandSlogan.textContent || "").includes("Release, made easy")) {
+          return {
+            stage: "home-brand-formula-text-mismatch",
+            formulaText,
+            sloganText: brandSlogan.textContent
+          };
         }
         const wordmarkStyle = window.getComputedStyle(brandWordmark);
         if (
@@ -155,16 +173,12 @@ app.whenReady().then(async () => {
           Math.abs(brandMark.getBoundingClientRect().height - brandWordmark.getBoundingClientRect().height) > 1
         ) {
           return {
-            stage: "sidebar-brand-wordmark-style-mismatch",
+            stage: "home-brand-wordmark-style-mismatch",
             fontFamily: wordmarkStyle.fontFamily,
             fontStyle: wordmarkStyle.fontStyle,
             markHeight: brandMark.getBoundingClientRect().height,
             wordmarkHeight: brandWordmark.getBoundingClientRect().height
           };
-        }
-        const sidebarText = (document.querySelector(".sidebar")?.textContent || "");
-        if (/App Deployer|发布工作台|Release Console/.test(sidebarText)) {
-          return { stage: "legacy-sidebar-subtitle-or-release-console-still-present", sidebarText };
         }
 
         // 2. 点「查看获取步骤」进入连接引导页
@@ -199,9 +213,9 @@ app.whenReady().then(async () => {
         );
         if (!backOnBinding) return { stage: "back-to-binding-timeout", buttons: visibleButtons() };
 
-        // 4. 从侧栏进入「账号与设置」
+        // 4. 从首页顶栏进入「账号与设置」
         const settingsEntry = buttonByText(
-          document.querySelector(".sidebar") || document,
+          document.querySelector(".home-topbar") || document,
           /账号与设置|Accounts & Settings/
         );
         if (!settingsEntry) return { stage: "settings-entry-missing", buttons: visibleButtons() };

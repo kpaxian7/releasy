@@ -14,6 +14,7 @@ import { useShotsDraftStore } from "./app/useShotsDraftStore";
 import { useStatusBridge, type StoreErrorContext } from "./app/useStatusBridge";
 import { useStoreAccounts } from "./app/useStoreAccounts";
 import { useVersionLifecycle } from "./app/useVersionLifecycle";
+import { HomeTopBar } from "./components/layout/HomeTopBar";
 import { Sidebar } from "./components/layout/Sidebar";
 import { SettingsView } from "./components/settings/SettingsView";
 import { ComplianceModal, type ComplianceUpdate } from "./components/shared/ComplianceModal";
@@ -165,22 +166,42 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
       ""
   };
 
+  const homeAccountLabels = {
+    apple: (() => {
+      const id = activeAccountId.apple;
+      if (!id) return null;
+      const account = accounts.apple.find((item) => item.id === id);
+      return account ? { label: account.label, detail: account.detail } : { label: id };
+    })(),
+    google: (() => {
+      const id = activeAccountId.google;
+      if (!id) return null;
+      const account = accounts.google.find((item) => item.id === id);
+      return account ? { label: account.label, detail: account.detail } : { label: id };
+    })()
+  };
+
+  const isHomeCanvas = !activeBinding;
+  const handleGoHome = () => {
+    bindingActions.setConnectGuideStore(null);
+    setActiveBindingId("");
+    setWorkspace("unified");
+  };
+
   return (
-    <div className="shell">
-      <Sidebar
-        workspace={workspace}
-        hasActiveBinding={Boolean(activeBinding)}
-        showChooseApp={!activeBinding && (workspace !== "unified" || Boolean(bindingActions.connectGuideStore))}
-        onSwitchApp={() => {
-          if (activeBinding && metadataSync.ucUnsyncedAnyVersion() && !window.confirm(t("uc.confirmLeaveUnsynced"))) {
-            return;
-          }
-          bindingActions.setConnectGuideStore(null);
-          setActiveBindingId("");
-          setWorkspace("unified");
-        }}
-        unifiedRail={
-          activeBinding ? (
+    <div className={`shell${isHomeCanvas ? " is-home-shell" : ""}`}>
+      {activeBinding ? (
+        <Sidebar
+          workspace={workspace}
+          hasActiveBinding={Boolean(activeBinding)}
+          showChooseApp={false}
+          onSwitchApp={() => {
+            if (metadataSync.ucUnsyncedAnyVersion() && !window.confirm(t("uc.confirmLeaveUnsynced"))) {
+              return;
+            }
+            handleGoHome();
+          }}
+          unifiedRail={
             <ReleaseRail
               binding={activeBinding}
               versions={versions}
@@ -209,13 +230,27 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                 setWorkspace("unified");
               }}
             />
-          ) : undefined
-        }
-        onChooseWorkspace={setWorkspace}
-      />
+          }
+          onChooseWorkspace={setWorkspace}
+        />
+      ) : null}
 
-      <main className={`main${workspace === "unified" && activeBinding ? " uc-flush" : ""}`}>
-        {workspace === "unified" ? <div className="uc-dragstrip" aria-hidden="true" /> : null}
+      <main
+        className={`main${isHomeCanvas ? " is-home-canvas" : ""}${
+          workspace === "unified" && activeBinding ? " uc-flush" : ""
+        }`}
+      >
+        {isHomeCanvas ? (
+          <HomeTopBar
+            workspace={workspace}
+            inGuide={Boolean(bindingActions.connectGuideStore)}
+            accountLabels={homeAccountLabels}
+            onGoHome={handleGoHome}
+            onOpenSettings={() => setWorkspace("settings")}
+          />
+        ) : workspace === "unified" ? (
+          <div className="uc-dragstrip" aria-hidden="true" />
+        ) : null}
         {status.statusText && workspace === "settings" && (
           <div className="status-bar">
             {status.loadingKey ? <RefreshCw size={14} className="spin" /> : <Check size={14} />}
@@ -645,20 +680,7 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
             apps={apps}
             appListMessages={appListMessages}
             googleNotice={googleNotice}
-            accountLabels={{
-              apple: (() => {
-                const id = activeAccountId.apple;
-                if (!id) return null;
-                const account = accounts.apple.find((item) => item.id === id);
-                return account ? { label: account.label, detail: account.detail } : { label: id };
-              })(),
-              google: (() => {
-                const id = activeAccountId.google;
-                if (!id) return null;
-                const account = accounts.google.find((item) => item.id === id);
-                return account ? { label: account.label, detail: account.detail } : { label: id };
-              })()
-            }}
+            accountLabels={homeAccountLabels}
             loadingStore={bindingActions.bindingFetching}
             pairingBinding={bindings.find((item) => item.id === bindingActions.pairingBindingId) || null}
             onRefreshApps={bindingActions.refreshAppsForBindingPage}

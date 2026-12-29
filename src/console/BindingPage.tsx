@@ -1110,26 +1110,43 @@ export function BindingPage(props: BindingPageProps) {
   return (
     <div className="uc-page uc-bind-page">
       <div className="uc-bind-wrap">
-        <header className="uc-bind-head">
-          <div className="uc-bind-head-text">
-            <h1>{firstRun ? t("binding.firstTitle") : t("binding.title")}</h1>
-            <p>{subtitle}</p>
+        <header className="uc-bind-hero">
+          <div className="uc-brand-banner">
+            <span className="uc-brand-formula" aria-label="Release plus easy equals Releasy">
+              <span className="uc-formula-word">Release</span>
+              <span className="uc-formula-op" aria-hidden="true">
+                +
+              </span>
+              <span className="uc-formula-word is-easy">easy</span>
+              <span className="uc-formula-op" aria-hidden="true">
+                =
+              </span>
+              <span className="uc-formula-result">Releasy</span>
+            </span>
+            <span className="uc-brand-slogan">{t("binding.brandSlogan")}</span>
           </div>
-          <div className="uc-bind-tools">
-            <label className="uc-bind-search">
-              <Search size={16} aria-hidden="true" />
-              <input
-                type="search"
-                value={search}
-                aria-label={t("binding.searchLabel")}
-                placeholder={t("binding.searchPlaceholder")}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
-            <button type="button" className="uc-ghost-button" disabled={!anyAccount || refreshing} onClick={refreshAll}>
-              <RefreshCw size={14} className={refreshing ? "spin" : ""} />
-              {t("binding.refreshStores")}
-            </button>
+
+          <div className="uc-bind-head">
+            <div className="uc-bind-head-text">
+              <h1>{firstRun ? t("binding.firstTitle") : t("binding.title")}</h1>
+              <p>{subtitle}</p>
+            </div>
+            <div className="uc-bind-tools">
+              <label className="uc-bind-search">
+                <Search size={16} aria-hidden="true" />
+                <input
+                  type="search"
+                  value={search}
+                  aria-label={t("binding.searchLabel")}
+                  placeholder={t("binding.searchPlaceholder")}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </label>
+              <button type="button" className="uc-ghost-button" disabled={!anyAccount || refreshing} onClick={refreshAll}>
+                <RefreshCw size={14} className={refreshing ? "spin" : ""} />
+                {t("binding.refreshStores")}
+              </button>
+            </div>
           </div>
         </header>
 

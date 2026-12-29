@@ -17,10 +17,83 @@
   width: 100%;
   max-width: 1040px;
   margin: 0 auto;
-  padding: 28px 28px 64px;
+  padding: 32px 32px 64px;
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 28px;
+}
+
+.uc-bind-hero {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.uc-brand-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.uc-brand-formula {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--card);
+  box-shadow: var(--shadow-2xs);
+  user-select: none;
+}
+
+.uc-formula-word {
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--muted);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.uc-formula-word.is-easy {
+  border-color: color-mix(in oklab, var(--success) 26%, transparent);
+  background: color-mix(in oklab, var(--success) 10%, transparent);
+  color: var(--success-foreground);
+}
+
+.uc-formula-op {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.uc-formula-result {
+  padding-left: 1px;
+  padding-right: 2px;
+  font-family: var(--font-brand);
+  font-size: 14.5px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  color: var(--foreground);
+}
+
+.uc-brand-slogan {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--muted-foreground);
 }
 
 .uc-bind-head {
