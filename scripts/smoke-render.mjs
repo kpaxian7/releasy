@@ -143,41 +143,36 @@ app.whenReady().then(async () => {
           return { stage: "home-sidebar-still-present-or-pending-count-shown" };
         }
         await document.fonts.ready;
-        const brandMark = document.querySelector(".home-topbar .brand-mark");
-        const brandWordmark = document.querySelector(".home-topbar .brand-wordmark");
-        const storePills = document.querySelectorAll(".home-topbar .home-store-pill");
-        const brandFormula = document.querySelector(".uc-bind-page .uc-brand-formula");
-        const brandSlogan = document.querySelector(".uc-bind-page .uc-brand-slogan");
-        if (!brandMark || !brandWordmark || storePills.length !== 2 || !brandFormula || !brandSlogan) {
+        const heroWordmark = document.querySelector(".uc-bind-page .uc-home-wordmark");
+        const heroTagline = document.querySelector(".uc-bind-page .uc-home-tagline");
+        const searchKbd = document.querySelector(".uc-bind-page .uc-bind-kbd");
+        const floatingSettings = document.querySelector(".home-floating-settings");
+        if (!heroWordmark || !heroTagline || !searchKbd || !floatingSettings) {
           return {
-            stage: "home-topbar-or-brand-formula-missing",
-            hasMark: Boolean(brandMark),
-            hasWordmark: Boolean(brandWordmark),
-            storePills: storePills.length,
-            hasFormula: Boolean(brandFormula),
-            hasSlogan: Boolean(brandSlogan)
+            stage: "home-hero-or-floating-settings-missing",
+            hasWordmark: Boolean(heroWordmark),
+            hasTagline: Boolean(heroTagline),
+            hasSearchKbd: Boolean(searchKbd),
+            hasFloatingSettings: Boolean(floatingSettings)
           };
         }
-        const formulaText = (brandFormula.textContent || "").replace(/\\s+/g, "");
-        if (formulaText !== "Release+easy=Releasy" || !(brandSlogan.textContent || "").includes("Release, made easy")) {
+        if ((heroTagline.textContent || "").trim() !== "Release, made easy") {
           return {
-            stage: "home-brand-formula-text-mismatch",
-            formulaText,
-            sloganText: brandSlogan.textContent
+            stage: "home-tagline-text-mismatch",
+            taglineText: heroTagline.textContent
           };
         }
-        const wordmarkStyle = window.getComputedStyle(brandWordmark);
+        const wordmarkStyle = window.getComputedStyle(heroWordmark);
         if (
           !wordmarkStyle.fontFamily.toLowerCase().includes("poppins") ||
           wordmarkStyle.fontStyle !== "italic" ||
-          Math.abs(brandMark.getBoundingClientRect().height - brandWordmark.getBoundingClientRect().height) > 1
+          parseFloat(wordmarkStyle.fontSize) < 56
         ) {
           return {
             stage: "home-brand-wordmark-style-mismatch",
             fontFamily: wordmarkStyle.fontFamily,
             fontStyle: wordmarkStyle.fontStyle,
-            markHeight: brandMark.getBoundingClientRect().height,
-            wordmarkHeight: brandWordmark.getBoundingClientRect().height
+            fontSize: wordmarkStyle.fontSize
           };
         }
 
@@ -213,11 +208,8 @@ app.whenReady().then(async () => {
         );
         if (!backOnBinding) return { stage: "back-to-binding-timeout", buttons: visibleButtons() };
 
-        // 4. 从首页顶栏进入「账号与设置」
-        const settingsEntry = buttonByText(
-          document.querySelector(".home-topbar") || document,
-          /账号与设置|Accounts & Settings/
-        );
+        // 4. 从首页左下角悬浮按钮进入「账号与设置」
+        const settingsEntry = document.querySelector(".home-floating-settings");
         if (!settingsEntry) return { stage: "settings-entry-missing", buttons: visibleButtons() };
         settingsEntry.click();
         const settingsPage = await waitFor(() => document.querySelector("main .settings-grid"));
@@ -423,6 +415,14 @@ app.whenReady().then(async () => {
         const row2TextLeft = sketchBoundRow.querySelector(".uc-bind-app-text").getBoundingClientRect().left;
         if (!near(row1TextLeft, row2TextLeft)) {
           return { stage: "mock-cross-row-text-column-misaligned", row1TextLeft, row2TextLeft };
+        }
+        const moreBtnRect = sketchBoundRow.querySelector(".uc-bind-more").getBoundingClientRect();
+        const enterChevRect = sketchBoundRow.querySelector(".uc-bind-enter-chev").getBoundingClientRect();
+        if (
+          moreBtnRect.right > enterChevRect.left + 2 ||
+          sketchBoundRow.querySelectorAll(".uc-store-brand-icon").length !== 2
+        ) {
+          return { stage: "mock-bound-row-action-order-or-store-icons-mismatch", moreBtnRect, enterChevRect };
         }
 
         // c) 点击已绑定条目进入双应用可编辑工作台（SketchPad Pro ⇄ SketchPad Android）

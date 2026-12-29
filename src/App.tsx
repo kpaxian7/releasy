@@ -243,8 +243,6 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
         {isHomeCanvas ? (
           <HomeTopBar
             workspace={workspace}
-            inGuide={Boolean(bindingActions.connectGuideStore)}
-            accountLabels={homeAccountLabels}
             onGoHome={handleGoHome}
             onOpenSettings={() => setWorkspace("settings")}
           />

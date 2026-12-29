@@ -1,98 +1,43 @@
 import { ArrowLeft, Settings } from "lucide-react";
-import type { StoreKind, WorkspaceKind } from "../../types";
+import type { WorkspaceKind } from "../../types";
 import { useT } from "../../i18n";
-import brandLogo from "../../assets/brand-logo.png";
 
 interface HomeTopBarProps {
   workspace: WorkspaceKind;
-  inGuide: boolean;
-  accountLabels: Record<StoreKind, { label: string; detail?: string } | null>;
   onGoHome: () => void;
   onOpenSettings: () => void;
 }
 
-const isMacPlatform =
-  typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent || "");
-
-export function HomeTopBar({
-  workspace,
-  inGuide,
-  accountLabels,
-  onGoHome,
-  onOpenSettings
-}: HomeTopBarProps) {
+/**
+ * 首页（未进入具体应用工作台前）的无侧栏极简外壳：
+ * - 顶部仅保留无边框窗口拖拽热区（给 macOS 红黄绿窗口控制按钮留出纯净画布）；
+ * - 左下角悬浮「账号与设置」按钮；在设置页内同时提供顶部「返回选择应用」按钮。
+ */
+export function HomeTopBar({ workspace, onGoHome, onOpenSettings }: HomeTopBarProps) {
   const t = useT();
   const inSettings = workspace === "settings";
-  const canGoHome = inSettings || inGuide;
-
-  const brandContent = (
-    <>
-      <div className="brand-mark">
-        <img src={brandLogo} alt="" />
-      </div>
-      <strong className="brand-wordmark">Releasy</strong>
-    </>
-  );
-
-  const renderStoreBadge = (store: StoreKind, title: string) => {
-    const account = accountLabels[store];
-    const connected = Boolean(account);
-    const tip = connected
-      ? `${title} · ${account?.label || ""}`
-      : t("home.storeUnconnectedTip", { store: title });
-    return (
-      <span
-        key={store}
-        className={`home-store-pill${connected ? " is-connected" : ""}`}
-        title={tip}
-      >
-        <span className="home-store-dot" aria-hidden="true" />
-        <span>{title}</span>
-      </span>
-    );
-  };
 
   return (
-    <header className={`home-topbar${isMacPlatform ? " is-mac" : ""}`}>
-      <div className="home-topbar-inner">
-        {canGoHome ? (
-          <button
-            type="button"
-            className="home-brand is-clickable"
-            onClick={onGoHome}
-            title={t("sidebar.chooseApp")}
-          >
-            {brandContent}
-          </button>
-        ) : (
-          <div className="home-brand">{brandContent}</div>
-        )}
+    <>
+      <div className="home-dragstrip" aria-hidden="true" />
 
-        <div className="home-topbar-actions">
-          <div className="home-store-pills" aria-label={t("home.storeStatusAria")}>
-            {renderStoreBadge("apple", "App Store")}
-            {renderStoreBadge("google", "Google Play")}
-          </div>
-
-          <span className="home-topbar-sep" aria-hidden="true" />
-
-          {inSettings ? (
-            <button type="button" className="home-nav-btn" onClick={onGoHome}>
-              <ArrowLeft size={14} strokeWidth={1.85} />
-              <span>{t("sidebar.chooseApp")}</span>
-            </button>
-          ) : null}
-
-          <button
-            type="button"
-            className={`home-nav-btn settings-entry${inSettings ? " is-active" : ""}`}
-            onClick={inSettings ? onGoHome : onOpenSettings}
-          >
-            <Settings size={15} strokeWidth={1.8} />
-            <span>{t("sidebar.settingsEntry")}</span>
+      {inSettings ? (
+        <div className="home-settings-backbar">
+          <button type="button" className="uc-ghost-button" onClick={onGoHome}>
+            <ArrowLeft size={14} strokeWidth={1.85} />
+            <span>{t("sidebar.chooseApp")}</span>
           </button>
         </div>
-      </div>
-    </header>
+      ) : null}
+
+      <button
+        type="button"
+        className={`home-floating-settings settings-entry${inSettings ? " is-active" : ""}`}
+        onClick={inSettings ? onGoHome : onOpenSettings}
+      >
+        <Settings size={16} strokeWidth={1.75} />
+        <span>{t("sidebar.settingsEntry")}</span>
+      </button>
+    </>
   );
 }

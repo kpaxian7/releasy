@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRightLeft,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronRight,
   FileKey2,
+  Info,
   MoreHorizontal,
   Plus,
   RefreshCw,
@@ -83,6 +85,44 @@ type Tone = "ok" | "warn" | "red" | "muted";
 
 const STORE_TITLES: Record<StoreKind, string> = { apple: "App Store", google: "Google Play" };
 const STORES: StoreKind[] = ["apple", "google"];
+const IS_MAC_PLATFORM =
+  typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent || "");
+
+function StoreBrandIcon(props: { store: StoreKind }) {
+  const gradId = useId();
+  if (props.store === "apple") {
+    return (
+      <svg className="uc-store-brand-icon" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#26A6FF" />
+            <stop offset="100%" stopColor="#0A7AFF" />
+          </linearGradient>
+        </defs>
+        <rect width="16" height="16" rx="4" fill={`url(#${gradId})`} />
+        <path
+          d="M8 3.35 4.45 9.5m7.1 0L8 3.35M3.6 10.65h8.8M4.1 11.7l-.55.95m8.35-.95.55.95"
+          stroke="#ffffff"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg className="uc-store-brand-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M2.4 1.75c-.25.25-.4.65-.4 1.15v10.2c0 .5.15.9.4 1.15l5.95-6.25L2.4 1.75Z" fill="#00D2FF" />
+      <path d="m10.45 5.9-6.9-4.15c.35-.15.8-.1 1.25.15l6.95 4-1.3 1Z" fill="#00F076" />
+      <path d="m10.45 10.1-1.3-1.1-5.6 5.25c.45.25.9.3 1.25.15l5.65-4.3Z" fill="#FF3A44" />
+      <path
+        d="m13.5 7.15-1.75-1-2.6 1.85 2.6 1.85 1.75-1c.65-.38.65-1.32 0-1.7Z"
+        fill="#FFC900"
+      />
+    </svg>
+  );
+}
 const GOOGLE_NOTICE_TITLES: Record<GoogleAccountNotice["kind"], TranslationKey> = {
   "list-failed": "binding.googleNoticeListFailed",
   "no-apps": "binding.googleNoticeNoApps",
@@ -351,7 +391,6 @@ function BoundAppRow(props: BoundAppRowProps) {
         <span className="uc-bind-lanes">
           {STORES.map((store) => props.renderLane(binding, store, hoveredStore, handleHoverStore))}
         </span>
-        <ChevronRight size={18} className="uc-bind-chev" aria-hidden="true" />
       </button>
       <div className="uc-bind-menu-wrap">
         <button
@@ -401,6 +440,15 @@ function BoundAppRow(props: BoundAppRowProps) {
           </div>
         ) : null}
       </div>
+      <button
+        type="button"
+        className="uc-bind-enter-chev"
+        tabIndex={-1}
+        aria-hidden="true"
+        onClick={props.onEnter}
+      >
+        <ChevronRight size={17} className="uc-bind-chev" />
+      </button>
     </div>
   );
 }
@@ -408,6 +456,9 @@ function BoundAppRow(props: BoundAppRowProps) {
 export function BindingPage(props: BindingPageProps) {
   const t = useT();
   const [search, setSearch] = useState("");
+  const [boundCollapsed, setBoundCollapsed] = useState(false);
+  const [pendingCollapsed, setPendingCollapsed] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   // 「不是同一个」：本次会话内不再把这两个应用排成一对
   const [dismissedPairs, setDismissedPairs] = useState<string[]>([]);
   const [menuFor, setMenuFor] = useState("");
@@ -805,6 +856,18 @@ export function BindingPage(props: BindingPageProps) {
     : null;
   const drawerFixed = pairingFixed || newFixed;
 
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
+
   // 全局 Escape 关闭弹窗/抽屉/行菜单，不依赖内部元素当前是否聚焦
   useEffect(() => {
     if (!unbindTarget && !drawerFixed && !menuFor) return;
@@ -837,8 +900,10 @@ export function BindingPage(props: BindingPageProps) {
       value = (
         <>
           <span className="uc-bind-lane-ver">v{status.version}</span>
-          <span className={`uc-bind-dot is-${tone}`} aria-hidden="true" />
-          <span className={`uc-bind-lane-state is-${tone}`}>{t(key)}</span>
+          <span className={`uc-bind-status-pill is-${tone}`}>
+            <span className={`uc-bind-dot is-${tone}`} aria-hidden="true" />
+            <span className={`uc-bind-lane-state is-${tone}`}>{t(key)}</span>
+          </span>
         </>
       );
     } else {
@@ -854,7 +919,10 @@ export function BindingPage(props: BindingPageProps) {
         onPointerEnter={end && onHoverStore ? () => onHoverStore(store) : undefined}
         onPointerLeave={end && onHoverStore ? () => onHoverStore(null) : undefined}
       >
-        <span className="uc-bind-lane-store">{STORE_TITLES[store]}</span>
+        <span className="uc-bind-lane-store">
+          <StoreBrandIcon store={store} />
+          <span>{STORE_TITLES[store]}</span>
+        </span>
         <span className="uc-bind-lane-value">{value}</span>
       </span>
     );
@@ -1101,52 +1169,38 @@ export function BindingPage(props: BindingPageProps) {
   };
 
   const anyAccount = connected.apple || connected.google;
-  const subtitle = firstRun
-    ? anyAccount
-      ? t("binding.firstSubtitle", { apple: props.apps.apple.length, google: props.apps.google.length })
-      : t("binding.firstSubtitleNoAccount")
-    : t("binding.subtitle");
 
   return (
     <div className="uc-page uc-bind-page">
       <div className="uc-bind-wrap">
-        <header className="uc-bind-hero">
-          <div className="uc-brand-banner">
-            <span className="uc-brand-formula" aria-label="Release plus easy equals Releasy">
-              <span className="uc-formula-word">Release</span>
-              <span className="uc-formula-op" aria-hidden="true">
-                +
-              </span>
-              <span className="uc-formula-word is-easy">easy</span>
-              <span className="uc-formula-op" aria-hidden="true">
-                =
-              </span>
-              <span className="uc-formula-result">Releasy</span>
-            </span>
-            <span className="uc-brand-slogan">{t("binding.brandSlogan")}</span>
-          </div>
+        <div className="uc-home-brand-hero">
+          <div className="uc-home-wordmark brand-wordmark">Releasy</div>
+          <p className="uc-home-tagline">{t("binding.brandTagline")}</p>
+        </div>
 
-          <div className="uc-bind-head">
-            <div className="uc-bind-head-text">
-              <h1>{firstRun ? t("binding.firstTitle") : t("binding.title")}</h1>
-              <p>{subtitle}</p>
-            </div>
-            <div className="uc-bind-tools">
-              <label className="uc-bind-search">
-                <Search size={16} aria-hidden="true" />
-                <input
-                  type="search"
-                  value={search}
-                  aria-label={t("binding.searchLabel")}
-                  placeholder={t("binding.searchPlaceholder")}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-              </label>
-              <button type="button" className="uc-ghost-button" disabled={!anyAccount || refreshing} onClick={refreshAll}>
-                <RefreshCw size={14} className={refreshing ? "spin" : ""} />
-                {t("binding.refreshStores")}
-              </button>
-            </div>
+        <header className="uc-bind-head">
+          <div className="uc-bind-head-text">
+            <h1>{t("binding.title")}</h1>
+          </div>
+          <div className="uc-bind-tools">
+            <label className="uc-bind-search">
+              <Search size={16} aria-hidden="true" />
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={search}
+                aria-label={t("binding.searchLabel")}
+                placeholder={t("binding.searchPlaceholder")}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <kbd className="uc-bind-kbd" aria-hidden="true">
+                {IS_MAC_PLATFORM ? "⌘K" : "Ctrl K"}
+              </kbd>
+            </label>
+            <button type="button" className="uc-ghost-button" disabled={!anyAccount || refreshing} onClick={refreshAll}>
+              <RefreshCw size={14} className={refreshing ? "spin" : ""} />
+              {t("binding.refreshStores")}
+            </button>
           </div>
         </header>
 
@@ -1157,143 +1211,188 @@ export function BindingPage(props: BindingPageProps) {
         {!firstRun ? (
           <section ref={boundSectionRef} className="uc-bind-section" aria-labelledby="uc-bind-bound-title">
             <div className="uc-bind-section-head">
-              <h2 id="uc-bind-bound-title">{t("binding.boundTitle")}</h2>
-              <span className="uc-bind-count">{props.bindings.length}</span>
-            </div>
-            <div
-              className={`uc-bind-table${
-                visibleBound.some((item) => Boolean(item.apple && item.google)) ? " has-dual" : ""
-              }`}
-            >
-              {visibleBound.length === 0 ? <p className="uc-bind-none">{t("binding.noMatch")}</p> : null}
-              {visibleBound.map((binding) => (
-                <BoundAppRow
-                  key={binding.id}
-                  binding={binding}
-                  justBound={justBoundId === binding.id}
-                  menuOpen={menuFor === binding.id}
-                  onToggleMenu={() => setMenuFor(menuFor === binding.id ? "" : binding.id)}
-                  onCloseMenu={() => setMenuFor("")}
-                  onEnter={() => props.onEnterBinding(binding)}
-                  onStartPairing={() => props.onStartPairing(binding)}
-                  onRequestUnbind={() => setUnbindTarget(binding)}
-                  rowRef={(el) => {
-                    if (el) boundRowRefs.current.set(binding.id, el);
-                    else boundRowRefs.current.delete(binding.id);
-                  }}
-                  renderLane={lane}
+              <button
+                type="button"
+                className="uc-bind-section-toggle"
+                aria-expanded={!boundCollapsed}
+                onClick={() => setBoundCollapsed((prev) => !prev)}
+              >
+                <h2 id="uc-bind-bound-title">{t("binding.boundTitle")}</h2>
+                <span className="uc-bind-count">{props.bindings.length}</span>
+                <ChevronDown
+                  size={15}
+                  className={`uc-bind-collapse-icon${boundCollapsed ? " is-collapsed" : ""}`}
+                  aria-hidden="true"
                 />
-              ))}
+              </button>
             </div>
+            {!boundCollapsed ? (
+              <div
+                className={`uc-bind-table${
+                  visibleBound.some((item) => Boolean(item.apple && item.google)) ? " has-dual" : ""
+                }`}
+              >
+                {visibleBound.length === 0 ? <p className="uc-bind-none">{t("binding.noMatch")}</p> : null}
+                {visibleBound.map((binding) => (
+                  <BoundAppRow
+                    key={binding.id}
+                    binding={binding}
+                    justBound={justBoundId === binding.id}
+                    menuOpen={menuFor === binding.id}
+                    onToggleMenu={() => setMenuFor(menuFor === binding.id ? "" : binding.id)}
+                    onCloseMenu={() => setMenuFor("")}
+                    onEnter={() => props.onEnterBinding(binding)}
+                    onStartPairing={() => props.onStartPairing(binding)}
+                    onRequestUnbind={() => setUnbindTarget(binding)}
+                    rowRef={(el) => {
+                      if (el) boundRowRefs.current.set(binding.id, el);
+                      else boundRowRefs.current.delete(binding.id);
+                    }}
+                    renderLane={lane}
+                  />
+                ))}
+              </div>
+            ) : null}
           </section>
         ) : null}
 
         <section className="uc-bind-section" aria-labelledby="uc-bind-pending-title">
           <div ref={pendingHeadRef} className="uc-bind-pending-intro">
             <div className="uc-bind-section-head">
-              <h2 id="uc-bind-pending-title">{t("binding.pendingTitle")}</h2>
-              {pendingRows.length > 0 ? <span className="uc-bind-section-tip">{t("binding.pendingEnterHint")}</span> : null}
+              <button
+                type="button"
+                className="uc-bind-section-toggle"
+                aria-expanded={!pendingCollapsed}
+                onClick={() => setPendingCollapsed((prev) => !prev)}
+              >
+                <h2 id="uc-bind-pending-title">{t("binding.pendingTitle")}</h2>
+                {pendingRows.length > 0 ? <span className="uc-bind-count">{pendingRows.length}</span> : null}
+                <ChevronDown
+                  size={15}
+                  className={`uc-bind-collapse-icon${pendingCollapsed ? " is-collapsed" : ""}`}
+                  aria-hidden="true"
+                />
+              </button>
+              <span
+                className="uc-info-tip uc-bind-info-tip"
+                tabIndex={0}
+                role="note"
+                aria-label={t("binding.pendingTooltip")}
+                data-tip={t("binding.pendingTooltip")}
+              >
+                <Info size={14} />
+              </span>
             </div>
-            <p className="uc-bind-section-note">{t("binding.pendingHint")}</p>
           </div>
 
-          {connected.google && props.googleNotice ? renderGoogleNotice(props.googleNotice) : null}
+          {!pendingCollapsed ? (
+            <>
+              {connected.google && props.googleNotice ? renderGoogleNotice(props.googleNotice) : null}
 
-          {STORES.filter((store) => !connected[store]).map((store) => renderConnect(store))}
+              {STORES.filter((store) => !connected[store]).map((store) => renderConnect(store))}
 
-          {anyAccount ? (
-            <div className="uc-bind-table">
-              <div className="uc-bind-grid uc-bind-grid-head" aria-hidden="true">
-                <span>App Store</span>
-                <span />
-                <span>Google Play</span>
-                <span />
-              </div>
-              {visiblePending.length === 0 ? (
-                <p className="uc-bind-none">
-                  {keyword
-                    ? t("binding.noMatch")
-                    : props.apps.apple.length + props.apps.google.length === 0
-                      ? t("binding.emptyList")
-                      : t("binding.allBound")}
-                </p>
-              ) : null}
-              {visiblePending.map((row) => {
-                const isPair = Boolean(row.apple && row.google);
-                const single: StoreKind | null = isPair ? null : row.apple ? "apple" : "google";
-                return (
-                  <div
-                    ref={(el) => {
-                      if (el) pendingRowRefs.current.set(row.key, el);
-                      else pendingRowRefs.current.delete(row.key);
-                    }}
-                    className="uc-bind-grid uc-bind-prow"
-                    key={row.key}
-                  >
-                    {renderPendingCell(row, "apple")}
-                    <ArrowRightLeft size={18} className="uc-bind-swap" aria-hidden="true" />
-                    {renderPendingCell(row, "google")}
-                    <span className="uc-bind-actions">
-                      {isPair && row.apple && row.google ? (
-                        <>
-                          <span className="uc-bind-hint">{t("binding.sameName")}</span>
-                          <button
-                            type="button"
-                            className="uc-bind-text-button"
-                            onClick={() => setDismissedPairs((current) => [...current, row.key])}
-                          >
-                            {t("binding.notSame")}
-                          </button>
-                          <button
-                            type="button"
-                            className="uc-primary-button"
-                            onClick={() =>
-                              createBindingWithMotion(
-                                { apple: row.apple, google: row.google },
-                                pendingRowRefs.current.get(row.key)
-                              )
-                            }
-                          >
-                            {t("binding.bindPair")}
-                          </button>
-                        </>
-                      ) : single ? (
-                        <button
-                          type="button"
-                          className="uc-ghost-button"
-                          onClick={() => {
-                            const app = row[single];
-                            if (app) {
-                              createBindingWithMotion(
-                                selectionOf(single, app),
-                                pendingRowRefs.current.get(row.key)
-                              );
-                            }
-                          }}
-                        >
-                          {t("binding.bindOnly", { store: STORE_TITLES[single] })}
-                        </button>
-                      ) : null}
+              {anyAccount ? (
+                <div className="uc-bind-table">
+                  <div className="uc-bind-grid uc-bind-grid-head" aria-hidden="true">
+                    <span className="uc-bind-col-store">
+                      <StoreBrandIcon store="apple" />
+                      <span>App Store</span>
                     </span>
+                    <span />
+                    <span className="uc-bind-col-store">
+                      <StoreBrandIcon store="google" />
+                      <span>Google Play</span>
+                    </span>
+                    <span />
                   </div>
-                );
-              })}
-            </div>
-          ) : null}
+                  {visiblePending.length === 0 ? (
+                    <p className="uc-bind-none">
+                      {keyword
+                        ? t("binding.noMatch")
+                        : props.apps.apple.length + props.apps.google.length === 0
+                          ? t("binding.emptyList")
+                          : t("binding.allBound")}
+                    </p>
+                  ) : null}
+                  {visiblePending.map((row) => {
+                    const isPair = Boolean(row.apple && row.google);
+                    const single: StoreKind | null = isPair ? null : row.apple ? "apple" : "google";
+                    return (
+                      <div
+                        ref={(el) => {
+                          if (el) pendingRowRefs.current.set(row.key, el);
+                          else pendingRowRefs.current.delete(row.key);
+                        }}
+                        className="uc-bind-grid uc-bind-prow"
+                        key={row.key}
+                      >
+                        {renderPendingCell(row, "apple")}
+                        <ArrowRightLeft size={17} className="uc-bind-swap" aria-hidden="true" />
+                        {renderPendingCell(row, "google")}
+                        <span className="uc-bind-actions">
+                          {isPair && row.apple && row.google ? (
+                            <>
+                              <button
+                                type="button"
+                                className="uc-bind-text-button"
+                                onClick={() => setDismissedPairs((current) => [...current, row.key])}
+                              >
+                                {t("binding.notSame")}
+                              </button>
+                              <button
+                                type="button"
+                                className="uc-primary-button"
+                                onClick={() =>
+                                  createBindingWithMotion(
+                                    { apple: row.apple, google: row.google },
+                                    pendingRowRefs.current.get(row.key)
+                                  )
+                                }
+                              >
+                                {t("binding.bindPair")}
+                              </button>
+                            </>
+                          ) : single ? (
+                            <button
+                              type="button"
+                              className="uc-ghost-button"
+                              onClick={() => {
+                                const app = row[single];
+                                if (app) {
+                                  createBindingWithMotion(
+                                    selectionOf(single, app),
+                                    pendingRowRefs.current.get(row.key)
+                                  );
+                                }
+                              }}
+                            >
+                              {t("binding.bindOnly", { store: STORE_TITLES[single] })}
+                            </button>
+                          ) : null}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
 
-          {anyAccount ? (
-            <div className="uc-bind-foot">
-              {STORES.filter(
+              {anyAccount &&
+              STORES.some(
                 (store) =>
                   connected[store] && props.apps[store].length === 0 && !(store === "google" && props.googleNotice)
-              ).map((store) => (
-                <p key={store}>
-                  {STORE_TITLES[store]} · {props.appListMessages[store] || t("binding.emptyList")}
-                </p>
-              ))}
-              {/* Google 读不到应用时原因在卡片上,这里再说「去创建应用」会误导 */}
-              {!props.googleNotice || props.googleNotice.kind === "publisher" ? <p>{t("binding.notFoundHint")}</p> : null}
-            </div>
+              ) ? (
+                <div className="uc-bind-foot">
+                  {STORES.filter(
+                    (store) =>
+                      connected[store] && props.apps[store].length === 0 && !(store === "google" && props.googleNotice)
+                  ).map((store) => (
+                    <p key={store}>
+                      {STORE_TITLES[store]} · {props.appListMessages[store] || t("binding.emptyList")}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+            </>
           ) : null}
         </section>
       </div>

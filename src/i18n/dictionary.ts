@@ -298,7 +298,7 @@ export const dictionary = {
   },
   "binding.notFoundHint": { "zh-CN": "没找到？先在 App Store Connect 或 Play Console 里创建应用，再点「刷新商店应用」。", "en": "Missing an app? Create it in App Store Connect or Play Console, then click Refresh store apps." },
   "binding.slotNeedsAccount": { "zh-CN": "连接 {store} 后才能配对", "en": "Connect {store} to pair" },
-  "binding.slotPick": { "zh-CN": "在 {store} 里选一个配对", "en": "Pick a {store} app to pair" },
+  "binding.slotPick": { "zh-CN": "选择 {store} 应用", "en": "Select {store} app" },
   "binding.bindOnly": { "zh-CN": "仅绑定 {store}", "en": "Bind {store} only" },
   "binding.bindPair": { "zh-CN": "绑定", "en": "Bind" },
   "binding.notSame": { "zh-CN": "不是同一个", "en": "Not the same app" },
@@ -321,17 +321,13 @@ export const dictionary = {
   "binding.searchLabel": { "zh-CN": "搜索应用", "en": "Search apps" },
   "binding.firstSubtitleNoAccount": { "zh-CN": "先连接商店账号，Releasy 才能读取你的应用。", "en": "Connect a store account first so Releasy can read your apps." },
   "binding.firstSubtitle": { "zh-CN": "读到 App Store {apple} 个、Google Play {google} 个应用。名称相同的已经排在同一行，逐个确认就行；只在一个商店上架的应用可以单独绑定。", "en": "Found {apple} App Store and {google} Google Play apps. Apps with the same name are lined up in one row—confirm each pair. Apps on only one store can be bound on their own." },
-  "binding.brandSlogan": {
-    "zh-CN": "Release, made easy · 让双端发版更简单",
-    "en": "Release, made easy · Dual-store shipping without the friction"
+  "binding.pendingTooltip": {
+    "zh-CN": "商店里读到但尚未绑定的应用；同名应用已自动并排，点击「绑定」生效后点击已绑定条目即可进入发布工作台",
+    "en": "Unbound store apps. Same-name apps share a row; click Bind to confirm, then click the bound row to open the release console"
   },
-  "home.storeStatusAria": {
-    "zh-CN": "商店账号连接状态",
-    "en": "Store account connection status"
-  },
-  "home.storeUnconnectedTip": {
-    "zh-CN": "{store} 尚未连接",
-    "en": "{store} not connected yet"
+  "binding.brandTagline": {
+    "zh-CN": "Release, made easy",
+    "en": "Release, made easy"
   },
   "binding.firstTitle": { "zh-CN": "把两个商店里的应用配成对", "en": "Pair your apps across both stores" },
   "binding.subtitle": { "zh-CN": "点一行进入发布工作台。商店里还没绑定的应用排在下方「待绑定」。", "en": "Click a row to open its release console. Store apps that aren't bound yet are listed under \"Not bound yet\"." },
