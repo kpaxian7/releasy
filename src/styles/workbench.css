@@ -734,9 +734,17 @@ p.uc-entry-hint {
 
 .uc-dz-logo {
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: 22.25%;
   background: var(--muted);
   box-shadow: var(--shadow-2xs);
+}
+img.uc-dz-logo {
+  display: block;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  object-fit: cover;
+  filter: var(--app-icon-shadow);
 }
 .uc-dz-title {
   font-weight: 500;
@@ -901,7 +909,16 @@ p.uc-entry-hint {
 /* 锁定端构建卡片 */
 .uc-build-locked-icon {
   border: 1px solid var(--border);
+  border-radius: 22.25%;
   box-shadow: var(--shadow-sm);
+}
+img.uc-build-locked-icon {
+  display: block;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  object-fit: cover;
+  filter: var(--app-icon-shadow);
 }
 .uc-build-locked-ver {
   font-weight: 600;

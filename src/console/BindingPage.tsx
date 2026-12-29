@@ -176,10 +176,19 @@ function statusTone(key: TranslationKey): Tone {
 }
 
 function AppIcon(props: { name: string; iconUrl?: string; size?: "md" | "lg" | "dual" }) {
+  const [brokenUrl, setBrokenUrl] = useState("");
   const sizeClass = props.size === "lg" ? " is-lg" : props.size === "dual" ? " is-dual" : "";
   const className = `uc-bind-icon${sizeClass}`;
-  return props.iconUrl ? (
-    <img className={className} src={props.iconUrl} alt="" />
+  const showImg = Boolean(props.iconUrl && brokenUrl !== props.iconUrl);
+  return showImg ? (
+    <img
+      className={className}
+      src={props.iconUrl}
+      alt=""
+      decoding="async"
+      draggable={false}
+      onError={() => setBrokenUrl(props.iconUrl || "")}
+    />
   ) : (
     <span className={className} aria-hidden="true">
       {glyphOf(props.name)}
