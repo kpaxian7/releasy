@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRightLeft,
   BookOpen,
@@ -19,6 +19,8 @@ import { useT, type TranslationKey } from "../i18n";
 import { useBackdropDismiss } from "../components/shared/useBackdropDismiss";
 import { versionStatusKey } from "./checklist";
 import { bindingDisplay, bindingEnd, isAppBound, type AppBinding, type BindingEnd } from "./bindings";
+import appStoreBrandIcon from "../assets/store-appstore.png";
+import googlePlayBrandIcon from "../assets/store-googleplay.png";
 
 /**
  * 步骤 00-A · 选择应用 / 应用绑定页（画布「应用选择与绑定 · 重设计」）。
@@ -89,38 +91,15 @@ const IS_MAC_PLATFORM =
   typeof navigator !== "undefined" && /Mac/i.test(navigator.platform || navigator.userAgent || "");
 
 function StoreBrandIcon(props: { store: StoreKind }) {
-  const gradId = useId();
-  if (props.store === "apple") {
-    return (
-      <svg className="uc-store-brand-icon" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#26A6FF" />
-            <stop offset="100%" stopColor="#0A7AFF" />
-          </linearGradient>
-        </defs>
-        <rect width="16" height="16" rx="4" fill={`url(#${gradId})`} />
-        <path
-          d="M8 3.35 4.45 9.5m7.1 0L8 3.35M3.6 10.65h8.8M4.1 11.7l-.55.95m8.35-.95.55.95"
-          stroke="#ffffff"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          fill="none"
-        />
-      </svg>
-    );
-  }
   return (
-    <svg className="uc-store-brand-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M2.4 1.75c-.25.25-.4.65-.4 1.15v10.2c0 .5.15.9.4 1.15l5.95-6.25L2.4 1.75Z" fill="#00D2FF" />
-      <path d="m10.45 5.9-6.9-4.15c.35-.15.8-.1 1.25.15l6.95 4-1.3 1Z" fill="#00F076" />
-      <path d="m10.45 10.1-1.3-1.1-5.6 5.25c.45.25.9.3 1.25.15l5.65-4.3Z" fill="#FF3A44" />
-      <path
-        d="m13.5 7.15-1.75-1-2.6 1.85 2.6 1.85 1.75-1c.65-.38.65-1.32 0-1.7Z"
-        fill="#FFC900"
-      />
-    </svg>
+    <img
+      className={`uc-store-brand-icon is-${props.store}`}
+      src={props.store === "apple" ? appStoreBrandIcon : googlePlayBrandIcon}
+      alt=""
+      aria-hidden="true"
+      decoding="async"
+      draggable={false}
+    />
   );
 }
 const GOOGLE_NOTICE_TITLES: Record<GoogleAccountNotice["kind"], TranslationKey> = {
@@ -944,7 +923,8 @@ export function BindingPage(props: BindingPageProps) {
     <div className="uc-bind-connect-group" key={store}>
       <div className="uc-bind-connect-outer-head">
         <h3 className="uc-bind-connect-heading">
-          {replacing ? t("binding.replaceKeyTitle") : STORE_TITLES[store]}
+          {!replacing ? <StoreBrandIcon store={store} /> : null}
+          <span>{replacing ? t("binding.replaceKeyTitle") : STORE_TITLES[store]}</span>
         </h3>
         {replacing ? <span className="uc-bind-connect-hint">{t("binding.replaceKeyHint")}</span> : null}
         <button type="button" className="uc-bind-text-button" onClick={() => props.onOpenGuide(store)}>

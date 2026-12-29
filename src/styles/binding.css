@@ -566,8 +566,16 @@ img.uc-bind-icon {
 }
 
 .uc-store-brand-icon {
+  width: 15px;
+  height: 15px;
   flex: none;
   display: block;
+  object-fit: contain;
+  user-select: none;
+}
+.uc-store-brand-icon.is-google {
+  width: 14.5px;
+  height: 14.5px;
 }
 
 .uc-bind-lane-value {
@@ -918,6 +926,9 @@ img.uc-bind-icon {
 
 .uc-bind-connect-heading {
   margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-family: var(--font-heading);
   font-size: 14.5px;
   font-weight: 600;
