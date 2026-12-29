@@ -162,6 +162,14 @@ app.whenReady().then(async () => {
             taglineText: heroTagline.textContent
           };
         }
+        const taglineStyle = window.getComputedStyle(heroTagline);
+        if (taglineStyle.fontWeight !== "100" || taglineStyle.color !== "rgb(0, 0, 0)") {
+          return {
+            stage: "home-tagline-style-mismatch",
+            fontWeight: taglineStyle.fontWeight,
+            color: taglineStyle.color
+          };
+        }
         const wordmarkStyle = window.getComputedStyle(heroWordmark);
         if (
           !wordmarkStyle.fontFamily.toLowerCase().includes("poppins") ||
