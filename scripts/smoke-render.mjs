@@ -799,6 +799,80 @@ app.whenReady().then(async () => {
           };
         }
 
+        // g) 【账号解绑级联清理】移除 Google Play 账号 -> 单端 CloudVault 移出已绑定，双端 PixelSnap/SketchPad 自动降级为有效 App Store 单端；再移除 App Store 账号 -> 已绑定全部清空回到初始引导态
+        document.querySelector(".sidebar .settings-entry").click();
+        const gpRemoveBtn = await waitFor(() =>
+          document.querySelector(".settings-accounts .account-block:first-child .settings-account-remove")
+        );
+        if (!gpRemoveBtn) return { stage: "settings-gp-remove-btn-missing" };
+        gpRemoveBtn.click();
+        const gpRemoveDialog = await waitFor(() => document.querySelector('[data-testid="confirm-dialog"]'));
+        if (!gpRemoveDialog) return { stage: "settings-gp-remove-confirm-missing" };
+        const gpRemoveDesc = gpRemoveDialog.querySelector("#releasy-confirm-desc")?.textContent || "";
+        if (!gpRemoveDesc.includes("3")) {
+          return { stage: "settings-gp-remove-affected-count-mismatch", gpRemoveDesc };
+        }
+        gpRemoveDialog.querySelector('[data-action="confirm"]').click();
+        await waitFor(() => !document.querySelector('[data-testid="confirm-dialog"]'));
+        await waitUntilIdle();
+
+        const backHomeAfterGp = await waitFor(() => document.querySelector(".home-settings-backbar button"));
+        if (!backHomeAfterGp) return { stage: "settings-back-home-after-gp-missing" };
+        backHomeAfterGp.click();
+        await waitFor(() => document.querySelector(".uc-bind-page"));
+
+        const afterGpRows = [...document.querySelectorAll(".uc-bind-page .uc-bind-row")];
+        if (
+          afterGpRows.length !== 2 ||
+          afterGpRows.some((row) => (row.textContent || "").includes("CloudVault Backup")) ||
+          document.querySelectorAll(".uc-bind-page .uc-bind-dual-icons").length !== 0
+        ) {
+          return {
+            stage: "cascade-after-gp-remove-mismatch",
+            rowCount: afterGpRows.length,
+            dualIconsLeft: document.querySelectorAll(".uc-bind-page .uc-bind-dual-icons").length
+          };
+        }
+
+        // 降级后的 PixelSnap（仅剩 App Store）仍可正常进入单端工作台
+        const pixelSingleRow = afterGpRows.find((row) => (row.textContent || "").includes("PixelSnap"));
+        if (!pixelSingleRow) return { stage: "pixel-single-row-after-gp-remove-missing" };
+        pixelSingleRow.querySelector(".uc-bind-row-main").click();
+        const singleAppleWorkbench = await waitFor(() =>
+          !document.querySelector(".uc-panel-failed") && document.querySelector(".uc-workbench .uc-entry")
+            ? true
+            : null
+        );
+        if (!singleAppleWorkbench) return { stage: "pixel-downgraded-apple-workbench-failed" };
+
+        // 再移除 App Store 账号 -> 已绑定应彻底归零，双端连接卡片全部恢复
+        document.querySelector(".sidebar .settings-entry").click();
+        const appleRemoveBtn = await waitFor(() =>
+          document.querySelector(".settings-accounts .account-block:last-child .settings-account-remove")
+        );
+        if (!appleRemoveBtn) return { stage: "settings-apple-remove-btn-missing" };
+        appleRemoveBtn.click();
+        const appleRemoveDialog = await waitFor(() => document.querySelector('[data-testid="confirm-dialog"]'));
+        if (!appleRemoveDialog) return { stage: "settings-apple-remove-confirm-missing" };
+        appleRemoveDialog.querySelector('[data-action="confirm"]').click();
+        await waitFor(() => !document.querySelector('[data-testid="confirm-dialog"]'));
+        await waitUntilIdle();
+
+        const backHomeAfterApple = await waitFor(() => document.querySelector(".home-settings-backbar button"));
+        if (!backHomeAfterApple) return { stage: "settings-back-home-after-apple-missing" };
+        backHomeAfterApple.click();
+        await waitFor(() => document.querySelector(".uc-bind-page"));
+        if (
+          document.querySelectorAll(".uc-bind-page .uc-bind-row").length !== 0 ||
+          document.querySelectorAll(".uc-bind-page .uc-bind-connect").length !== 2
+        ) {
+          return {
+            stage: "cascade-after-both-accounts-removed-mismatch",
+            rowsLeft: document.querySelectorAll(".uc-bind-page .uc-bind-row").length,
+            connectCards: document.querySelectorAll(".uc-bind-page .uc-bind-connect").length
+          };
+        }
+
         return {
           stage: "ok",
           boundCount: 3,
@@ -808,7 +882,8 @@ app.whenReady().then(async () => {
           switchAppReturnedToBinding: true,
           dualEditableAddAndRemoveLocaleVerified: true,
           dualLockedSideGuardAndUnlockSeedVerified: true,
-          singleEditableAddLocaleVerified: true
+          singleEditableAddLocaleVerified: true,
+          accountRemovalCascadeVerified: true
         };
       })()
     `);

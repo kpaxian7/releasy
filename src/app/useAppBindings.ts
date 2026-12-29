@@ -8,7 +8,9 @@ import {
   loadBindings,
   migrateAppleBindings,
   newBindingId,
+  pruneBindingsForRemovedAccount,
   saveBindings,
+  stripAccountFromBindings,
   type AppBinding,
   type BindingEnd
 } from "../console/bindings";
@@ -130,9 +132,12 @@ export function useAppBindings({
   /** 补绑完成后的内容合并任务（按 bindingId 索引，用户后续点击进入该绑定工作台时执行） */
   const pendingSeedRef = useRef<Record<string, { from: StoreKind; to: StoreKind }>>({});
   const bindingsLoadedRef = useRef(false);
+  const reconciledOrphanBindingsRef = useRef(false);
   const unifiedVersionsFetchedRef = useRef("");
   const bootStartedRef = useRef(false);
   const bindingStatusFetchedAtRef = useRef<Record<string, number>>({});
+  const [accountsLoadedOk, setAccountsLoadedOk] = useState(false);
+  const [bindingsLoaded, setBindingsLoaded] = useState(false);
 
   const unsyncedAnyVersionRef = useRef<() => boolean>(() => false);
   unsyncedAnyVersionRef.current = () => Boolean(activeBinding) && ucUnsyncedAnyVersion();
@@ -159,6 +164,7 @@ export function useAppBindings({
           workspaceInfo.encryptionAvailable ? t("status.ready") : t("status.encryptionUnavailable")
         );
         const accountIndex = await refreshAccounts();
+        if (accountIndex) setAccountsLoadedOk(true);
         await refreshCredentialSummaries();
         const cachedApps = await appApi.loadCachedApps();
         if (accountIndex && restoreCachedApps(cachedApps, accountIndex.activeAccountId)) {
@@ -174,8 +180,41 @@ export function useAppBindings({
   useEffect(() => {
     if (bindingsLoadedRef.current) return;
     bindingsLoadedRef.current = true;
-    void loadBindings().then(setBindings);
-  }, [setBindings]);
+    void loadBindings().then((loaded) => {
+      bindingsRef.current = loaded;
+      setBindings(loaded);
+      setBindingsLoaded(true);
+    });
+  }, [bindingsRef, setBindings]);
+
+  // 启动自愈：若历史版本曾移除过商店账号而遗留了指向失效 accountId 的僵尸绑定，在账号索引与绑定列表均就绪后自动剥离/清理一次
+  useEffect(() => {
+    if (reconciledOrphanBindingsRef.current || !accountsLoadedOk || !bindingsLoaded) return;
+    reconciledOrphanBindingsRef.current = true;
+    void (async () => {
+      let current = bindingsRef.current;
+      let changed = false;
+      for (const store of ["apple", "google"] as StoreKind[]) {
+        const validIds = accountMap[store].map((item) => item.id);
+        const pruned = await pruneBindingsForRemovedAccount(current, {
+          store,
+          removedAccountId: "__startup_reconcile__",
+          remainingAccountIds: validIds
+        });
+        if (pruned.strippedEnds.length > 0) {
+          changed = true;
+          current = pruned.bindings;
+          for (const { end } of pruned.strippedEnds) {
+            discardShotsQueue(store, end.appId);
+          }
+        }
+      }
+      if (changed) {
+        bindingsRef.current = current;
+        setBindings(current);
+      }
+    })();
+  }, [accountMap, accountsLoadedOk, bindingsLoaded, bindingsRef, discardShotsQueue, setBindings]);
 
   // 应用列表就绪后，用最新 name/icon 反向刷新绑定索引
   useEffect(() => {
@@ -650,9 +689,20 @@ export function useAppBindings({
   const handleRemoveAccount = useCallback(
     async (store: StoreKind, accountId: string) => {
       if (!appApi) return;
+      const storeName = storeLabels[store];
+      const previewRemainingIds = accountMap[store].map((item) => item.id).filter((id) => id !== accountId);
+      const preview = stripAccountFromBindings(bindingsRef.current, {
+        store,
+        removedAccountId: accountId,
+        remainingAccountIds: previewRemainingIds
+      });
+      const previewAffectedCount = preview.removedCount + preview.unpairedCount;
       const confirmed = await requestConfirm({
-        title: t("accounts.removeConfirmTitle"),
-        message: t("accounts.removeConfirm"),
+        title: t("accounts.removeConfirmTitle", { store: storeName }),
+        message:
+          previewAffectedCount > 0
+            ? t("accounts.removeConfirmWithBindings", { store: storeName, count: previewAffectedCount })
+            : t("accounts.removeConfirm", { store: storeName }),
         confirmLabel: t("accounts.removeConfirmAction"),
         cancelLabel: t("common.cancel"),
         danger: true
@@ -666,20 +716,69 @@ export function useAppBindings({
         return;
       }
       const wasActive = activeAccountId[store] === accountId;
-      await refreshAccounts();
+      const nextAccounts = await refreshAccounts();
       await refreshCredentialSummaries();
+
+      const remainingIds = (nextAccounts?.accounts[store] || []).map((item) => item.id);
+      const pruned = await pruneBindingsForRemovedAccount(bindingsRef.current, {
+        store,
+        removedAccountId: accountId,
+        remainingAccountIds: remainingIds
+      });
+      if (pruned.strippedEnds.length > 0) {
+        for (const { bindingId, end } of pruned.strippedEnds) {
+          delete pendingSeedRef.current[bindingId];
+          discardShotsQueue(store, end.appId);
+          for (const key of Object.keys(bindingStatusFetchedAtRef.current)) {
+            if (key.startsWith(`${bindingId}:${store}:`)) {
+              delete bindingStatusFetchedAtRef.current[key];
+            }
+          }
+        }
+        const affectedIds = new Set(pruned.strippedEnds.map((item) => item.bindingId));
+        setUcBootedIds((prev) => {
+          if (!Object.keys(prev).some((id) => affectedIds.has(id))) return prev;
+          const next = { ...prev };
+          affectedIds.forEach((id) => delete next[id]);
+          return next;
+        });
+        setPairingBindingId((prev) => (prev && affectedIds.has(prev) ? "" : prev));
+        unifiedVersionsFetchedRef.current = "";
+        bindingsRef.current = pruned.bindings;
+        setBindings(pruned.bindings);
+      }
+
       if (inBinding) setActiveBindingId("");
-      if (wasActive) resetStoreState(store);
+      if (store === "apple" && remainingIds.length === 0) {
+        setReplacingAppleKey(false);
+      }
+      if (wasActive || remainingIds.length === 0) {
+        bindingAppsFetchedRef.current[store] = false;
+        resetStoreState(store);
+      }
+
+      const cleanedCount = pruned.removedCount + pruned.unpairedCount;
+      setStatusText(
+        cleanedCount > 0
+          ? t("accounts.removedWithBindings", { store: storeName, count: cleanedCount })
+          : t("accounts.removed", { store: storeName }),
+        { level: "success" }
+      );
     },
     [
+      accountMap,
       activeAccountId,
       activeBindingIdRef,
+      bindingAppsFetchedRef,
+      bindingsRef,
       confirmDiscardUnsynced,
+      discardShotsQueue,
       refreshAccounts,
       refreshCredentialSummaries,
       requestConfirm,
       resetStoreState,
       setActiveBindingId,
+      setBindings,
       setStatusText,
       t
     ]

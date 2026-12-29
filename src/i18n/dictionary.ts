@@ -1169,16 +1169,28 @@ export const dictionary = {
   "setup.serviceAccountJson": { "zh-CN": "Service Account JSON", "en": "Service Account JSON" },
 
   "accounts.removeConfirmTitle": {
-    "zh-CN": "解绑商店账号？",
-    "en": "Remove store account?"
+    "zh-CN": "移除 {store} 账号凭证？",
+    "en": "Remove {store} account?"
   },
   "accounts.removeConfirm": {
-    "zh-CN": "解绑后会清除该账号的本地凭证与缓存，确认继续？",
-    "en": "Removing this account clears its local credentials and cache. Continue?"
+    "zh-CN": "移除后会清除该 {store} 账号的本地加密凭证与应用列表缓存，确认继续？",
+    "en": "Removing this {store} account clears its local encrypted credentials and cached app list. Continue?"
+  },
+  "accounts.removeConfirmWithBindings": {
+    "zh-CN": "移除后会清除该 {store} 账号的本地凭证与缓存，并同步清理首页关联的 {count} 个应用绑定（仅绑定 {store} 的应用将移出「已绑定」并清除草稿；双端绑定将解除 {store} 端配对并保留另一端）。确认继续？",
+    "en": "Removing this {store} account clears its local credentials and cache, and unbinds {store} from {count} bound app(s) on the home page (single-store apps and their drafts are removed; dual-store apps keep the other store). Continue?"
   },
   "accounts.removeConfirmAction": {
-    "zh-CN": "确认解绑",
+    "zh-CN": "确认移除",
     "en": "Remove account"
+  },
+  "accounts.removed": {
+    "zh-CN": "已移除 {store} 账号凭证",
+    "en": "Removed {store} account credentials"
+  },
+  "accounts.removedWithBindings": {
+    "zh-CN": "已移除 {store} 账号凭证，并同步清理 {count} 个关联应用绑定",
+    "en": "Removed {store} credentials and updated {count} bound app(s)"
   },
   "accounts.removeFailed": { "zh-CN": "解绑账号失败：{reason}", "en": "Failed to remove account: {reason}" },
 

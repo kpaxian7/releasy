@@ -243,3 +243,128 @@ export async function deleteBinding(bindings: AppBinding[], bindingId: string): 
   }
   return next;
 }
+
+export interface PrunedAccountBindingsResult {
+  /** 更新后的绑定列表（单端绑定被整条移除；双端绑定剥离已解绑端并降级保留另一端） */
+  bindings: AppBinding[];
+  /** 被整条移出「已绑定」的单端绑定数 */
+  removedCount: number;
+  /** 从双端配对剥离该端、保留另一端的绑定数 */
+  unpairedCount: number;
+  /** 本次解绑中被剥离的全部端记录（供同步清理内存截图队列、状态快照与磁盘草稿） */
+  strippedEnds: { bindingId: string; end: BindingEnd }[];
+}
+
+/**
+ * 计算某端商店账号解绑后对首页绑定列表的级联清理结果（纯函数，可用于弹窗前预览影响范围）：
+ * - 若绑定仅含该端且账号已失效 -> 整条移除；
+ * - 若绑定为双端配对且该端账号已失效 -> 剥离该端及其线上状态快照，保留另一端继续作为单端绑定可用。
+ */
+export function stripAccountFromBindings(
+  bindings: AppBinding[],
+  target: {
+    store: StoreKind;
+    removedAccountId: string;
+    remainingAccountIds: string[];
+  }
+): PrunedAccountBindingsResult {
+  const other: StoreKind = target.store === "apple" ? "google" : "apple";
+  const remainingSet = new Set(target.remainingAccountIds);
+  const now = new Date().toISOString();
+  const next: AppBinding[] = [];
+  const strippedEnds: { bindingId: string; end: BindingEnd }[] = [];
+  let removedCount = 0;
+  let unpairedCount = 0;
+
+  for (const binding of bindings) {
+    const end = bindingEnd(binding, target.store);
+    if (!end) {
+      next.push(binding);
+      continue;
+    }
+    const shouldStrip =
+      end.accountId === target.removedAccountId ||
+      (end.accountId ? !remainingSet.has(end.accountId) : remainingSet.size === 0);
+    if (!shouldStrip) {
+      next.push(binding);
+      continue;
+    }
+    strippedEnds.push({ bindingId: binding.id, end });
+    const keptEnd = bindingEnd(binding, other);
+    if (!keptEnd) {
+      removedCount += 1;
+      continue;
+    }
+    unpairedCount += 1;
+    const keptStatus = binding.endStatus?.[other];
+    const downgraded: AppBinding = {
+      id: binding.id,
+      ...(other === "apple" ? { apple: keptEnd } : { google: keptEnd }),
+      createdAt: binding.createdAt,
+      updatedAt: now,
+      ...(binding.lastEditedVersion ? { lastEditedVersion: binding.lastEditedVersion } : {}),
+      ...(keptStatus ? { endStatus: { [other]: keptStatus } } : {})
+    };
+    next.push(downgraded);
+  }
+
+  return {
+    bindings: strippedEnds.length > 0 ? next : bindings,
+    removedCount,
+    unpairedCount,
+    strippedEnds
+  };
+}
+
+/**
+ * 持久化执行商店账号移除后的绑定级联清理，并作废被剥离端的本地元数据草稿、截图队列与旧绑定 UI 状态。
+ */
+export async function pruneBindingsForRemovedAccount(
+  bindings: AppBinding[],
+  target: {
+    store: StoreKind;
+    removedAccountId: string;
+    remainingAccountIds: string[];
+  }
+): Promise<PrunedAccountBindingsResult> {
+  const plan = stripAccountFromBindings(bindings, target);
+  if (plan.strippedEnds.length === 0) return plan;
+
+  const saved = await saveBindings(plan.bindings);
+  if (!saved && window.releasy) {
+    return {
+      bindings,
+      removedCount: 0,
+      unpairedCount: 0,
+      strippedEnds: []
+    };
+  }
+
+  const api = window.releasy;
+  if (api) {
+    try {
+      const prefixes: string[] = [];
+      const exactKeys: string[] = [];
+      for (const { bindingId, end } of plan.strippedEnds) {
+        // 清理旧绑定 UI 状态（单端被删时彻底回收；双端降级时重置旧分端标记与已解绑端语言集）
+        exactKeys.push(bindingUiKey(bindingId));
+        exactKeys.push(`shots:${target.store}:${end.appId}`);
+        if (target.store === "apple") {
+          prefixes.push(`apple::${end.appleId || end.appId}::`);
+        } else {
+          prefixes.push(`google::${end.identifier}::`);
+        }
+      }
+      if (prefixes.length > 0 && typeof api.clearMetadataDraftsByPrefix === "function") {
+        await api.clearMetadataDraftsByPrefix({ prefixes });
+      }
+      for (const key of exactKeys) {
+        await api.clearMetadataDraft({ key });
+      }
+    } catch {
+      // 草稿清理失败不阻塞账号解绑主流程
+    }
+  }
+
+  return plan;
+}
