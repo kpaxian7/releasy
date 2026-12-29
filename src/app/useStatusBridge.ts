@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type MutableRefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { useT, type UiLanguage } from "../i18n";
 import type { StoreKind } from "../types";
 import {
@@ -15,6 +15,14 @@ const ERROR_TEXT_RE = /失败|错误|无法|不可用|超时|被拒|拒绝|faile
 export interface StoreErrorContext {
   appleId: string;
   packageName: string;
+}
+
+export interface ConfirmDialogRequest {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  danger?: boolean;
 }
 
 interface UseStatusBridgeDeps {
@@ -35,6 +43,26 @@ export function useStatusBridge({ uiLanguage, errorContextRef }: UseStatusBridge
   const [statusText, setStatusTextRaw] = useState(t("status.ready"));
   const [loadingKey, setLoadingKey] = useState<string | null>(null);
   const [storeErrorModal, setStoreErrorModal] = useState<ClassifiedStoreError | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogRequest | null>(null);
+  const confirmResolverRef = useRef<((accepted: boolean) => void) | null>(null);
+
+  const resolveConfirm = useCallback((accepted: boolean) => {
+    const resolver = confirmResolverRef.current;
+    confirmResolverRef.current = null;
+    setConfirmDialog(null);
+    resolver?.(accepted);
+  }, []);
+
+  const requestConfirm = useCallback((request: ConfirmDialogRequest): Promise<boolean> => {
+    if (confirmResolverRef.current) {
+      confirmResolverRef.current(false);
+      confirmResolverRef.current = null;
+    }
+    return new Promise<boolean>((resolve) => {
+      confirmResolverRef.current = resolve;
+      setConfirmDialog(request);
+    });
+  }, []);
 
   const localizeStoreError = useCallback(
     (text: string) => {
@@ -136,6 +164,9 @@ export function useStatusBridge({ uiLanguage, errorContextRef }: UseStatusBridge
     withLoading,
     storeErrorModal,
     setStoreErrorModal,
+    confirmDialog,
+    requestConfirm,
+    resolveConfirm,
     localizeStoreError,
     showUcToast,
     pushNotice,

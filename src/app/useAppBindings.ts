@@ -107,7 +107,19 @@ export function useAppBindings({
   const { ucUnsyncedBasic, ucUnsyncedNotes, ucUnsyncedAnyVersion } = metadataSync;
 
   const { discardShotsQueue, migrateShotsQueue } = shotsDraft;
-  const { withLoading, setStatusText } = status;
+  const { withLoading, setStatusText, requestConfirm } = status;
+
+  const confirmDiscardUnsynced = useCallback(
+    () =>
+      requestConfirm({
+        title: t("uc.confirmLeaveTitle"),
+        message: t("uc.confirmLeaveUnsynced"),
+        confirmLabel: t("uc.confirmLeaveAction"),
+        cancelLabel: t("uc.confirmKeepEditing"),
+        danger: true
+      }),
+    [requestConfirm, t]
+  );
 
   const [bindingFetching, setBindingFetching] = useState<StoreKind | null>(null);
   const [pairingBindingId, setPairingBindingId] = useState("");
@@ -638,9 +650,16 @@ export function useAppBindings({
   const handleRemoveAccount = useCallback(
     async (store: StoreKind, accountId: string) => {
       if (!appApi) return;
-      if (!window.confirm(t("accounts.removeConfirm"))) return;
+      const confirmed = await requestConfirm({
+        title: t("accounts.removeConfirmTitle"),
+        message: t("accounts.removeConfirm"),
+        confirmLabel: t("accounts.removeConfirmAction"),
+        cancelLabel: t("common.cancel"),
+        danger: true
+      });
+      if (!confirmed) return;
       const inBinding = Boolean(activeBindingIdRef.current);
-      if (inBinding && unsyncedAnyVersionRef.current() && !window.confirm(t("uc.confirmLeaveUnsynced"))) return;
+      if (inBinding && unsyncedAnyVersionRef.current() && !(await confirmDiscardUnsynced())) return;
       const result = await appApi.removeAccount({ store, accountId });
       if (!result?.ok) {
         setStatusText(t("accounts.removeFailed", { reason: result?.reason || t("status.operationFailed") }));
@@ -655,8 +674,10 @@ export function useAppBindings({
     [
       activeAccountId,
       activeBindingIdRef,
+      confirmDiscardUnsynced,
       refreshAccounts,
       refreshCredentialSummaries,
+      requestConfirm,
       resetStoreState,
       setActiveBindingId,
       setStatusText,
@@ -798,9 +819,9 @@ export function useAppBindings({
     }
   };
 
-  const handleRefreshReleases = () => {
+  const handleRefreshReleases = async () => {
     if (!activeBinding) return;
-    if ((ucUnsyncedBasic || ucUnsyncedNotes) && !window.confirm(t("uc.confirmLeaveUnsynced"))) return;
+    if ((ucUnsyncedBasic || ucUnsyncedNotes) && !(await confirmDiscardUnsynced())) return;
     const stores = (["apple", "google"] as StoreKind[]).filter((store) => bindingEnd(activeBinding, store));
     void withLoading("fetch-versions", async () => {
       await Promise.all(stores.map((store) => reloadReleaseDetail(store)));
@@ -842,6 +863,7 @@ export function useAppBindings({
     ucFirstBootPending,
     pendingSeedRef,
     bindStoreAccountInline,
+    confirmDiscardUnsynced,
     handleRemoveAccount,
     enterBinding,
     handleCreateBinding,

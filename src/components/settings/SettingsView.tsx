@@ -47,7 +47,6 @@ interface SettingsViewProps {
 
 export function SettingsView(props: SettingsViewProps) {
   const t = useT();
-  const [confirmingRemove, setConfirmingRemove] = useState("");
 
   // 本地 BYOK AI 翻译设置状态
   const [aiConfig, setAiConfig] = useState<AiTranslationConfig | null>(null);
@@ -160,47 +159,35 @@ export function SettingsView(props: SettingsViewProps) {
     if (list.length === 0) return null;
     return (
       <ul className="settings-account-list">
-        {list.map((account) => {
-          const key = `${store}:${account.id}`;
-          const confirming = confirmingRemove === key;
-          return (
-            <li className="settings-account-row" key={account.id}>
-              <div className="settings-account-name">
-                <strong>{account.label}</strong>
-                {account.detail ? <span>{account.detail}</span> : null}
-              </div>
-              {props.activeAccountId[store] === account.id ? (
-                <span className="settings-account-active">{t("settings.currentAccount")}</span>
-              ) : null}
-              {store === "apple" ? (
-                <button
-                  className="secondary compact settings-account-replace"
-                  title={t("settings.replaceKeyTip")}
-                  onClick={props.onReplaceAppleKey}
-                >
-                  <KeyRound size={13} />
-                  {t("settings.replaceKey")}
-                </button>
-              ) : null}
+        {list.map((account) => (
+          <li className="settings-account-row" key={account.id}>
+            <div className="settings-account-name">
+              <strong>{account.label}</strong>
+              {account.detail ? <span>{account.detail}</span> : null}
+            </div>
+            {props.activeAccountId[store] === account.id ? (
+              <span className="settings-account-active">{t("settings.currentAccount")}</span>
+            ) : null}
+            {store === "apple" ? (
               <button
-                className={`secondary compact settings-account-remove ${confirming ? "confirming" : ""}`}
-                title={t("settings.removeAccountTip")}
-                onClick={() => {
-                  if (!confirming) {
-                    setConfirmingRemove(key);
-                    return;
-                  }
-                  setConfirmingRemove("");
-                  props.onRemoveAccount(store, account.id);
-                }}
-                onBlur={() => setConfirmingRemove("")}
+                className="secondary compact settings-account-replace"
+                title={t("settings.replaceKeyTip")}
+                onClick={props.onReplaceAppleKey}
               >
-                <Trash2 size={13} />
-                {confirming ? t("settings.removeAccountConfirm") : t("settings.removeAccount")}
+                <KeyRound size={13} />
+                {t("settings.replaceKey")}
               </button>
-            </li>
-          );
-        })}
+            ) : null}
+            <button
+              className="secondary compact settings-account-remove"
+              title={t("settings.removeAccountTip")}
+              onClick={() => props.onRemoveAccount(store, account.id)}
+            >
+              <Trash2 size={13} />
+              {t("settings.removeAccount")}
+            </button>
+          </li>
+        ))}
       </ul>
     );
   };

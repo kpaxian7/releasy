@@ -788,10 +788,16 @@ export const dictionary = {
   "uc.statusWithdrawn": { "zh-CN": "已撤回审核", "en": "Withdrawn by developer" },
   "uc.statusRollout": { "zh-CN": "分阶段发布中", "en": "Rolling out" },
   "uc.statusHalted": { "zh-CN": "已暂停发布", "en": "Rollout halted" },
+  "uc.confirmLeaveTitle": {
+    "zh-CN": "放弃未同步的修改？",
+    "en": "Discard unsynced changes?"
+  },
   "uc.confirmLeaveUnsynced": {
     "zh-CN": "当前有尚未同步到商店的修改，离开后这些修改会丢失。确定离开？",
     "en": "You have changes that are not synced to the stores yet. They will be lost if you leave. Leave anyway?"
   },
+  "uc.confirmKeepEditing": { "zh-CN": "继续编辑", "en": "Keep editing" },
+  "uc.confirmLeaveAction": { "zh-CN": "放弃修改", "en": "Discard & leave" },
   "uc.aabVersionCodeTaken": {
     "zh-CN": "versionCode {code} 已被 Google Play 上另一个包占用，这个文件没有上传。请递增 versionCode 后重新打包",
     "en": "versionCode {code} is already used by a different bundle on Google Play, so this file was not uploaded. Increase the versionCode and rebuild."
@@ -1162,9 +1168,17 @@ export const dictionary = {
   },
   "setup.serviceAccountJson": { "zh-CN": "Service Account JSON", "en": "Service Account JSON" },
 
+  "accounts.removeConfirmTitle": {
+    "zh-CN": "解绑商店账号？",
+    "en": "Remove store account?"
+  },
   "accounts.removeConfirm": {
     "zh-CN": "解绑后会清除该账号的本地凭证与缓存，确认继续？",
     "en": "Removing this account clears its local credentials and cache. Continue?"
+  },
+  "accounts.removeConfirmAction": {
+    "zh-CN": "确认解绑",
+    "en": "Remove account"
   },
   "accounts.removeFailed": { "zh-CN": "解绑账号失败：{reason}", "en": "Failed to remove account: {reason}" },
 

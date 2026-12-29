@@ -681,6 +681,15 @@ app.whenReady().then(async () => {
 
         // f) 【流程 3 · 单一应用可编辑流程（CloudVault Backup · Google Play 单端）+ 新增语言跨三步全链路】
         document.querySelector(".sidebar .switch-app-entry").click();
+        const leaveConfirmDialog = await waitFor(() => document.querySelector('[data-testid="confirm-dialog"]'));
+        if (leaveConfirmDialog) {
+          const cancelText = (leaveConfirmDialog.querySelector('[data-action="cancel"]')?.textContent || "").trim();
+          const confirmText = (leaveConfirmDialog.querySelector('[data-action="confirm"]')?.textContent || "").trim();
+          if (cancelText === "OK" || confirmText === "OK") {
+            return { stage: "confirm-dialog-unlocalized-buttons", cancelText, confirmText };
+          }
+          leaveConfirmDialog.querySelector('[data-action="confirm"]').click();
+        }
         await waitFor(() => document.querySelector(".uc-bind-page"));
         const vaultPending = await waitFor(() =>
           [...document.querySelectorAll(".uc-bind-page .uc-bind-prow")].find((row) =>

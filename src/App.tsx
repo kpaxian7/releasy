@@ -18,6 +18,7 @@ import { HomeTopBar } from "./components/layout/HomeTopBar";
 import { Sidebar } from "./components/layout/Sidebar";
 import { SettingsView } from "./components/settings/SettingsView";
 import { ComplianceModal, type ComplianceUpdate } from "./components/shared/ComplianceModal";
+import { ConfirmDialog } from "./components/shared/ConfirmDialog";
 import { StoreErrorModal } from "./components/shared/StoreErrorModal";
 import { ToastStack } from "./components/shared/ToastStack";
 import { CreateVersionDialog } from "./components/workspace/CreateVersionDialog";
@@ -196,10 +197,12 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
           hasActiveBinding={Boolean(activeBinding)}
           showChooseApp={false}
           onSwitchApp={() => {
-            if (metadataSync.ucUnsyncedAnyVersion() && !window.confirm(t("uc.confirmLeaveUnsynced"))) {
-              return;
-            }
-            handleGoHome();
+            void (async () => {
+              if (metadataSync.ucUnsyncedAnyVersion() && !(await bindingActions.confirmDiscardUnsynced())) {
+                return;
+              }
+              handleGoHome();
+            })();
           }}
           unifiedRail={
             <ReleaseRail
@@ -215,7 +218,9 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
               }}
               onFocusWorkbench={workspace !== "unified" ? () => setWorkspace("unified") : undefined}
               onSelectVersion={bindingActions.handleRailSelectVersion}
-              onRefreshVersions={bindingActions.handleRefreshReleases}
+              onRefreshVersions={() => {
+                void bindingActions.handleRefreshReleases();
+              }}
               onCreateVersion={versionLifecycle.handleCreateVersionFor}
               versionsReady={ucVersionsReady.apple && ucVersionsReady.google}
               manualReleasePending={ucManualReleasePending}
@@ -224,10 +229,12 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
               }
               onRenameVersion={versionLifecycle.openRenameVersion}
               onPairOtherEnd={() => {
-                if (metadataSync.ucUnsyncedAnyVersion() && !window.confirm(t("uc.confirmLeaveUnsynced"))) return;
-                bindingActions.setPairingBindingId(activeBinding.id);
-                setActiveBindingId("");
-                setWorkspace("unified");
+                void (async () => {
+                  if (metadataSync.ucUnsyncedAnyVersion() && !(await bindingActions.confirmDiscardUnsynced())) return;
+                  bindingActions.setPairingBindingId(activeBinding.id);
+                  setActiveBindingId("");
+                  setWorkspace("unified");
+                })();
               }}
             />
           }
@@ -267,11 +274,13 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
               void bindingActions.handleRemoveAccount(store, accountId);
             }}
             onReplaceAppleKey={() => {
-              if (metadataSync.ucUnsyncedAnyVersion() && !window.confirm(t("uc.confirmLeaveUnsynced"))) return;
-              bindingActions.setReplacingAppleKey(true);
-              bindingActions.setConnectGuideStore(null);
-              setActiveBindingId("");
-              setWorkspace("unified");
+              void (async () => {
+                if (metadataSync.ucUnsyncedAnyVersion() && !(await bindingActions.confirmDiscardUnsynced())) return;
+                bindingActions.setReplacingAppleKey(true);
+                bindingActions.setConnectGuideStore(null);
+                setActiveBindingId("");
+                setWorkspace("unified");
+              })();
             }}
             onNotice={status.setStatusText}
             onLanguageChange={onLanguageChange}
@@ -722,6 +731,12 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
       metadataSync.metaSyncing ? (
         <div className="uc-busy-blocker" aria-hidden="true" />
       ) : null}
+
+      <ConfirmDialog
+        request={status.confirmDialog}
+        onConfirm={() => status.resolveConfirm(true)}
+        onCancel={() => status.resolveConfirm(false)}
+      />
 
       {status.storeErrorModal ? (
         <StoreErrorModal error={status.storeErrorModal} onClose={() => status.setStoreErrorModal(null)} />
