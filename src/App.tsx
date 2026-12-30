@@ -629,7 +629,10 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
                             declarations={appleEncryptionDeclarations}
                             declarationsLoading={appleEncryptionDeclarationsLoading}
                             declarationsError={appleEncryptionDeclarationsError}
-                            appleAppId={apps.apple.find((a) => a.id === selectedApps.apple)?.appleId}
+                            appleAppId={
+                              apps.apple.find((a) => a.id === selectedApps.apple)?.appleId ||
+                              activeBinding.apple?.appleId
+                            }
                             onFetchDeclarations={artifactBuilds.fetchAppleEncryptionDeclarations}
                             onClose={artifactBuilds.closeComplianceModal}
                             onSave={artifactBuilds.handleSaveCompliance}

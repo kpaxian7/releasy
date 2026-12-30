@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ExternalLink } from "lucide-react";
+import { AlertTriangle, ExternalLink, RefreshCw } from "lucide-react";
 import type { AppleBuildOption, AppleEncryptionDeclaration } from "../../types";
 import { useT } from "../../i18n";
 import { useBackdropDismiss } from "./useBackdropDismiss";
@@ -124,9 +124,25 @@ export function ComplianceModal(props: ComplianceModalProps) {
           </div>
           {requiresDeclaration && (
             <div className="modal-field">
-              <span>{t("deploy.encryptionDeclarationId")}</span>
+              <div className="modal-field-head">
+                <span>{t("deploy.encryptionDeclarationId")}</span>
+                {hasDeclarations && !props.declarationsLoading && !props.declarationsError ? (
+                  <button
+                    type="button"
+                    className="modal-inline-refresh"
+                    disabled={props.saving}
+                    onClick={() => void fetchDeclarationsRef.current()}
+                  >
+                    <RefreshCw size={12} />
+                    <span>{t("deploy.encryptionDeclarationRefresh")}</span>
+                  </button>
+                ) : null}
+              </div>
               {props.declarationsLoading ? (
-                <div className="modal-hint">{t("deploy.encryptionDeclarationLoading")}</div>
+                <div className="modal-hint is-loading">
+                  <RefreshCw size={13} className="spin" />
+                  <span>{t("deploy.encryptionDeclarationLoading")}</span>
+                </div>
               ) : props.declarationsError ? (
                 <div className="modal-error">
                   <span>{t("deploy.encryptionDeclarationListFailed", { reason: props.declarationsError })}</span>
@@ -141,10 +157,21 @@ export function ComplianceModal(props: ComplianceModalProps) {
               ) : !hasDeclarations ? (
                 <div className="modal-hint">
                   <span>{t("deploy.encryptionDeclarationEmpty")}</span>
-                  <a href={ascCreateUrl} target="_blank" rel="noreferrer">
-                    {t("deploy.encryptionDeclarationCreate")}
-                    <ExternalLink size={12} />
-                  </a>
+                  <div className="modal-hint-actions">
+                    <a className="modal-hint-link" href={ascCreateUrl} target="_blank" rel="noreferrer">
+                      <span>{t("deploy.encryptionDeclarationCreate")}</span>
+                      <ExternalLink size={12} />
+                    </a>
+                    <button
+                      type="button"
+                      className="modal-hint-refresh"
+                      disabled={props.saving}
+                      onClick={() => void fetchDeclarationsRef.current()}
+                    >
+                      <RefreshCw size={12} />
+                      <span>{t("deploy.encryptionDeclarationRefresh")}</span>
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <select value={declarationId} onChange={(e) => setDeclarationId(e.target.value)}>

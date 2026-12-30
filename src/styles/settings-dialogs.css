@@ -352,14 +352,97 @@ input[type="radio"] {
   text-underline-offset: 3px;
 }
 
+.modal-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modal-inline-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast),
+    background-color var(--duration-fast);
+}
+.modal-inline-refresh:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.modal-inline-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .modal-hint {
+  display: grid;
+  gap: 9px;
+  padding: 11px 13px;
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-lg);
   background: var(--muted);
   color: var(--muted-foreground);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.modal-hint.is-loading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.modal-hint-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-hint-link,
+.modal-hint-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast),
+    background-color var(--duration-fast);
+}
+.modal-hint-link:hover,
+.modal-hint-refresh:hover:not(:disabled) {
+  border-color: var(--foreground);
+  background: var(--accent);
+}
+.modal-hint-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .modal-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   padding: 9px 12px;
   border: 1px solid color-mix(in oklab, var(--destructive) 32%, transparent);
   border-radius: var(--radius-lg);

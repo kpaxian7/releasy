@@ -1371,6 +1371,10 @@ export const dictionary = {
     "zh-CN": "前往 App Store Connect 创建",
     "en": "Create one in App Store Connect"
   },
+  "deploy.encryptionDeclarationRefresh": {
+    "zh-CN": "重新读取",
+    "en": "Refresh"
+  },
   "deploy.encryptionDeclarationPickPlaceholder": {
     "zh-CN": "选择一个加密声明",
     "en": "Pick a declaration"

@@ -733,6 +733,27 @@ app.whenReady().then(async () => {
           return { stage: "pixel-step4-checklist-copy-not-humanized", infoCells, wnCells };
         }
 
+        // 在无加密声明的 PixelSnap 上打开「出口合规」弹窗并选择非豁免算法，校验空状态跳转 ASC 链接与「重新读取」按钮可用
+        const complianceChip = document.querySelector(".uc-compliance-chip");
+        if (!complianceChip) return { stage: "pixel-step4-compliance-chip-missing" };
+        complianceChip.click();
+        const complianceModal = await waitFor(() => document.querySelector(".modal .encryption-options"));
+        if (!complianceModal) return { stage: "pixel-compliance-modal-timeout" };
+        const standardRadio = complianceModal.querySelector('input[type="radio"]');
+        standardRadio.click();
+        const emptyHintActions = await waitFor(() => document.querySelector(".modal .modal-hint-actions"));
+        if (
+          !emptyHintActions ||
+          !emptyHintActions.querySelector("a.modal-hint-link") ||
+          !emptyHintActions.querySelector("button.modal-hint-refresh")
+        ) {
+          return { stage: "pixel-compliance-empty-actions-missing" };
+        }
+        emptyHintActions.querySelector("button.modal-hint-refresh").click();
+        await waitFor(() => document.querySelector(".modal .modal-hint-actions button.modal-hint-refresh"));
+        document.querySelector(".modal .modal-actions .secondary").click();
+        await waitFor(() => !document.querySelector(".modal"));
+
         // f) 【流程 3 · 单一应用可编辑流程（CloudVault Backup · Google Play 单端）+ 新增语言跨三步全链路】
         document.querySelector(".sidebar .switch-app-entry").click();
         const leaveConfirmDialog = await waitFor(() => document.querySelector('[data-testid="confirm-dialog"]'));
