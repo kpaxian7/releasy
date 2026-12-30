@@ -533,7 +533,7 @@ app.whenReady().then(async () => {
         const uploadShotBtn = await waitFor(() => document.querySelector(".s3-create"));
         if (!uploadShotBtn) return { stage: "dual-step3-upload-btn-missing" };
         uploadShotBtn.click();
-        const queuedCard = await waitFor(() => document.querySelector(".s3-panel .s3-card"));
+        const queuedCard = await waitFor(() => document.querySelector(".s3-panel .s3-pending-pill"));
         if (!queuedCard) return { stage: "dual-step3-shot-card-not-queued" };
 
         const syncStep3Btn = document.querySelector(".uc-panel-footer .uc-primary-button");
@@ -802,7 +802,8 @@ app.whenReady().then(async () => {
         const singleUploadBtn = await waitFor(() => document.querySelector(".s3-create"));
         if (!singleUploadBtn) return { stage: "single-step3-upload-btn-missing" };
         singleUploadBtn.click();
-        await waitFor(() => document.querySelector(".s3-panel .s3-card"));
+        const singleQueued = await waitFor(() => document.querySelector(".s3-panel .s3-pending-pill"));
+        if (!singleQueued) return { stage: "single-step3-shot-card-not-queued" };
         document.querySelector(".uc-panel-footer .uc-primary-button").click();
         await waitUntilIdle();
 

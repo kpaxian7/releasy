@@ -227,10 +227,14 @@ Mock 模式下使用独立的 \`.mock-userdata/\` 沙盒目录，**绝不会修�
 - \`ApiKey_INDIV00001.p8\`：以 \`ApiKey_\` 开头的文件（用于测试绑定页「个人密钥」即时告警提示）。
 - \`google-service-account.json\`：合法的 Google Cloud 服务账号 JSON 私钥文件。
 
-### \`screenshots/\`（步骤 03 截图分类、透明通道剥离与尺寸拦截测试）
+### \`screenshots/\`（步骤 03 截图分类、多尺寸独立分组、透明通道剥离与尺寸拦截测试）
 - \`iphone-69-01.png\` / \`iphone-69-02.png\`（\`1290×2796\`）：同时命中 App Store **iPhone 6.9″** 与 Google Play **手机截图**。
+- \`iphone-65-01.png\`（\`1284×2778\`）：同时命中 App Store **iPhone 6.5″** 与 Google Play **手机截图**。
+- \`iphone-55-01.png\`（\`1242×2208\`）：同时命中 App Store **iPhone 5.5″** 与 Google Play **手机截图**。
 - \`ipad-13-01.png\`（\`2048×2732\`）：同时命中 App Store **iPad 13″** 与 Google Play **10 吋平板截图**。
-- \`google-feature-1024x500.png\`（\`1024×500\`）：Google Play 专属 **预览大图（Feature Graphic）**（可验证“仅上传至 Google Play”提示）。
+- \`ipad-11-01.png\`（\`1668×2388\`）：同时命中 App Store **iPad 11″** 与 Google Play **10 吋平板截图**。
+- \`android-tablet7-01.png\`（\`900×1440\`）：命中 Google Play **7 吋平板截图**（App Store 侧归入“其它尺寸”提示组）。
+- \`google-feature-1024x500.png\`（\`1024×500\`）：Google Play 专属 **预览大图（Feature Graphic）**。
 - \`iphone-alpha-1290x2796.png\`（\`1290×2796\` 带 Alpha 透明通道）：验证同步云端时自动白底剥离透明通道。
 - \`custom-square-800x800.png\`（\`800×800\`）：验证非 App Store 标准尺寸时“仅 Google Play 接收、App Store 跳过”的提示。
 
@@ -343,6 +347,39 @@ export async function generateMockKit(opts = {}) {
       )
     ]);
   }
+
+  const extraShots = [
+    {
+      name: "iphone-65-01.png",
+      opts: { width: 1284, height: 2778, topRgb: /** @type {[number, number, number]} */ ([37, 99, 235]), bottomRgb: /** @type {[number, number, number]} */ ([8, 145, 178]) }
+    },
+    {
+      name: "iphone-55-01.png",
+      opts: { width: 1242, height: 2208, topRgb: /** @type {[number, number, number]} */ ([2, 132, 199]), bottomRgb: /** @type {[number, number, number]} */ ([67, 56, 202]) }
+    },
+    {
+      name: "ipad-11-01.png",
+      opts: { width: 1668, height: 2388, topRgb: /** @type {[number, number, number]} */ ([3, 105, 161]), bottomRgb: /** @type {[number, number, number]} */ ([79, 70, 229]) }
+    },
+    {
+      name: "android-tablet7-01.png",
+      opts: { width: 900, height: 1440, topRgb: /** @type {[number, number, number]} */ ([4, 120, 87]), bottomRgb: /** @type {[number, number, number]} */ ([2, 132, 199]) }
+    }
+  ];
+  await Promise.all(
+    extraShots.map(async ({ name, opts: shotOpts }) => {
+      const targetPath = path.join(shotsDir, name);
+      const exists = fresh
+        ? false
+        : await fs
+            .stat(targetPath)
+            .then(() => true)
+            .catch(() => false);
+      if (!exists) {
+        await fs.writeFile(targetPath, buildGradientPng(shotOpts));
+      }
+    })
+  );
 
   await fs.writeFile(readmePath, MOCK_GUIDE_MD, "utf8");
 

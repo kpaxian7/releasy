@@ -53,7 +53,48 @@ function makeAppIcon(bg1, bg2, glyph) {
   `);
 }
 
-function makeMockShotUrl({ width, height, bg1, bg2, title, subtitle }) {
+function makeMockShotUrl({ width, height, bg1, bg2, badge, title, subtitle }) {
+  const isBanner = width > height * 1.35;
+  const cx = Math.round(width / 2);
+  if (isBanner) {
+    const titleSize = Math.max(36, Math.round(height * 0.11));
+    const subSize = Math.max(20, Math.round(height * 0.056));
+    const badgeText = badge || "GOOGLE PLAY FEATURE";
+    return svgDataUrl(`
+      <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${bg1}" />
+            <stop offset="100%" stop-color="${bg2}" />
+          </linearGradient>
+        </defs>
+        <rect width="${width}" height="${height}" fill="url(#bg)" />
+        <circle cx="${Math.round(width * 0.85)}" cy="${Math.round(height * 0.2)}" r="${Math.round(height * 0.45)}" fill="rgba(255,255,255,0.08)" />
+        <rect x="64" y="${Math.round(height * 0.18)}" width="240" height="40" rx="20" fill="rgba(255,255,255,0.18)" />
+        <text x="184" y="${Math.round(height * 0.18) + 26}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="17" font-weight="600" letter-spacing="1" fill="#ffffff">${badgeText}</text>
+        <text x="64" y="${Math.round(height * 0.54)}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="${titleSize}" font-weight="700" fill="#ffffff">${title}</text>
+        <text x="64" y="${Math.round(height * 0.72)}" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="${subSize}" fill="rgba(255,255,255,0.86)">${subtitle}</text>
+        <rect x="${Math.round(width * 0.64)}" y="${Math.round(height * 0.16)}" width="${Math.round(width * 0.3)}" height="${Math.round(height * 0.68)}" rx="24" fill="rgba(15,23,42,0.34)" stroke="rgba(255,255,255,0.28)" stroke-width="3" />
+        <rect x="${Math.round(width * 0.67)}" y="${Math.round(height * 0.28)}" width="${Math.round(width * 0.18)}" height="20" rx="10" fill="rgba(255,255,255,0.75)" />
+        <rect x="${Math.round(width * 0.67)}" y="${Math.round(height * 0.4)}" width="${Math.round(width * 0.24)}" height="14" rx="7" fill="rgba(255,255,255,0.36)" />
+        <rect x="${Math.round(width * 0.67)}" y="${Math.round(height * 0.52)}" width="${Math.round(width * 0.24)}" height="88" rx="14" fill="rgba(255,255,255,0.16)" />
+      </svg>
+    `);
+  }
+
+  const titleSize = Math.max(32, Math.round(Math.min(width, height) * 0.064));
+  const subSize = Math.max(20, Math.round(Math.min(width, height) * 0.036));
+  const pillW = Math.round(width * 0.44);
+  const pillH = Math.max(40, Math.round(height * 0.026));
+  const pillY = Math.round(height * 0.065);
+  const frameX = Math.round(width * 0.09);
+  const frameY = Math.round(height * 0.27);
+  const frameW = Math.round(width * 0.82);
+  const frameH = Math.round(height * 0.67);
+  const innerX = frameX + Math.round(frameW * 0.07);
+  const innerW = Math.round(frameW * 0.86);
+  const badgeLabel = badge || `${width}×${height}`;
+
   return svgDataUrl(`
     <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
       <defs>
@@ -63,11 +104,59 @@ function makeMockShotUrl({ width, height, bg1, bg2, title, subtitle }) {
         </linearGradient>
       </defs>
       <rect width="${width}" height="${height}" fill="url(#bg)" />
-      <rect x="${Math.round(width * 0.08)}" y="${Math.round(height * 0.14)}" width="${Math.round(width * 0.84)}" height="${Math.round(height * 0.74)}" rx="36" fill="rgba(255,255,255,0.14)" />
-      <text x="${Math.round(width / 2)}" y="${Math.round(height * 0.46)}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="${Math.max(28, Math.round(Math.min(width, height) * 0.065))}" font-weight="700" fill="#ffffff">${title}</text>
-      <text x="${Math.round(width / 2)}" y="${Math.round(height * 0.54)}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="${Math.max(20, Math.round(Math.min(width, height) * 0.04))}" fill="rgba(255,255,255,0.85)">${subtitle}</text>
+      <circle cx="${Math.round(width * 0.86)}" cy="${Math.round(height * 0.1)}" r="${Math.round(width * 0.28)}" fill="rgba(255,255,255,0.09)" />
+      <rect x="${Math.round(cx - pillW / 2)}" y="${pillY}" width="${pillW}" height="${pillH}" rx="${Math.round(pillH / 2)}" fill="rgba(255,255,255,0.2)" />
+      <text x="${cx}" y="${Math.round(pillY + pillH * 0.67)}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="${Math.max(18, Math.round(pillH * 0.44))}" font-weight="600" fill="#ffffff">${badgeLabel}</text>
+      <text x="${cx}" y="${Math.round(height * 0.165)}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="${titleSize}" font-weight="700" fill="#ffffff">${title}</text>
+      <text x="${cx}" y="${Math.round(height * 0.215)}" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="${subSize}" fill="rgba(255,255,255,0.86)">${subtitle}</text>
+      <rect x="${frameX}" y="${frameY}" width="${frameW}" height="${frameH}" rx="56" fill="rgba(15,23,42,0.42)" stroke="rgba(255,255,255,0.32)" stroke-width="6" />
+      <rect x="${Math.round(cx - frameW * 0.12)}" y="${frameY + 24}" width="${Math.round(frameW * 0.24)}" height="16" rx="8" fill="rgba(255,255,255,0.28)" />
+      <rect x="${innerX}" y="${frameY + Math.round(frameH * 0.1)}" width="${innerW}" height="${Math.round(frameH * 0.24)}" rx="28" fill="rgba(255,255,255,0.18)" />
+      <rect x="${innerX + 28}" y="${frameY + Math.round(frameH * 0.15)}" width="${Math.round(innerW * 0.48)}" height="24" rx="12" fill="rgba(255,255,255,0.82)" />
+      <rect x="${innerX + 28}" y="${frameY + Math.round(frameH * 0.21)}" width="${Math.round(innerW * 0.72)}" height="16" rx="8" fill="rgba(255,255,255,0.42)" />
+      <rect x="${innerX}" y="${frameY + Math.round(frameH * 0.38)}" width="${Math.round(innerW * 0.47)}" height="${Math.round(frameH * 0.25)}" rx="26" fill="rgba(255,255,255,0.14)" />
+      <rect x="${innerX + Math.round(innerW * 0.53)}" y="${frameY + Math.round(frameH * 0.38)}" width="${Math.round(innerW * 0.47)}" height="${Math.round(frameH * 0.25)}" rx="26" fill="rgba(255,255,255,0.14)" />
+      <rect x="${innerX}" y="${frameY + Math.round(frameH * 0.67)}" width="${innerW}" height="${Math.round(frameH * 0.24)}" rx="28" fill="rgba(255,255,255,0.12)" />
     </svg>
   `);
+}
+
+function makeAppleMockSet({ idPrefix, setId, locale, displayType, width, height, badge, cards }) {
+  return cards.map((card, idx) => ({
+    id: `${idPrefix}_${idx + 1}`,
+    setId,
+    locale,
+    label: displayType,
+    fileName: `${idPrefix}-${String(idx + 1).padStart(2, "0")}.png`,
+    url: makeMockShotUrl({
+      width,
+      height,
+      bg1: card.bg1,
+      bg2: card.bg2,
+      badge: `${badge} · #${idx + 1}`,
+      title: card.title,
+      subtitle: card.subtitle
+    }),
+    state: "COMPLETE"
+  }));
+}
+
+function makeGoogleMockSet({ idPrefix, locale, imageType, width, height, badge, cards }) {
+  return cards.map((card, idx) => ({
+    id: `${idPrefix}_${idx + 1}`,
+    locale,
+    label: imageType,
+    fileName: `${idPrefix}-${String(idx + 1).padStart(2, "0")}.png`,
+    url: makeMockShotUrl({
+      width,
+      height,
+      bg1: card.bg1,
+      bg2: card.bg2,
+      badge: imageType === "featureGraphic" ? badge : `${badge} · #${idx + 1}`,
+      title: card.title,
+      subtitle: card.subtitle
+    })
+  }));
 }
 
 function clone(value) {
@@ -239,86 +328,103 @@ function buildInitialMockState() {
               }
             },
             screenshots: [
-              {
-                id: "as_shot_ff_zh_1",
-                setId: "as_set_ff_zh_phone",
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ff_zh_69",
+                setId: "as_set_ff_zh_69",
                 locale: "zh-CN",
-                label: "APP_IPHONE_67",
-                fileName: "focus-zh-iphone-01.png",
-                url: makeMockShotUrl({
-                  width: 1290,
-                  height: 2796,
-                  bg1: "#1d4ed8",
-                  bg2: "#4f46e5",
-                  title: "沉浸番茄计时",
-                  subtitle: "iPhone 6.9″ · zh-CN #1"
-                }),
-                state: "COMPLETE"
-              },
-              {
-                id: "as_shot_ff_zh_2",
-                setId: "as_set_ff_zh_phone",
+                displayType: "APP_IPHONE_67",
+                width: 1290,
+                height: 2796,
+                badge: "iPhone 6.9″ · zh-CN",
+                cards: [
+                  { bg1: "#1d4ed8", bg2: "#4f46e5", title: "沉浸番茄专注计时", subtitle: "灵动岛与锁屏实时同步剩余时长" },
+                  { bg1: "#6d28d9", bg2: "#2563eb", title: "每周深度工作热力图", subtitle: "按项目标签自动聚合专注时长" },
+                  { bg1: "#0f766e", bg2: "#0284c7", title: "12 种无损环境白噪音", subtitle: "雨声、篝火、咖啡馆自由混音" },
+                  { bg1: "#312e81", bg2: "#7c3aed", title: "轻量双向链接复盘笔记", subtitle: "离线优先 · 一键导出 Markdown" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ff_zh_65",
+                setId: "as_set_ff_zh_65",
                 locale: "zh-CN",
-                label: "APP_IPHONE_67",
-                fileName: "focus-zh-iphone-02.png",
-                url: makeMockShotUrl({
-                  width: 1290,
-                  height: 2796,
-                  bg1: "#6d28d9",
-                  bg2: "#2563eb",
-                  title: "每周深度工作热力图",
-                  subtitle: "iPhone 6.9″ · zh-CN #2"
-                }),
-                state: "COMPLETE"
-              },
-              {
-                id: "as_shot_ff_zh_55_1",
-                setId: "as_set_ff_zh_phone55",
+                displayType: "APP_IPHONE_65",
+                width: 1284,
+                height: 2778,
+                badge: "iPhone 6.5″ · zh-CN",
+                cards: [
+                  { bg1: "#2563eb", bg2: "#0891b2", title: "极简无干扰时钟", subtitle: "全屏翻页钟与呼吸灯动效" },
+                  { bg1: "#4338ca", bg2: "#7e22ce", title: "每日目标打卡追踪", subtitle: "连续专注勋章与时段分布统计" },
+                  { bg1: "#0d9488", bg2: "#2563eb", title: "桌面交互小组件", subtitle: "不进应用一键开启 25 分钟番茄" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ff_zh_55",
+                setId: "as_set_ff_zh_55",
                 locale: "zh-CN",
-                label: "APP_IPHONE_55",
-                fileName: "focus-zh-iphone55-01.png",
-                url: makeMockShotUrl({
-                  width: 1242,
-                  height: 2208,
-                  bg1: "#0284c7",
-                  bg2: "#4338ca",
-                  title: "小屏沉浸番茄钟",
-                  subtitle: "iPhone 5.5″ · zh-CN #1"
-                }),
-                state: "COMPLETE"
-              },
-              {
-                id: "as_shot_ff_zh_ipad_1",
-                setId: "as_set_ff_zh_ipad",
+                displayType: "APP_IPHONE_55",
+                width: 1242,
+                height: 2208,
+                badge: "iPhone 5.5″ · zh-CN",
+                cards: [
+                  { bg1: "#0284c7", bg2: "#4338ca", title: "小屏沉浸番茄钟", subtitle: "紧凑布局单手轻松掌控" },
+                  { bg1: "#7c3aed", bg2: "#db2777", title: "自定义专注节拍", subtitle: "支持 25/5、50/10 与心流正计时" },
+                  { bg1: "#059669", bg2: "#0284c7", title: "周度复盘趋势报告", subtitle: "效率波峰时段一目了然" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ff_zh_ipad13",
+                setId: "as_set_ff_zh_ipad13",
                 locale: "zh-CN",
-                label: "APP_IPAD_PRO_3GEN_129",
-                fileName: "focus-zh-ipad-01.png",
-                url: makeMockShotUrl({
-                  width: 2048,
-                  height: 2732,
-                  bg1: "#0f766e",
-                  bg2: "#2563eb",
-                  title: "分屏专注与双链笔记",
-                  subtitle: "iPad 13″ · zh-CN #1"
-                }),
-                state: "COMPLETE"
-              },
-              {
-                id: "as_shot_ff_en_1",
-                setId: "as_set_ff_en_phone",
+                displayType: "APP_IPAD_PRO_3GEN_129",
+                width: 2048,
+                height: 2732,
+                badge: "iPad 13″ · zh-CN",
+                cards: [
+                  { bg1: "#0f766e", bg2: "#2563eb", title: "分屏专注与双链笔记", subtitle: "左屏计时混音 · 右屏大纲速记" },
+                  { bg1: "#3730a3", bg2: "#0369a1", title: "全局键盘快捷键操控", subtitle: "外接妙控键盘效率翻倍" },
+                  { bg1: "#1e40af", bg2: "#6d28d9", title: "年度知识图谱与热力看板", subtitle: "本地加密存储，零云端依赖" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ff_zh_ipad11",
+                setId: "as_set_ff_zh_ipad11",
+                locale: "zh-CN",
+                displayType: "APP_IPAD_PRO_3GEN_11",
+                width: 1668,
+                height: 2388,
+                badge: "iPad 11″ · zh-CN",
+                cards: [
+                  { bg1: "#0369a1", bg2: "#4f46e5", title: "随行学习专注工作台", subtitle: "课堂笔记与番茄时段自动关联" },
+                  { bg1: "#047857", bg2: "#0f766e", title: "无损白噪音空间声场", subtitle: "自由叠加多轨自然雨林音效" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ff_en_69",
+                setId: "as_set_ff_en_69",
                 locale: "en-US",
-                label: "APP_IPHONE_67",
-                fileName: "focus-en-iphone-01.png",
-                url: makeMockShotUrl({
-                  width: 1290,
-                  height: 2796,
-                  bg1: "#1e40af",
-                  bg2: "#7c3aed",
-                  title: "Stay in Deep Flow",
-                  subtitle: "iPhone 6.9″ · en-US #1"
-                }),
-                state: "COMPLETE"
-              }
+                displayType: "APP_IPHONE_67",
+                width: 1290,
+                height: 2796,
+                badge: "iPhone 6.9″ · en-US",
+                cards: [
+                  { bg1: "#1e40af", bg2: "#7c3aed", title: "Stay in Deep Flow", subtitle: "Live Activities & Dynamic Island timer" },
+                  { bg1: "#0f766e", bg2: "#2563eb", title: "Weekly Focus Heatmaps", subtitle: "Visualize deep work streaks by tag" },
+                  { bg1: "#4c1d95", bg2: "#2563eb", title: "12 Lossless Soundscapes", subtitle: "Mix rain, fireplace & cafe ambience" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ff_en_ipad13",
+                setId: "as_set_ff_en_ipad13",
+                locale: "en-US",
+                displayType: "APP_IPAD_PRO_3GEN_129",
+                width: 2048,
+                height: 2732,
+                badge: "iPad 13″ · en-US",
+                cards: [
+                  { bg1: "#1d4ed8", bg2: "#0d9488", title: "Split-View Notes & Timer", subtitle: "Local-first Markdown knowledge graph" },
+                  { bg1: "#312e81", bg2: "#6d28d9", title: "Keyboard-First Workflow", subtitle: "Instant shortcuts for iPad Pro" }
+                ]
+              })
             ]
           },
           {
@@ -416,38 +522,61 @@ function buildInitialMockState() {
               }
             },
             screenshots: [
-              {
-                id: "as_shot_ps_zh_67_1",
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ps_zh_69",
                 setId: "as_set_ps_zh_67",
                 locale: "zh-CN",
-                label: "APP_IPHONE_67",
-                fileName: "pixelsnap-zh-69-01.png",
-                url: makeMockShotUrl({
-                  width: 1290,
-                  height: 2796,
-                  bg1: "#ea580c",
-                  bg2: "#db2777",
-                  title: "发丝级无损抠图",
-                  subtitle: "iPhone 6.9″ · zh-CN #1"
-                }),
-                state: "COMPLETE"
-              },
-              {
-                id: "as_shot_ps_zh_55_1",
+                displayType: "APP_IPHONE_67",
+                width: 1290,
+                height: 2796,
+                badge: "iPhone 6.9″ · zh-CN",
+                cards: [
+                  { bg1: "#ea580c", bg2: "#db2777", title: "发丝级无损 AI 抠图", subtitle: "CoreML 端侧毫秒级主体分离" },
+                  { bg1: "#9333ea", bg2: "#e11d48", title: "复古胶片调色实验室", subtitle: "内置 32 款经典负片与颗粒曲线" },
+                  { bg1: "#0284c7", bg2: "#7c3aed", title: "RAW 批量精修流水线", subtitle: "百张商品图一键统一光影背景" },
+                  { bg1: "#1e293b", bg2: "#475569", title: "100% 离线隐私安全", subtitle: "照片绝不上传云端服务器" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ps_zh_65",
+                setId: "as_set_ps_zh_65",
+                locale: "zh-CN",
+                displayType: "APP_IPHONE_65",
+                width: 1284,
+                height: 2778,
+                badge: "iPhone 6.5″ · zh-CN",
+                cards: [
+                  { bg1: "#db2777", bg2: "#7c3aed", title: "智能光影合成背景", subtitle: "自动匹配边缘环境光与自然投影" },
+                  { bg1: "#d97706", bg2: "#dc2626", title: "胶片漏光与日期水印", subtitle: "还原 90 年代旁轴相机质感" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ps_zh_55",
                 setId: "as_set_ps_zh_55",
                 locale: "zh-CN",
-                label: "APP_IPHONE_55",
-                fileName: "pixelsnap-zh-55-01.png",
-                url: makeMockShotUrl({
-                  width: 1242,
-                  height: 2208,
-                  bg1: "#be123c",
-                  bg2: "#9333ea",
-                  title: "胶片预设一键调色",
-                  subtitle: "iPhone 5.5″ · zh-CN #1"
-                }),
-                state: "COMPLETE"
-              }
+                displayType: "APP_IPHONE_55",
+                width: 1242,
+                height: 2208,
+                badge: "iPhone 5.5″ · zh-CN",
+                cards: [
+                  { bg1: "#be123c", bg2: "#9333ea", title: "胶片预设一键调色", subtitle: "实时对比原图与调色前后细节" },
+                  { bg1: "#0369a1", bg2: "#6d28d9", title: "魔法消除路人与杂物", subtitle: "涂抹即净，纹理智能补全" },
+                  { bg1: "#b45309", bg2: "#be185d", title: "高清 PNG 透明底直出", subtitle: "电商海报与证件照秒出片" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_ps_zh_ipad13",
+                setId: "as_set_ps_zh_ipad13",
+                locale: "zh-CN",
+                displayType: "APP_IPAD_PRO_3GEN_129",
+                width: 2048,
+                height: 2732,
+                badge: "iPad 13″ · zh-CN",
+                cards: [
+                  { bg1: "#7e22ce", bg2: "#db2777", title: "桌面级多图层蒙版工作台", subtitle: "支持 Apple Pencil 压感边缘精修" },
+                  { bg1: "#1d4ed8", bg2: "#9333ea", title: "专业色轮与直方图监看", subtitle: "广色域 Display P3 无损渲染" }
+                ]
+              })
             ]
           }
         ]
@@ -558,7 +687,63 @@ function buildInitialMockState() {
                 privacyChoicesUrl: ""
               }
             },
-            screenshots: []
+            screenshots: [
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_sk_en_69",
+                setId: "as_set_sk_en_69",
+                locale: "en-US",
+                displayType: "APP_IPHONE_67",
+                width: 1290,
+                height: 2796,
+                badge: "iPhone 6.9″ · en-US",
+                cards: [
+                  { bg1: "#4f46e5", bg2: "#06b6d4", title: "Pocket Vector Canvas", subtitle: "Infinite zoom from 10% to 64,000%" },
+                  { bg1: "#0284c7", bg2: "#2563eb", title: "Precision Bezier Pen", subtitle: "Snap to smart guides & isometric grids" },
+                  { bg1: "#7c3aed", bg2: "#0891b2", title: "Instant SVG & PDF Export", subtitle: "Clean vector paths ready for print" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_sk_en_55",
+                setId: "as_set_sk_en_55",
+                locale: "en-US",
+                displayType: "APP_IPHONE_55",
+                width: 1242,
+                height: 2208,
+                badge: "iPhone 5.5″ · en-US",
+                cards: [
+                  { bg1: "#2563eb", bg2: "#0d9488", title: "One-Hand Quick Sketch", subtitle: "Radial tool wheel & gesture undo" },
+                  { bg1: "#4338ca", bg2: "#0284c7", title: "Display P3 Color Swatches", subtitle: "Harmony generator & eyedropper" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_sk_en_ipad13",
+                setId: "as_set_sk_en_ipad13",
+                locale: "en-US",
+                displayType: "APP_IPAD_PRO_3GEN_129",
+                width: 2048,
+                height: 2732,
+                badge: "iPad 13″ · en-US",
+                cards: [
+                  { bg1: "#312e81", bg2: "#0891b2", title: "120Hz Apple Pencil Engine", subtitle: "Sub-millisecond tilt & pressure response" },
+                  { bg1: "#0f766e", bg2: "#2563eb", title: "Non-Destructive Boolean Ops", subtitle: "Live union, subtract & outline strokes" },
+                  { bg1: "#4f46e5", bg2: "#7c3aed", title: "Multi-Artboard Studio", subtitle: "Design icon sets & UI flows side by side" },
+                  { bg1: "#0369a1", bg2: "#0d9488", title: "Floating Reference Board", subtitle: "Pin moodboards while you illustrate" }
+                ]
+              }),
+              ...makeAppleMockSet({
+                idPrefix: "as_shot_sk_en_ipad11",
+                setId: "as_set_sk_en_ipad11",
+                locale: "en-US",
+                displayType: "APP_IPAD_PRO_3GEN_11",
+                width: 1668,
+                height: 2388,
+                badge: "iPad 11″ · en-US",
+                cards: [
+                  { bg1: "#1d4ed8", bg2: "#06b6d4", title: "Portable Vector Studio", subtitle: "Full desktop layer stack on iPad" },
+                  { bg1: "#6d28d9", bg2: "#0284c7", title: "Custom Brush Dynamics", subtitle: "Build calligraphy & texture nibs" }
+                ]
+              })
+            ]
           },
           {
             id: "as_ver_sk_100",
@@ -664,48 +849,80 @@ function buildInitialMockState() {
           }
         },
         screenshots: [
-          {
-            id: "gp_shot_ff_zh_p1",
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ff_zh_phone",
             locale: "zh-CN",
-            label: "phoneScreenshots",
-            fileName: "gp-focus-zh-phone-01.png",
-            url: makeMockShotUrl({
-              width: 1080,
-              height: 1920,
-              bg1: "#1d4ed8",
-              bg2: "#4f46e5",
-              title: "沉浸番茄计时",
-              subtitle: "Android Phone · zh-CN #1"
-            })
-          },
-          {
-            id: "gp_shot_ff_zh_t1",
+            imageType: "phoneScreenshots",
+            width: 1080,
+            height: 1920,
+            badge: "Android Phone · zh-CN",
+            cards: [
+              { bg1: "#1d4ed8", bg2: "#4f46e5", title: "沉浸番茄专注计时", subtitle: "状态栏实时通知与桌面微件" },
+              { bg1: "#6d28d9", bg2: "#2563eb", title: "每周深度工作热力图", subtitle: "按标签统计高效心流时段" },
+              { bg1: "#0f766e", bg2: "#0284c7", title: "12 种无损白噪音混音", subtitle: "支持后台播放与定时淡出" },
+              { bg1: "#312e81", bg2: "#7c3aed", title: "离线双链复盘笔记", subtitle: "随时导出标准 Markdown 文件" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ff_zh_tab10",
             locale: "zh-CN",
-            label: "tenInchScreenshots",
-            fileName: "gp-focus-zh-tab10-01.png",
-            url: makeMockShotUrl({
-              width: 1600,
-              height: 2560,
-              bg1: "#0f766e",
-              bg2: "#2563eb",
-              title: "平板大屏专注工作台",
-              subtitle: "10″ Tablet · zh-CN #1"
-            })
-          },
-          {
-            id: "gp_shot_ff_zh_fg",
+            imageType: "tenInchScreenshots",
+            width: 1600,
+            height: 2560,
+            badge: "10″ Tablet · zh-CN",
+            cards: [
+              { bg1: "#0f766e", bg2: "#2563eb", title: "10 吋大屏双栏专注台", subtitle: "左侧番茄钟 · 右侧双向链接笔记" },
+              { bg1: "#3730a3", bg2: "#0369a1", title: "年度专注热力看板", subtitle: "平板横竖屏自适应排布" },
+              { bg1: "#1e40af", bg2: "#6d28d9", title: "多轨环境音调音台", subtitle: "独立调节每轨自然声场音量" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ff_zh_tab7",
             locale: "zh-CN",
-            label: "featureGraphic",
-            fileName: "gp-focus-zh-feature.png",
-            url: makeMockShotUrl({
-              width: 1024,
-              height: 500,
-              bg1: "#1e3a8a",
-              bg2: "#6d28d9",
-              title: "FocusFlow 2.4",
-              subtitle: "Feature Graphic 1024×500"
-            })
-          }
+            imageType: "sevenInchScreenshots",
+            width: 1200,
+            height: 1920,
+            badge: "7″ Tablet · zh-CN",
+            cards: [
+              { bg1: "#0284c7", bg2: "#4338ca", title: "7 吋随身阅读与计时", subtitle: "折叠屏与小尺寸平板专属适配" },
+              { bg1: "#047857", bg2: "#0284c7", title: "每日任务番茄清单", subtitle: "拖拽排序今日待办优先级" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ff_zh_fg",
+            locale: "zh-CN",
+            imageType: "featureGraphic",
+            width: 1024,
+            height: 500,
+            badge: "FOCUSFLOW 2.4 · 置顶大图",
+            cards: [
+              { bg1: "#1e3a8a", bg2: "#6d28d9", title: "FocusFlow 专注笔记", subtitle: "番茄工作法 · 12 轨白噪音 · 本地 Markdown 知识库" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ff_en_phone",
+            locale: "en-US",
+            imageType: "phoneScreenshots",
+            width: 1080,
+            height: 1920,
+            badge: "Android Phone · en-US",
+            cards: [
+              { bg1: "#1e40af", bg2: "#7c3aed", title: "Stay in Deep Flow", subtitle: "Distraction-free Pomodoro & widgets" },
+              { bg1: "#0f766e", bg2: "#2563eb", title: "Weekly Focus Heatmaps", subtitle: "Track deep work hours offline" },
+              { bg1: "#4c1d95", bg2: "#2563eb", title: "Ambient Sound Mixer", subtitle: "12 lossless nature soundscapes" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ff_en_fg",
+            locale: "en-US",
+            imageType: "featureGraphic",
+            width: 1024,
+            height: 500,
+            badge: "FEATURE GRAPHIC · EN-US",
+            cards: [
+              { bg1: "#1d4ed8", bg2: "#7c3aed", title: "FocusFlow 2.4", subtitle: "Deep Work Timer · Ambient Mixer · Markdown Notes" }
+            ]
+          })
         ]
       },
       "com.mockstudio.pixelsnap": {
@@ -754,7 +971,70 @@ function buildInitialMockState() {
             description: "기기 내 GPU 가속으로 빠르고 안전하게 사진을 편집하세요."
           }
         },
-        screenshots: []
+        screenshots: [
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ps_zh_phone",
+            locale: "zh-CN",
+            imageType: "phoneScreenshots",
+            width: 1080,
+            height: 1920,
+            badge: "Android Phone · zh-CN",
+            cards: [
+              { bg1: "#ea580c", bg2: "#db2777", title: "Vulkan 端侧极速抠图", subtitle: "发丝级边缘识别，离线秒出结果" },
+              { bg1: "#9333ea", bg2: "#e11d48", title: "32 款经典胶片色彩", subtitle: "颗粒、暗角与卤化银高光模拟" },
+              { bg1: "#0284c7", bg2: "#7c3aed", title: "百张商品图批量白底", subtitle: "电商主图与证件照一键导出" },
+              { bg1: "#be123c", bg2: "#d97706", title: "AI 魔法消除笔", subtitle: "涂抹路人与杂物，背景自然还原" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ps_zh_tab10",
+            locale: "zh-CN",
+            imageType: "tenInchScreenshots",
+            width: 1600,
+            height: 2560,
+            badge: "10″ Tablet · zh-CN",
+            cards: [
+              { bg1: "#7e22ce", bg2: "#db2777", title: "大屏多图层精修台", subtitle: "支持触控笔压感蒙版涂抹" },
+              { bg1: "#1d4ed8", bg2: "#9333ea", title: "RAW 无损色彩工作流", subtitle: "双屏前后对比与直方图实时预览" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ps_zh_tab7",
+            locale: "zh-CN",
+            imageType: "sevenInchScreenshots",
+            width: 1200,
+            height: 1920,
+            badge: "7″ Tablet · zh-CN",
+            cards: [
+              { bg1: "#c2410c", bg2: "#be185d", title: "折叠屏展开双栏修图", subtitle: "左侧相册胶卷 · 右侧实时滤镜" },
+              { bg1: "#6d28d9", bg2: "#0284c7", title: "自定义调色预设库", subtitle: "一键同步个人胶片配方" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ps_zh_fg",
+            locale: "zh-CN",
+            imageType: "featureGraphic",
+            width: 1024,
+            height: 500,
+            badge: "PIXELSNAP 1.8 · 置顶大图",
+            cards: [
+              { bg1: "#be185d", bg2: "#ea580c", title: "PixelSnap 智能修图室", subtitle: "端侧无损抠图 · 复古胶片实验室 · 批量电商白底图" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_ps_en_phone",
+            locale: "en-US",
+            imageType: "phoneScreenshots",
+            width: 1080,
+            height: 1920,
+            badge: "Android Phone · en-US",
+            cards: [
+              { bg1: "#db2777", bg2: "#7c3aed", title: "Instant On-Device Cutout", subtitle: "100% private Vulkan GPU inference" },
+              { bg1: "#ea580c", bg2: "#be123c", title: "Analog Film Color Lab", subtitle: "32 authentic 35mm film emulations" },
+              { bg1: "#2563eb", bg2: "#9333ea", title: "Batch Studio Export", subtitle: "Process 100+ product shots in seconds" }
+            ]
+          })
+        ]
       },
       "com.mockstudio.notepulse": {
         id: "com.mockstudio.notepulse",
@@ -826,7 +1106,57 @@ function buildInitialMockState() {
             description: "Low-latency vector canvas designed for stylus tablets."
           }
         },
-        screenshots: []
+        screenshots: [
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_sk_en_phone",
+            locale: "en-US",
+            imageType: "phoneScreenshots",
+            width: 1080,
+            height: 1920,
+            badge: "Android Phone · en-US",
+            cards: [
+              { bg1: "#0d9488", bg2: "#2563eb", title: "Pocket Vector Canvas", subtitle: "Infinite zoom & smart shape snapping" },
+              { bg1: "#4f46e5", bg2: "#0891b2", title: "Precision Bezier Pen", subtitle: "Edit anchor handles with one thumb" },
+              { bg1: "#0369a1", bg2: "#10b981", title: "SVG & Layered PDF Export", subtitle: "Ready for Figma, Illustrator & print" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_sk_en_tab10",
+            locale: "en-US",
+            imageType: "tenInchScreenshots",
+            width: 1600,
+            height: 2560,
+            badge: "10″ Tablet · en-US",
+            cards: [
+              { bg1: "#0f766e", bg2: "#4f46e5", title: "Ultra-Low Latency Stylus", subtitle: "120Hz pressure & tilt brush engine" },
+              { bg1: "#1d4ed8", bg2: "#0d9488", title: "Live Boolean Operations", subtitle: "Non-destructive vector path builder" },
+              { bg1: "#312e81", bg2: "#0891b2", title: "Multi-Artboard Workspace", subtitle: "Split-screen reference & swatch dock" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_sk_en_tab7",
+            locale: "en-US",
+            imageType: "sevenInchScreenshots",
+            width: 1200,
+            height: 1920,
+            badge: "7″ Tablet · en-US",
+            cards: [
+              { bg1: "#0284c7", bg2: "#0d9488", title: "Foldable & Compact Tablet UI", subtitle: "Adaptive floating tool palette" },
+              { bg1: "#4338ca", bg2: "#06b6d4", title: "Isometric & Perspective Grids", subtitle: "Architectural sketching on the go" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_sk_en_fg",
+            locale: "en-US",
+            imageType: "featureGraphic",
+            width: 1024,
+            height: 500,
+            badge: "SKETCHPAD 1.1 · FEATURE GRAPHIC",
+            cards: [
+              { bg1: "#0f766e", bg2: "#4f46e5", title: "SketchPad Vector Studio", subtitle: "Infinite Canvas · 120Hz Stylus Engine · SVG/PDF Export" }
+            ]
+          })
+        ]
       },
       "com.mockstudio.cloudvault": {
         id: "com.mockstudio.cloudvault",
@@ -862,7 +1192,44 @@ function buildInitialMockState() {
             description: "Zero-knowledge encrypted backup utility for Android."
           }
         },
-        screenshots: []
+        screenshots: [
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_cv_en_phone",
+            locale: "en-US",
+            imageType: "phoneScreenshots",
+            width: 1080,
+            height: 1920,
+            badge: "Android Phone · en-US",
+            cards: [
+              { bg1: "#1e293b", bg2: "#0f172a", title: "Zero-Knowledge Encryption", subtitle: "Argon2id + AES-256-GCM local vault" },
+              { bg1: "#0f766e", bg2: "#1e3a8a", title: "Automated LAN & NAS Sync", subtitle: "Incremental SFTP, WebDAV & SMB snapshots" },
+              { bg1: "#334155", bg2: "#1d4ed8", title: "One-Tap Snapshot Restore", subtitle: "Browse & verify archive integrity offline" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_cv_en_tab10",
+            locale: "en-US",
+            imageType: "tenInchScreenshots",
+            width: 1600,
+            height: 2560,
+            badge: "10″ Tablet · en-US",
+            cards: [
+              { bg1: "#0f172a", bg2: "#1e40af", title: "Repository Audit Dashboard", subtitle: "Inspect deduplicated snapshot trees" },
+              { bg1: "#1e293b", bg2: "#0f766e", title: "Scheduled Backup Policies", subtitle: "Wi-Fi & charging-only silent triggers" }
+            ]
+          }),
+          ...makeGoogleMockSet({
+            idPrefix: "gp_shot_cv_en_fg",
+            locale: "en-US",
+            imageType: "featureGraphic",
+            width: 1024,
+            height: 500,
+            badge: "CLOUDVAULT · FEATURE GRAPHIC",
+            cards: [
+              { bg1: "#0f172a", bg2: "#1d4ed8", title: "CloudVault Backup", subtitle: "Local-First Encrypted Archives & Direct NAS Sync" }
+            ]
+          })
+        ]
       }
     },
 
