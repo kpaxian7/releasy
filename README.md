@@ -10,6 +10,23 @@
 
 ---
 
+## 下载与安装
+
+可直接前往 **[GitHub Releases](https://github.com/kpaxian7/releasy/releases)** 下载对应系统的预编译桌面安装包：
+
+- **macOS（Apple Silicon M1–M4）**：`Releasy-<version>-mac-arm64.dmg`
+- **macOS（Intel）**：`Releasy-<version>-mac-x64.dmg`
+- **Windows（x64）**：`Releasy-<version>-win-x64-setup.exe`
+
+> **首次打开说明（社区免签名构建）**
+> - **macOS**：将 `Releasy.app` 拖入 `/Applications`（应用程序）目录后，如遇系统提示「无法打开 / 无法验证开发者」，在终端执行一行命令放行即可：
+>   ```bash
+>   xattr -cr /Applications/Releasy.app
+>   ```
+> - **Windows**：如遇 SmartScreen 弹窗提示「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。
+
+---
+
 ## 核心功能
 
 1. **双端应用配对与多开发者账号管理**
@@ -32,6 +49,8 @@
 
 ```text
 releasy/
+├── build-resources/            # 桌面端打包图标（.icns / .ico / .png）与 macOS Hardened Runtime 权限配置
+├── electron-builder.yml        # 跨平台桌面安装包（DMG / NSIS / ZIP / AppImage）构建配置
 ├── shared/
 │   ├── locales.js              # 跨进程共享的单一商店语种映射与中英文名称表
 │   └── limits.js               # 跨进程共享的商店字段 Unicode 码点长度上限与安全裁剪工具
@@ -59,6 +78,7 @@ releasy/
 │       ├── drafts.js           # 按领域拆分的本地持久化（配对/界面状态/截图队列/未同步文本草稿）
 │       ├── archive.js          # 纯 Node ZIP/ZIP64 与 XML/二进制 Plist 解析器
 │       ├── images.js           # PNG/JPEG 头解析与 iOS 截图去透明通道编码器
+│       ├── mockStore.js        # 仅开发态可用的本地隔离沙盒 Mock 商店数据源（打包态自动熔断禁用）
 │       └── storage.js          # 带文件锁与原子重命名的本地 JSON 持久化
 ├── src/
 │   ├── App.tsx                 # 顶层工作区编排容器
@@ -92,6 +112,9 @@ npm install
 # 2. 启动本地开发模式（Vite 热更新 + Electron 主进程）
 npm run dev
 
+# 2b. 免真实商店凭证体验完整四步发布流程（独立 .mock-userdata 沙盒 + 自动生成测试 IPA/AAB/截图）
+npm run dev:mock
+
 # 3. 运行 ESLint 静态检查与单元测试
 npm run lint
 npm test
@@ -104,6 +127,9 @@ npm run smoke
 
 # 6. 以生产构建产物启动桌面端
 npm start
+
+# 7. 构建本机系统桌面安装包（输出至 release/ 目录）
+npm run dist
 ```
 
 ---

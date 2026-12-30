@@ -38,7 +38,7 @@ if (!hasSingleInstanceLock) {
     .then(async () => {
       installCsp();
       await seedMockAccountsIfNeeded();
-      if (process.platform === "darwin" && app.dock) {
+      if (!app.isPackaged && process.platform === "darwin" && app.dock) {
         app.dock.setIcon(path.join(__dirname, "assets", "icon.png"));
       }
       await ensureWindow();

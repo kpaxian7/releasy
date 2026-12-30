@@ -27,12 +27,14 @@ Releasy is a local-first, open-source (**Apache-2.0**) Electron desktop release 
 ## Commands
 
 - `npm run dev` — starts Vite and Electron together.
+- `npm run dev:mock` — generates local mock fixtures (`mock-kit/`) and launches Vite + Electron in isolated `.mock-userdata` Mock Sandbox mode.
 - `npm run lint` — runs ESLint across `electron/`, `shared/`, `src/`, `scripts/`, and `tests/`.
 - `npm run typecheck` — runs `tsc --noEmit` (renderer) and `tsc -p tsconfig.main.json --noEmit` (`checkJs: true` across `electron/`, `shared/`, and `scripts/`).
 - `npm test` — runs unit tests via Node's built-in test runner.
 - `npm run build` — runs `npm run typecheck` and builds the Vite renderer bundle into `dist/`.
 - `npm run smoke` — launches headless Electron against `dist/` (testing both standalone and sandboxed preload modes) and verifies clean rendering without errors.
 - `npm start` — launches Electron against the built output.
+- `npm run pack` / `npm run dist` — builds unpacked desktop bundle or full installer packages via `electron-builder` (`electron-builder.yml` + `build-resources/`) into `release/`.
 
 ## Engineering Rules
 

@@ -10,6 +10,23 @@
 
 ---
 
+## Download & Install
+
+Prebuilt desktop installers for macOS and Windows are available on **[GitHub Releases](https://github.com/kpaxian7/releasy/releases)**:
+
+- **macOS (Apple Silicon M1–M4)**: `Releasy-<version>-mac-arm64.dmg`
+- **macOS (Intel)**: `Releasy-<version>-mac-x64.dmg`
+- **Windows (x64)**: `Releasy-<version>-win-x64-setup.exe`
+
+> **First-Launch Note (Unsigned Community Builds)**
+> - **macOS**: Drag `Releasy.app` into `/Applications`. If macOS Gatekeeper blocks opening the unsigned app, clear the quarantine attribute once in Terminal:
+>   ```bash
+>   xattr -cr /Applications/Releasy.app
+>   ```
+> - **Windows**: If Windows SmartScreen displays *Windows protected your PC*, click **More info → Run anyway**.
+
+---
+
 ## Key Features
 
 1. **Dual-Store App Pairing & Multi-Account Isolation**
@@ -32,6 +49,8 @@ Releasy uses a layered **Electron Main Process (ESM) + Sandboxed Narrow Preload 
 
 ```text
 releasy/
+├── build-resources/            # Desktop app icons (.icns / .ico / .png) & macOS Hardened Runtime entitlements
+├── electron-builder.yml        # Cross-platform installer configuration (DMG / NSIS / ZIP / AppImage)
 ├── shared/
 │   ├── locales.js              # Single source of truth for store locale mappings & bilingual names
 │   └── limits.js               # Shared store field Unicode code-point limits & safe slicers
@@ -76,6 +95,9 @@ npm install
 # 2. Start development mode (Vite HMR + Electron main process)
 npm run dev
 
+# 2b. Try the full 4-step release workflow without store credentials (isolated .mock-userdata sandbox)
+npm run dev:mock
+
 # 3. Run ESLint and unit tests
 npm run lint
 npm test
@@ -88,6 +110,9 @@ npm run smoke
 
 # 6. Launch desktop app against built dist/
 npm start
+
+# 7. Package desktop installer for your current OS (outputs to release/)
+npm run dist
 ```
 
 ---

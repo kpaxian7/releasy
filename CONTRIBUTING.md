@@ -34,7 +34,11 @@ npm install
 # Launch Vite dev server + Electron main process
 npm run dev
 
-# Run unit tests (Node built-in test runner)
+# Launch isolated Mock Sandbox (no real Apple/Google credentials needed)
+npm run dev:mock
+
+# Run ESLint static analysis and unit tests
+npm run lint
 npm test
 
 # Type-check and build production renderer bundle
@@ -42,6 +46,9 @@ npm run build
 
 # Run headless Electron smoke test against dist/
 npm run smoke
+
+# Package unpacked desktop app bundle to verify electron-builder packaging
+npm run pack
 ```
 
 ## Architecture & Security Guidelines
