@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { storeLabels } from "../constants";
 import { bindingEnd } from "../console/bindings";
 import { UNIFIED_FIELDS } from "../console/fields";
+import { localeNameOf } from "../console/LocaleDialog";
 import { fillWriteThroughLocales, getEntryValue, setEntryValue, type MetadataPair } from "../console/unified";
-import { useT, type TranslationKey } from "../i18n";
+import { useI18n, type TranslationKey } from "../i18n";
 import type { MetadataState, StoreKind } from "../types";
 import {
   hasUnsyncedSectionChanges,
@@ -33,7 +34,7 @@ interface UseMetadataSyncDeps {
  * - 未同步红点判定与离开绑定前的全版本内存改动扫描。
  */
 export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDeps) {
-  const t = useT();
+  const { t, language: uiLanguage } = useI18n();
   const { apps, selectedApps, selectedAppsRef } = accounts;
   const {
     workspace,
@@ -157,11 +158,11 @@ export function useMetadataSync({ accounts, release, status }: UseMetadataSyncDe
         vars.field = t(`deploy.reviewDetail.${issue.reviewField}` as TranslationKey);
       }
       if (issue.locale) {
-        vars.locale = issue.locale;
+        vars.locale = localeNameOf(issue.locale, uiLanguage);
       }
       return t(issue.messageKey, vars);
     },
-    [t]
+    [t, uiLanguage]
   );
 
   const healSyncedLocales = useCallback(

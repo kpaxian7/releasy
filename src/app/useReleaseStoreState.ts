@@ -5,6 +5,7 @@ import { buildChecklist, type PendingShotStats } from "../console/checklist";
 import { buildShotStoreContext, shotPendingStores } from "../console/shots";
 import type { BindingMode, MetadataPair } from "../console/unified";
 import type { UnifiedStep } from "../console/Workbench";
+import { useI18n } from "../i18n";
 import type {
   AppleEncryptionDeclaration,
   DeployState,
@@ -46,6 +47,7 @@ interface UseReleaseStoreStateDeps {
  * 并保证 metadataRef / deployRef / pendingRemoteDeletesRef / pendingRemoteOrdersRef 在写入时同步对齐。
  */
 export function useReleaseStoreState({ accounts, localShots }: UseReleaseStoreStateDeps) {
+  const { language: uiLanguage } = useI18n();
   const {
     apps,
     setApps,
@@ -556,7 +558,8 @@ export function useReleaseStoreState({ accounts, localShots }: UseReleaseStoreSt
             appleState: ucSelectedVersions.apple?.state,
             googleState: ucSelectedVersions.google?.state,
             appleFirstVersion: ucAppleFirstVersion,
-            shotStats: ucShotStats
+            shotStats: ucShotStats,
+            uiLanguage
           })
         : null,
     [
@@ -569,7 +572,8 @@ export function useReleaseStoreState({ accounts, localShots }: UseReleaseStoreSt
       ucReadOnlyByStore.google,
       ucSelectedVersions.apple?.state,
       ucSelectedVersions.google?.state,
-      ucShotStats
+      ucShotStats,
+      uiLanguage
     ]
   );
 

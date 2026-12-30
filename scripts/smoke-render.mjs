@@ -702,6 +702,37 @@ app.whenReady().then(async () => {
         });
         if (!unlockedAppleEditable) return { stage: "pixel-unlocked-apple-did-not-seed-added-locale" };
 
+        // 进入 Step 4 校验提交前检查清单：01 基础信息明确指出意大利语缺失的具体字段（不再笼统写「N 项缺失」），02 更新内容展示「意大利语 待翻译」（不再暴露原始代码 it）
+        await clickStepTab(/04/);
+        const checkRows = await waitFor(() => {
+          const rows = document.querySelectorAll(".uc-check-table .uc-check-row:not(.is-head)");
+          return rows.length >= 2 ? rows : null;
+        });
+        if (!checkRows) return { stage: "pixel-step4-checklist-rows-missing" };
+        const infoCells = [...checkRows[0].querySelectorAll(".uc-check-cell .uc-warn-mark")].map((el) =>
+          (el.textContent || "").trim()
+        );
+        const wnCells = [...checkRows[1].querySelectorAll(".uc-check-cell .uc-warn-mark")].map((el) =>
+          (el.textContent || "").trim()
+        );
+        const infoClear =
+          infoCells.length === 2 &&
+          infoCells.every((txt) => !txt.includes("项缺失")) &&
+          (infoCells[0].includes("意大利语：缺应用描述、关键词") ||
+            infoCells[0].includes("Italian: missing Description, Keywords")) &&
+          (infoCells[1].includes("意大利语：缺简短描述、应用描述") ||
+            infoCells[1].includes("Italian: missing Short description, Description"));
+        const wnClear =
+          wnCells.length === 2 &&
+          wnCells.every(
+            (txt) =>
+              !txt.startsWith("it ") &&
+              (txt.includes("意大利语 待翻译") || txt.includes("Italian pending translation"))
+          );
+        if (!infoClear || !wnClear) {
+          return { stage: "pixel-step4-checklist-copy-not-humanized", infoCells, wnCells };
+        }
+
         // f) 【流程 3 · 单一应用可编辑流程（CloudVault Backup · Google Play 单端）+ 新增语言跨三步全链路】
         document.querySelector(".sidebar .switch-app-entry").click();
         const leaveConfirmDialog = await waitFor(() => document.querySelector('[data-testid="confirm-dialog"]'));

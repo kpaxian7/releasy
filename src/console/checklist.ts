@@ -1,7 +1,15 @@
-import type { DeployState, MetadataState, StoreKind } from "../types";
-import { charLength, validateMetadataLocales, validateScreenshots, validateVersionAttributes } from "../utils/validation";
+import { APPLE_FIELD_LIMITS, GOOGLE_FIELD_LIMITS } from "../../shared/limits.js";
+import { getLocaleDisplayName } from "../../shared/locales.js";
 import { isComplianceMissing } from "../components/shared/ComplianceModal";
-import type { TranslationKey } from "../i18n";
+import { dictionary, type TranslationKey, type UiLanguage } from "../i18n";
+import type { DeployState, MetadataState, StoreKind } from "../types";
+import {
+  charLength,
+  validateMetadataLocales,
+  validateScreenshots,
+  validateVersionAttributes,
+  type ValidationIssue
+} from "../utils/validation";
 import type { ConsoleUiState } from "./bindings";
 import { specOf } from "./fields";
 import { fillWriteThroughLocales, getEntryValue, type MetadataPair } from "./unified";
@@ -20,7 +28,316 @@ export interface CheckCell {
   info?: boolean;
   /** 信息 tips：单元格文案后渲染 ⓘ 图标 + 悬浮说明 */
   tip?: TranslationKey;
+  /** 动态拼接的多行悬浮明细（如多语言缺失明细），优先于 tip 渲染 */
+  tipText?: string;
   action?: { step: 1 | 2 | 3; locale?: string; labelKey: TranslationKey };
+}
+
+function tr(
+  lang: UiLanguage,
+  key: TranslationKey,
+  vars?: Record<string, string | number>
+): string {
+  const entry = dictionary[key];
+  const template = entry?.[lang] ?? entry?.["zh-CN"] ?? key;
+  if (!vars) return template;
+  return template.replace(/\{(\w+)\}/g, (_match, name: string) =>
+    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : ""
+  );
+}
+
+/** 中英文混排时若字段名以 ASCII 字母/数字结尾（如「技术支持 URL」），与紧随其后的中文动词间补一个半角空格。 */
+function padCjkSuffix(prefix: string, lang: UiLanguage): string {
+  if (lang !== "zh-CN") return prefix;
+  return /[A-Za-z0-9]$/.test(prefix) ? `${prefix} ` : prefix;
+}
+
+function formatLocaleList(
+  codes: string[],
+  lang: UiLanguage,
+  maxInline = 2
+): { inline: string; full: string; truncated: boolean } {
+  const sep = tr(lang, "uc.checkListSep");
+  const names = codes.map((code) => getLocaleDisplayName(code, lang));
+  const full = names.join(sep);
+  if (names.length <= maxInline) {
+    return { inline: full, full, truncated: false };
+  }
+  const preview = names.slice(0, maxInline).join(sep);
+  const inline = tr(lang, "uc.checkLangsMore", {
+    preview,
+    total: names.length,
+    rest: names.length - maxInline
+  });
+  return { inline, full, truncated: true };
+}
+
+function formatFieldList(
+  fields: string[],
+  lang: UiLanguage,
+  maxInline = 3
+): { inline: string; full: string; truncated: boolean } {
+  const sep = tr(lang, "uc.checkListSep");
+  const full = fields.join(sep);
+  if (fields.length <= maxInline) {
+    return { inline: full, full, truncated: false };
+  }
+  const preview = fields.slice(0, 2).join(sep);
+  const inline = tr(lang, "uc.checkFieldsMore", {
+    preview,
+    total: fields.length,
+    rest: fields.length - 2
+  });
+  return { inline, full, truncated: true };
+}
+
+type IssueKind = "missing" | "tooLong" | "invalid" | "localeEmpty";
+
+function classifyBasicIssueKind(issue: ValidationIssue): IssueKind {
+  if (issue.messageKey === "validation.localeMissing") return "localeEmpty";
+  if (
+    issue.messageKey === "validation.fieldTooLong" ||
+    issue.messageKey === "validation.keywordsTooLong"
+  ) {
+    return "tooLong";
+  }
+  if (
+    issue.messageKey === "validation.invalidUrl" ||
+    issue.messageKey === "validation.invalidEmail"
+  ) {
+    return "invalid";
+  }
+  return "missing";
+}
+
+function basicIssueFieldLabel(
+  store: StoreKind,
+  issue: ValidationIssue,
+  lang: UiLanguage
+): string {
+  if (issue.versionField === "copyright" || issue.messageKey === "validation.copyrightRequired") {
+    return tr(lang, "uc.field.copyright");
+  }
+  if (issue.messageKey === "validation.invalidEmail") {
+    return tr(lang, "uc.field.contactEmail");
+  }
+  switch (issue.field) {
+    case "appName":
+      return tr(lang, "uc.field.appName");
+    case "subtitle":
+      return tr(lang, store === "google" ? "uc.field.shortDesc" : "uc.field.subtitle");
+    case "description":
+      return tr(lang, "uc.field.desc");
+    case "keywords":
+      return tr(lang, "uc.field.keywords");
+    case "promotionalText":
+      return tr(lang, "uc.field.promotionalText");
+    case "category":
+      return tr(lang, "uc.field.category");
+    case "supportUrl":
+      return tr(lang, "uc.field.supportUrl");
+    case "privacyUrl":
+      return tr(lang, "uc.field.privacyUrl");
+    case "websiteUrl":
+      return tr(lang, store === "google" ? "uc.field.contactWebsite" : "uc.field.websiteUrl");
+    default:
+      return issue.field || "";
+  }
+}
+
+interface IssueScopeBucket {
+  missing: string[];
+  tooLong: string[];
+  invalid: string[];
+  localeEmpty: boolean;
+}
+
+function createScopeBucket(): IssueScopeBucket {
+  return { missing: [], tooLong: [], invalid: [], localeEmpty: false };
+}
+
+function pushUnique(list: string[], value: string) {
+  if (value && !list.includes(value)) list.push(value);
+}
+
+function formatScopePredicate(
+  bucket: IssueScopeBucket,
+  lang: UiLanguage,
+  isAppLevel: boolean
+): { shortText: string; fullText: string; truncated: boolean } {
+  const partSep = tr(lang, "uc.checkPartSep");
+  const shortParts: string[] = [];
+  const fullParts: string[] = [];
+  let truncated = false;
+
+  if (
+    bucket.localeEmpty &&
+    bucket.missing.length === 0 &&
+    bucket.tooLong.length === 0 &&
+    bucket.invalid.length === 0
+  ) {
+    const emptyText = tr(lang, "uc.checkIssueLocaleEmpty");
+    return { shortText: emptyText, fullText: emptyText, truncated: false };
+  }
+
+  if (bucket.missing.length > 0) {
+    const fmt = formatFieldList(bucket.missing, lang, 3);
+    const key = isAppLevel ? "uc.checkIssueMissingApp" : "uc.checkIssueMissingLocale";
+    shortParts.push(tr(lang, key, { fields: fmt.inline }));
+    fullParts.push(tr(lang, key, { fields: fmt.full }));
+    if (fmt.truncated) truncated = true;
+  }
+  if (bucket.tooLong.length > 0) {
+    const fmt = formatFieldList(bucket.tooLong, lang, 3);
+    shortParts.push(tr(lang, "uc.checkIssueTooLong", { fields: padCjkSuffix(fmt.inline, lang) }));
+    fullParts.push(tr(lang, "uc.checkIssueTooLong", { fields: padCjkSuffix(fmt.full, lang) }));
+    if (fmt.truncated) truncated = true;
+  }
+  if (bucket.invalid.length > 0) {
+    const fmt = formatFieldList(bucket.invalid, lang, 3);
+    const key = isAppLevel ? "uc.checkIssueInvalidApp" : "uc.checkIssueInvalidLocale";
+    shortParts.push(tr(lang, key, { fields: padCjkSuffix(fmt.inline, lang) }));
+    fullParts.push(tr(lang, key, { fields: padCjkSuffix(fmt.full, lang) }));
+    if (fmt.truncated) truncated = true;
+  }
+
+  return {
+    shortText: shortParts.join(partSep),
+    fullText: fullParts.join(partSep),
+    truncated
+  };
+}
+
+const NON_LOCALIZED_WRITE_THROUGH_FIELDS = new Set(["supportUrl", "privacyUrl", "websiteUrl"]);
+
+/**
+ * 将步骤 01 的校验问题汇总为人类可读的缺失/超长/格式提示：
+ * - 统一界面里「技术支持 URL / 隐私政策 URL / 营销网址」属不随语言变化的顶层字段，若为空或整体无效则归入应用级提示一次，不重复按 N 种语言展开；
+ * - 缺失项完全相同的多个新增语言自动合并为「意大利语、法语（法国）：缺应用名称、应用描述、关键词」；
+ * - 超过单行承载量时内联展示首条核心原因 + 计数，并在 ⓘ 悬浮气泡列出完整逐语言清单。
+ */
+function summarizeBasicInfoIssues(
+  store: StoreKind,
+  issues: ValidationIssue[],
+  totalLocaleCount: number,
+  lang: UiLanguage
+): { detail: string; tipText?: string; targetLocale?: string } {
+  // 统计透写网址字段在多少个语言报错：全量报错或单语言应用归为应用级；仅个别历史语言线上脏数据保留到对应语言名下
+  const writeThroughLocaleCounts = new Map<string, number>();
+  for (const issue of issues) {
+    if (issue.locale && issue.field && NON_LOCALIZED_WRITE_THROUGH_FIELDS.has(issue.field)) {
+      const key = `${issue.field}:${classifyBasicIssueKind(issue)}`;
+      writeThroughLocaleCounts.set(key, (writeThroughLocaleCounts.get(key) || 0) + 1);
+    }
+  }
+
+  const appBucket = createScopeBucket();
+  const localeBuckets = new Map<string, IssueScopeBucket>();
+  let firstSpecificLocale: string | undefined;
+
+  for (const issue of issues) {
+    const kind = classifyBasicIssueKind(issue);
+    const label = basicIssueFieldLabel(store, issue, lang);
+    const isWriteThroughAppWide =
+      Boolean(issue.locale && issue.field && NON_LOCALIZED_WRITE_THROUGH_FIELDS.has(issue.field)) &&
+      (totalLocaleCount <= 1 ||
+        (writeThroughLocaleCounts.get(`${issue.field}:${kind}`) || 0) >= Math.min(2, totalLocaleCount));
+
+    if (!issue.locale || isWriteThroughAppWide) {
+      if (kind === "missing") pushUnique(appBucket.missing, label);
+      else if (kind === "tooLong") pushUnique(appBucket.tooLong, label);
+      else if (kind === "invalid") pushUnique(appBucket.invalid, label);
+      continue;
+    }
+
+    if (!firstSpecificLocale) firstSpecificLocale = issue.locale;
+    let bucket = localeBuckets.get(issue.locale);
+    if (!bucket) {
+      bucket = createScopeBucket();
+      localeBuckets.set(issue.locale, bucket);
+    }
+    if (kind === "localeEmpty") bucket.localeEmpty = true;
+    else if (kind === "missing") pushUnique(bucket.missing, label);
+    else if (kind === "tooLong") pushUnique(bucket.tooLong, label);
+    else if (kind === "invalid") pushUnique(bucket.invalid, label);
+  }
+
+  const clauses: { text: string; truncated: boolean }[] = [];
+  const fullLines: string[] = [];
+
+  const appPred = formatScopePredicate(appBucket, lang, true);
+  if (appPred.shortText) {
+    clauses.push({ text: appPred.shortText, truncated: appPred.truncated });
+    fullLines.push(appPred.fullText);
+  }
+
+  // 按相同短描述合并语言（例如同时新增了 2~3 门尚未翻译的新语言）
+  const mergedLocaleGroups: {
+    codes: string[];
+    shortPred: string;
+    predTruncated: boolean;
+  }[] = [];
+
+  for (const [code, bucket] of localeBuckets.entries()) {
+    const pred = formatScopePredicate(bucket, lang, false);
+    if (!pred.shortText) continue;
+    const langName = getLocaleDisplayName(code, lang);
+    fullLines.push(tr(lang, "uc.checkLocalePrefix", { locales: langName, issue: pred.fullText }));
+    const existing = mergedLocaleGroups.find((group) => group.shortPred === pred.shortText);
+    if (existing) {
+      existing.codes.push(code);
+      if (pred.truncated) existing.predTruncated = true;
+    } else {
+      mergedLocaleGroups.push({
+        codes: [code],
+        shortPred: pred.shortText,
+        predTruncated: pred.truncated
+      });
+    }
+  }
+
+  for (const group of mergedLocaleGroups) {
+    const locFmt = formatLocaleList(group.codes, lang, 2);
+    clauses.push({
+      text: tr(lang, "uc.checkLocalePrefix", {
+        locales: locFmt.inline,
+        issue: group.shortPred
+      }),
+      truncated: locFmt.truncated || group.predTruncated
+    });
+  }
+
+  if (clauses.length === 0) {
+    return { detail: String(issues.length), targetLocale: firstSpecificLocale };
+  }
+
+  if (clauses.length === 1) {
+    return {
+      detail: clauses[0].text,
+      tipText: clauses[0].truncated ? fullLines.join("\n") : undefined,
+      targetLocale: firstSpecificLocale
+    };
+  }
+
+  const clauseSep = tr(lang, "uc.checkClauseSep");
+  const joinedTwo = `${clauses[0].text}${clauseSep}${clauses[1].text}`;
+  const maxJoinedLen = lang === "zh-CN" ? 34 : 58;
+  if (clauses.length === 2 && joinedTwo.length <= maxJoinedLen) {
+    return {
+      detail: joinedTwo,
+      tipText: clauses[0].truncated || clauses[1].truncated ? fullLines.join("\n") : undefined,
+      targetLocale: firstSpecificLocale
+    };
+  }
+
+  return {
+    detail: tr(lang, "uc.checkClausesMore", {
+      first: clauses[0].text,
+      rest: clauses.length - 1
+    }),
+    tipText: fullLines.join("\n"),
+    targetLocale: firstSpecificLocale
+  };
 }
 
 /** 版本状态 → 展示文案：Apple appStoreState 与 GP DRAFT/LIVE/IN_REVIEW 归一到同一组状态。 */
@@ -115,8 +432,20 @@ export function buildChecklist(args: {
   appleFirstVersion?: boolean;
   /** 步骤 03 按端未同步的截图上传/删除/排序统计 */
   shotStats?: Partial<Record<StoreKind, PendingShotStats>>;
+  /** 当前界面语言（用于把 BCP-47 语言码与字段标识渲染为用户可读的语言名和字段名） */
+  uiLanguage?: UiLanguage;
 }): ChecklistResult {
-  const { pair, ui, deploy, googleFirstSubmission, appleState, googleState, appleFirstVersion, shotStats } = args;
+  const {
+    pair,
+    ui,
+    deploy,
+    googleFirstSubmission,
+    appleState,
+    googleState,
+    appleFirstVersion,
+    shotStats,
+    uiLanguage = "zh-CN"
+  } = args;
   const rows: CheckRow[] = [];
   const wn = specOf("whatsnew");
   const storeLocaleCount = (meta?: MetadataState): number =>
@@ -134,15 +463,18 @@ export function buildChecklist(args: {
   };
   const applePendingLocales = pendingLocalesFor(pair.apple);
   const googlePendingLocales = pendingLocalesFor(pair.google);
+  const gpNotesLimit = wn.limits?.google ?? GOOGLE_FIELD_LIMITS.releaseNotes;
+  const asNotesLimit = wn.limits?.apple ?? APPLE_FIELD_LIMITS.releaseNotes;
   const gpOverLocales = pair.google
     ? ui.locales.filter(
-        (code) => charLength(getEntryValue(pair, wn, code).google) > (wn.limits?.google ?? 500)
+        (code) => charLength(getEntryValue(pair, wn, code).google) > gpNotesLimit
       )
     : [];
 
   // 01 基础信息：先做透写字段补齐（与 pushMetadataRemote 同口径）再校验，点击「去完善」精准跳到出错语言
   const infoCell = (store: StoreKind, meta?: MetadataState): CheckCell | undefined => {
     if (!meta) return undefined;
+    const totalLocales = storeLocaleCount(meta);
     const normalized = fillWriteThroughLocales(meta, store);
     const issues = [
       ...validateMetadataLocales(store, normalized).filter(
@@ -152,25 +484,65 @@ export function buildChecklist(args: {
       // AS 版权在步骤 01 填写,ASC 送审必填(曾不在清单里,送审时才被拒)
       ...validateVersionAttributes(store, normalized)
     ];
-    return issues.length === 0
-      ? { ok: true, textKey: "uc.checkInfoOk", textVars: { count: storeLocaleCount(meta) } }
-      : {
-          ok: false,
-          textKey: "uc.checkInfoMissing",
-          textVars: { count: issues.length },
-          action: { step: 1, locale: issues[0].locale, labelKey: "uc.actionGotoFix" }
-        };
+    if (issues.length === 0) {
+      return { ok: true, textKey: "uc.checkInfoOk", textVars: { count: totalLocales } };
+    }
+    const summary = summarizeBasicInfoIssues(store, issues, totalLocales, uiLanguage);
+    return {
+      ok: false,
+      textKey: "uc.checkInfoMissing",
+      textVars: { detail: summary.detail, count: issues.length },
+      ...(summary.tipText ? { tipText: summary.tipText } : {}),
+      action: { step: 1, locale: summary.targetLocale, labelKey: "uc.actionGotoFix" }
+    };
   };
   rows.push({ key: "info", labelKey: "uc.step1", apple: infoCell("apple", pair.apple), google: infoCell("google", pair.google) });
 
-  // 02 更新内容：缺翻译（按端）/ GP 超 500 / 必填缺失或超长
+  // 02 更新内容：缺翻译（按端）/ 超字数上限 / 主语言未填更新说明
   const notesIssues = (store: StoreKind, meta?: MetadataState) =>
     meta
       ? validateMetadataLocales(store, meta, { appleFirstVersion }).filter((issue) => issue.field === "releaseNotes")
       : [];
+  const makeWnOverCell = (locales: string[], max: number): CheckCell => {
+    const fmt = formatLocaleList(locales, uiLanguage, 2);
+    return {
+      ok: false,
+      textKey: "uc.checkWnOver",
+      textVars: { locales: fmt.inline, max },
+      ...(fmt.truncated
+        ? { tipText: tr(uiLanguage, "uc.checkWnOverTip", { locales: fmt.full, max }) }
+        : {}),
+      action: { step: 2, locale: locales[0], labelKey: "uc.actionGotoShorten" }
+    };
+  };
   const notesInvalidCell = (store: StoreKind, meta?: MetadataState): CheckCell | undefined => {
     const issues = notesIssues(store, meta);
     if (!issues.length) return undefined;
+    const missingLocales: string[] = [];
+    const overLocales: string[] = [];
+    for (const issue of issues) {
+      const code = issue.locale || meta?.defaultLocale || "";
+      if (issue.messageKey === "validation.fieldTooLong") {
+        pushUnique(overLocales, code);
+      } else {
+        pushUnique(missingLocales, code);
+      }
+    }
+    if (missingLocales.length > 0) {
+      const fmt = formatLocaleList(missingLocales, uiLanguage, 2);
+      return {
+        ok: false,
+        textKey: "uc.checkWnMissing",
+        textVars: { locales: fmt.inline },
+        ...(fmt.truncated
+          ? { tipText: tr(uiLanguage, "uc.checkWnMissing", { locales: fmt.full }) }
+          : {}),
+        action: { step: 2, locale: missingLocales[0], labelKey: "uc.actionGotoFix" }
+      };
+    }
+    if (overLocales.length > 0) {
+      return makeWnOverCell(overLocales, store === "google" ? gpNotesLimit : asNotesLimit);
+    }
     return {
       ok: false,
       textKey: "uc.checkWnInvalid",
@@ -178,12 +550,18 @@ export function buildChecklist(args: {
       action: { step: 2, locale: issues[0].locale, labelKey: "uc.actionGotoFix" }
     };
   };
-  const makeWnPendingCell = (locales: string[]): CheckCell => ({
-    ok: false,
-    textKey: "uc.checkWnPending",
-    textVars: { locales: locales.join(" / ") },
-    action: { step: 2, locale: locales[0], labelKey: "uc.actionGotoTranslate" }
-  });
+  const makeWnPendingCell = (locales: string[]): CheckCell => {
+    const fmt = formatLocaleList(locales, uiLanguage, 2);
+    return {
+      ok: false,
+      textKey: "uc.checkWnPending",
+      textVars: { locales: fmt.inline },
+      ...(fmt.truncated
+        ? { tipText: tr(uiLanguage, "uc.checkWnPendingTip", { locales: fmt.full }) }
+        : {}),
+      action: { step: 2, locale: locales[0], labelKey: "uc.actionGotoTranslate" }
+    };
+  };
   rows.push({
     key: "whatsnew",
     labelKey: "uc.step2",
@@ -200,12 +578,7 @@ export function buildChecklist(args: {
       : undefined,
     google: pair.google
       ? gpOverLocales.length
-        ? {
-            ok: false,
-            textKey: "uc.checkWnOver",
-            textVars: { locales: gpOverLocales.join(" / ") },
-            action: { step: 2, locale: gpOverLocales[0], labelKey: "uc.actionGotoShorten" }
-          }
+        ? makeWnOverCell(gpOverLocales, gpNotesLimit)
         : googlePendingLocales.length
         ? makeWnPendingCell(googlePendingLocales)
         : notesInvalidCell("google", pair.google) ?? { ok: true, textKey: "uc.checkWnGpOk" }

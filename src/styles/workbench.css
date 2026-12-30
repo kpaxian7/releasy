@@ -974,20 +974,24 @@ img.uc-build-locked-icon {
   color: var(--success-foreground);
   font-size: 12.5px;
   font-weight: 500;
+  line-height: 1.45;
 }
 .uc-ok-mark::before {
   content: "✓";
+  flex-shrink: 0;
   font-weight: 600;
 }
 .uc-warn-mark {
   color: var(--warning-foreground);
   font-size: 12.5px;
   font-weight: 500;
+  line-height: 1.45;
 }
 .uc-warn-mark::before {
   content: "!";
   display: inline-grid;
   place-items: center;
+  flex-shrink: 0;
   width: 16px;
   height: 16px;
   padding: 0;
@@ -997,6 +1001,21 @@ img.uc-build-locked-icon {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 600;
+}
+
+.uc-check-cell .uc-info-tip {
+  margin-left: 0;
+  flex-shrink: 0;
+}
+.uc-check-cell:last-child .uc-info-tip[data-tip]:hover::before,
+.uc-check-cell:last-child .uc-info-tip[data-tip]:focus::before {
+  left: auto;
+  right: 2px;
+}
+.uc-check-cell:last-child .uc-info-tip[data-tip]:hover::after,
+.uc-check-cell:last-child .uc-info-tip[data-tip]:focus::after {
+  left: auto;
+  right: 0;
 }
 
 .uc-link-button {

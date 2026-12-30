@@ -603,8 +603,12 @@ export function Step4Submit(props: Step4SubmitProps) {
                         <span className={cell.ok ? "uc-ok-mark" : "uc-warn-mark"}>
                           {t(cell.textKey, cell.textVars)}
                         </span>
-                        {cell.tip ? (
-                          <span className="uc-info-tip" data-tip={t(cell.tip)} tabIndex={0}>
+                        {cell.tipText || cell.tip ? (
+                          <span
+                            className="uc-info-tip"
+                            data-tip={cell.tipText ?? (cell.tip ? t(cell.tip) : "")}
+                            tabIndex={0}
+                          >
                             <Info size={13} />
                           </span>
                         ) : null}
