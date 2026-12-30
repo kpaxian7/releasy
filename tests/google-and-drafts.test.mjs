@@ -386,3 +386,71 @@ test("Google Play metadata, screenshot, and draft write flows propagate changesN
     assert.equal(draftRes.changesNotSentForReview, true);
   });
 });
+
+test("deleteGoogleScreenshot batches multiple items in one edit commit and discards edit when all targets are already absent", async () => {
+  await withTempUserData(async () => {
+    let inserts = 0;
+    let commits = 0;
+    let discards = 0;
+    const deletedCalls = [];
+
+    const mockPublisher = {
+      edits: {
+        insert: async () => {
+          inserts += 1;
+          return { data: { id: `edit_${inserts}` } };
+        },
+        delete: async () => {
+          discards += 1;
+          return {};
+        },
+        commit: async ({ editId }) => {
+          commits += 1;
+          return { data: { id: editId } };
+        },
+        images: {
+          list: async ({ language, imageType }) => {
+            if (language === "en-US" && imageType === "phoneScreenshots") {
+              return { data: { images: [{ id: "p_1" }, { id: "p_2" }] } };
+            }
+            if (language === "ja-JP" && imageType === "tenInchScreenshots") {
+              return { data: { images: [{ id: "t_1" }] } };
+            }
+            return { data: { images: [] } };
+          },
+          delete: async ({ language, imageType, imageId }) => {
+            deletedCalls.push(`${language}:${imageType}:${imageId}`);
+            return {};
+          }
+        }
+      }
+    };
+
+    const batchRes = await deleteGoogleScreenshot({
+      packageName: "com.acme.batchdel",
+      publisherOverride: mockPublisher,
+      items: [
+        { language: "en-US", imageType: "phoneScreenshots", imageId: "p_1" },
+        { language: "en-US", imageType: "phoneScreenshots", imageId: "p_already_gone" },
+        { language: "ja", imageType: "tenInchScreenshots", imageId: "t_1" }
+      ]
+    });
+    assert.equal(batchRes.ok, true);
+    assert.equal(inserts, 1);
+    assert.equal(commits, 1);
+    assert.equal(discards, 0);
+    assert.deepEqual(deletedCalls, ["en-US:phoneScreenshots:p_1", "ja-JP:tenInchScreenshots:t_1"]);
+
+    // When all requested images were already deleted externally, edit is discarded without committing
+    const noopRes = await deleteGoogleScreenshot({
+      packageName: "com.acme.batchdel",
+      publisherOverride: mockPublisher,
+      items: [{ language: "en-US", imageType: "phoneScreenshots", imageId: "missing_99" }]
+    });
+    assert.equal(noopRes.ok, true);
+    assert.equal(noopRes.alreadyDeleted, true);
+    assert.equal(inserts, 2);
+    assert.equal(commits, 1);
+    assert.equal(discards, 1);
+  });
+});

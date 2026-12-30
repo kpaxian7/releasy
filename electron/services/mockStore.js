@@ -1752,11 +1752,15 @@ export function mockUploadGoogleScreenshots({ packageName, language, images }) {
   };
 }
 
-export function mockDeleteGoogleScreenshot({ packageName, imageId, imageUrl }) {
+export function mockDeleteGoogleScreenshot({ packageName, imageId, imageUrl, items }) {
   const app = state.googleApps[String(packageName || "").trim()];
   if (!app) return { ok: false, reason: `Mock Google app not found: ${packageName}` };
+  const targets =
+    Array.isArray(items) && items.length > 0
+      ? items.map((entry) => ({ id: entry?.imageId, url: entry?.imageUrl }))
+      : [{ id: imageId, url: imageUrl }];
   app.screenshots = (app.screenshots || []).filter(
-    (item) => item.id !== imageId && (!imageUrl || item.url !== imageUrl)
+    (item) => !targets.some((target) => (target.id && item.id === target.id) || (target.url && item.url === target.url))
   );
   return { ok: true };
 }

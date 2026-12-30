@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { defaultDeploy, defaultMetadata, defaultReviewDetail } from "../constants";
 import { bindingModeOfBinding, type AppBinding, type ConsoleUiState } from "../console/bindings";
-import { buildChecklist } from "../console/checklist";
-import { buildShotStoreContext } from "../console/shots";
+import { buildChecklist, type PendingShotStats } from "../console/checklist";
+import { buildShotStoreContext, shotPendingStores } from "../console/shots";
 import type { BindingMode, MetadataPair } from "../console/unified";
 import type { UnifiedStep } from "../console/Workbench";
 import type {
   AppleEncryptionDeclaration,
   DeployState,
+  LocalShot,
   LocalUploadEntry,
   MetadataState,
   RemoteAsset,
@@ -36,6 +37,7 @@ export const APPLE_PROCESSING_MAX_CHECKS = 4;
 
 interface UseReleaseStoreStateDeps {
   accounts: StoreAccountsState;
+  localShots: Record<StoreKind, LocalShot[]>;
 }
 
 /**
@@ -43,7 +45,7 @@ interface UseReleaseStoreStateDeps {
  * 持有跨业务域共享的绑定列表、元数据、部署态、版本列表、每版本内存缓存及全部同步镜像 ref，
  * 并保证 metadataRef / deployRef / pendingRemoteDeletesRef / pendingRemoteOrdersRef 在写入时同步对齐。
  */
-export function useReleaseStoreState({ accounts }: UseReleaseStoreStateDeps) {
+export function useReleaseStoreState({ accounts, localShots }: UseReleaseStoreStateDeps) {
   const {
     apps,
     setApps,
@@ -513,6 +515,33 @@ export function useReleaseStoreState({ accounts }: UseReleaseStoreStateDeps) {
             ? bindingModeOfBinding(activeBinding)
             : "dual";
 
+  const ucShotStats = useMemo((): Partial<Record<StoreKind, PendingShotStats>> => {
+    if (!activeBinding) return {};
+    const queueStore: StoreKind = activeBinding.apple ? "apple" : "google";
+    const queue = localShots[queueStore] || [];
+    const stats: Partial<Record<StoreKind, PendingShotStats>> = {};
+    for (const store of ["apple", "google"] as StoreKind[]) {
+      if (!activeBinding[store] || ucReadOnlyByStore[store]) continue;
+      const pendingUploads = queue.filter(
+        (shot) => shot.status !== "uploading" && shotPendingStores(shot, ucShotContext).includes(store)
+      );
+      const pendingUploadsNonFeature = pendingUploads.filter((shot) =>
+        store === "google" ? shot.deviceClass !== "feature" : true
+      ).length;
+      const deletes = pendingRemoteDeletes[store] || [];
+      const pendingDeletesNonFeature = deletes.filter((item) =>
+        store === "google" ? String(item.label || "").toLowerCase() !== "featuregraphic" : true
+      ).length;
+      const pendingOrders = Object.keys(pendingRemoteOrders[store] || {}).length;
+      stats[store] = {
+        pendingUploadsNonFeature,
+        pendingDeletesNonFeature,
+        totalPendingOps: pendingUploads.length + deletes.length + pendingOrders
+      };
+    }
+    return stats;
+  }, [activeBinding, localShots, pendingRemoteDeletes, pendingRemoteOrders, ucReadOnlyByStore, ucShotContext]);
+
   const ucChecklist = useMemo(
     () =>
       consoleUi
@@ -526,7 +555,8 @@ export function useReleaseStoreState({ accounts }: UseReleaseStoreStateDeps) {
             googleFirstSubmission,
             appleState: ucSelectedVersions.apple?.state,
             googleState: ucSelectedVersions.google?.state,
-            appleFirstVersion: ucAppleFirstVersion
+            appleFirstVersion: ucAppleFirstVersion,
+            shotStats: ucShotStats
           })
         : null,
     [
@@ -538,7 +568,8 @@ export function useReleaseStoreState({ accounts }: UseReleaseStoreStateDeps) {
       ucReadOnlyByStore.apple,
       ucReadOnlyByStore.google,
       ucSelectedVersions.apple?.state,
-      ucSelectedVersions.google?.state
+      ucSelectedVersions.google?.state,
+      ucShotStats
     ]
   );
 

@@ -98,6 +98,8 @@ export function useAppBindings({
     googleSubmittedCodesRef,
     setAppleEncryptionDeclarations,
     setAppleEncryptionDeclarationsError,
+    setPendingRemoteDeletes,
+    setPendingRemoteOrders,
     appleBuildRefreshKey,
     versionDataCache,
     loadedVersionIdRef,
@@ -106,7 +108,7 @@ export function useAppBindings({
   } = release;
 
   const { refreshVersionsForStore, selectVersionForStore, selectAppForStore } = remote;
-  const { ucUnsyncedBasic, ucUnsyncedNotes, ucUnsyncedAnyVersion } = metadataSync;
+  const { ucUnsyncedBasic, ucUnsyncedNotes, ucUnsyncedShotDrafts, ucUnsyncedAnyVersion } = metadataSync;
 
   const { discardShotsQueue, migrateShotsQueue } = shotsDraft;
   const { withLoading, setStatusText, requestConfirm } = status;
@@ -720,6 +722,23 @@ export function useAppBindings({
       await refreshCredentialSummaries();
 
       const remainingIds = (nextAccounts?.accounts[store] || []).map((item) => item.id);
+      if (store === "apple") {
+        // 双端绑定因移除 Apple 降级为 Google 单端前，将尚未同步到 Google 的待传截图从 apple 主队列迁回 google 队列
+        const remainingSet = new Set(remainingIds);
+        for (const binding of bindingsRef.current) {
+          const appleEnd = binding.apple;
+          const googleEnd = binding.google;
+          if (!appleEnd || !googleEnd) continue;
+          const strippingApple =
+            appleEnd.accountId === accountId ||
+            (appleEnd.accountId ? !remainingSet.has(appleEnd.accountId) : remainingSet.size === 0);
+          if (strippingApple) {
+            await migrateShotsQueue("apple", appleEnd.appId, "google", googleEnd.appId, {
+              pendingOnlyForStore: "google"
+            });
+          }
+        }
+      }
       const pruned = await pruneBindingsForRemovedAccount(bindingsRef.current, {
         store,
         removedAccountId: accountId,
@@ -773,6 +792,7 @@ export function useAppBindings({
       bindingsRef,
       confirmDiscardUnsynced,
       discardShotsQueue,
+      migrateShotsQueue,
       refreshAccounts,
       refreshCredentialSummaries,
       requestConfirm,
@@ -920,8 +940,16 @@ export function useAppBindings({
 
   const handleRefreshReleases = async () => {
     if (!activeBinding) return;
-    if ((ucUnsyncedBasic || ucUnsyncedNotes) && !(await confirmDiscardUnsynced())) return;
+    if ((ucUnsyncedBasic || ucUnsyncedNotes || ucUnsyncedShotDrafts) && !(await confirmDiscardUnsynced())) return;
     const stores = (["apple", "google"] as StoreKind[]).filter((store) => bindingEnd(activeBinding, store));
+    setPendingRemoteDeletes((current) => ({
+      ...current,
+      ...Object.fromEntries(stores.map((store) => [store, []]))
+    }));
+    setPendingRemoteOrders((current) => ({
+      ...current,
+      ...Object.fromEntries(stores.map((store) => [store, {}]))
+    }));
     void withLoading("fetch-versions", async () => {
       await Promise.all(stores.map((store) => reloadReleaseDetail(store)));
     });

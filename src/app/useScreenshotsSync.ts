@@ -5,6 +5,7 @@ import {
   APPLE_SHOT_LIMIT,
   classifyShot,
   GOOGLE_SHOT_LIMIT,
+  googleSlotOf,
   SHOT_INSPECT_BATCH,
   shotPendingStores,
   shotTargetsStore,
@@ -96,12 +97,19 @@ export function useScreenshotsSync({
     });
   };
 
-  const ucShotsSyncCloud = async (ucStore: StoreKind) => {
-    if (!appApi || !activeBinding || shotsSyncingRef.current) return;
-    const all = localShots[ucStore];
-    const targetStores = (["apple", "google"] as StoreKind[]).filter((store) =>
+  const ucShotsSyncCloud = async (
+    ucStore: StoreKind,
+    options?: { onlyStore?: StoreKind }
+  ): Promise<boolean> => {
+    if (!appApi || !activeBinding || shotsSyncingRef.current) return false;
+    const onlyStore = options?.onlyStore;
+    const all = localShotsRef.current[ucStore];
+    const targetStores = (onlyStore ? [onlyStore] : (["apple", "google"] as StoreKind[])).filter((store) =>
       Boolean(bindingEnd(activeBinding, store))
     );
+    const scopedContext: ShotStoreContext = onlyStore
+      ? { ...(ucShotContext[onlyStore] ? { [onlyStore]: ucShotContext[onlyStore] } : {}) }
+      : ucShotContext;
     const perStore = targetStores.map((store) => {
       const appId = selectedApps[store];
       const storeApp = apps[store].find((item) => item.id === appId);
@@ -123,16 +131,16 @@ export function useScreenshotsSync({
       0
     );
     const items = all.filter(
-      (shot) => shot.status !== "uploading" && shotPendingStores(shot, ucShotContext).length > 0
+      (shot) => shot.status !== "uploading" && shotPendingStores(shot, scopedContext).length > 0
     );
-    if (items.length === 0 && totalDeletes === 0 && totalOrders === 0) return;
+    if (items.length === 0 && totalDeletes === 0 && totalOrders === 0) return true;
     if (perStore.every((p) => p.blocked || p.locked)) {
       setStatusText(perStore.find((p) => p.blocked)?.blocked || t("uc.buildLocked"));
-      return;
+      return false;
     }
 
     const ids = new Set(items.map((shot) => shot.id));
-    const pendingBefore = new Map(items.map((shot) => [shot.id, shotPendingStores(shot, ucShotContext)]));
+    const pendingBefore = new Map(items.map((shot) => [shot.id, shotPendingStores(shot, scopedContext)]));
     const needs = (shot: LocalShot, store: StoreKind) => Boolean(pendingBefore.get(shot.id)?.includes(store));
 
     shotsSyncingRef.current = true;
@@ -161,7 +169,7 @@ export function useScreenshotsSync({
             setShotsSyncing(false);
           }
         }
-        if (!synced) return;
+        if (!synced) return false;
       }
     }
 
@@ -173,6 +181,7 @@ export function useScreenshotsSync({
     }));
     setStatusText(t("shot.syncUploading", { count: items.length }));
 
+    let syncAllOk = false;
     await withLoading("shots-sync", async () => {
       try {
         const failedByShot = new Map<string, string>();
@@ -194,44 +203,84 @@ export function useScreenshotsSync({
         const activeTargets = perStore.filter((p) => !p.blocked && !p.locked);
         const activeStores = activeTargets.map((p) => p.store);
 
-        // 1. 先执行「待删除」草稿
+        // 1. 先执行「待删除」草稿（Google Play 在单个 Edit 事务内批量删除并单次 commit；Apple 逐张调用且对 404 幂等容错）
         let deletedOk = 0;
         let gpNotSentForReview = false;
         const deleteFailures: string[] = [];
         const deletedIds: Record<StoreKind, Set<string>> = { apple: new Set(), google: new Set() };
         for (const p of activeTargets) {
-          for (const asset of pendingRemoteDeletes[p.store]) {
-            if (!asset.id) continue;
+          const pendingDeletes = pendingRemoteDeletes[p.store].filter((asset) => Boolean(asset.id));
+          if (pendingDeletes.length === 0) continue;
+
+          if (p.store === "google") {
             let result: { ok: boolean; changesNotSentForReview?: boolean; reason?: string } | undefined;
             try {
-              result =
-                p.store === "apple"
-                  ? await appApi.deleteAppStoreScreenshot({ screenshotId: asset.id, accountId: p.accountId })
-                  : await appApi.deleteGooglePlayScreenshot({
-                      packageName: p.storeApp?.packageName || p.appId,
-                      language: asset.locale,
-                      imageType: asset.label || "",
-                      imageId: asset.id,
-                      imageUrl: asset.url,
-                      accountId: p.accountId
-                    });
+              result = await appApi.deleteGooglePlayScreenshot({
+                packageName: p.storeApp?.packageName || p.appId,
+                accountId: p.accountId,
+                items: pendingDeletes.map((asset) => ({
+                  language: asset.locale,
+                  imageType: asset.label || "",
+                  imageId: asset.id as string,
+                  imageUrl: asset.url
+                }))
+              });
             } catch (err) {
               result = { ok: false, reason: err instanceof Error ? err.message : String(err) };
             }
             if (result?.ok) {
-              if (p.store === "google" && result.changesNotSentForReview) gpNotSentForReview = true;
-              deletedOk += 1;
-              deletedIds[p.store].add(asset.id);
+              if (result.changesNotSentForReview) gpNotSentForReview = true;
+              deletedOk += pendingDeletes.length;
+              for (const asset of pendingDeletes) {
+                if (asset.id) deletedIds.google.add(asset.id);
+              }
               setPendingRemoteDeletes((current) => ({
                 ...current,
-                [p.store]: current[p.store].filter((item) => item.id !== asset.id)
+                google: current.google.filter((item) => !item.id || !deletedIds.google.has(item.id))
               }));
               setMetadata((current) => {
-                const meta = current[p.store];
+                const meta = current.google;
                 if (!meta.remoteAssets) return current;
                 return {
                   ...current,
-                  [p.store]: {
+                  google: {
+                    ...meta,
+                    remoteAssets: {
+                      ...meta.remoteAssets,
+                      screenshots: (meta.remoteAssets.screenshots || []).filter(
+                        (item) => !(item.id && deletedIds.google.has(item.id))
+                      )
+                    }
+                  }
+                };
+              });
+            } else {
+              deleteFailures.push(`[${storeName(p.store)}] ${result?.reason || t("status.operationFailed")}`);
+            }
+            continue;
+          }
+
+          for (const asset of pendingDeletes) {
+            if (!asset.id) continue;
+            let result: { ok: boolean; reason?: string } | undefined;
+            try {
+              result = await appApi.deleteAppStoreScreenshot({ screenshotId: asset.id, accountId: p.accountId });
+            } catch (err) {
+              result = { ok: false, reason: err instanceof Error ? err.message : String(err) };
+            }
+            if (result?.ok) {
+              deletedOk += 1;
+              deletedIds.apple.add(asset.id);
+              setPendingRemoteDeletes((current) => ({
+                ...current,
+                apple: current.apple.filter((item) => item.id !== asset.id)
+              }));
+              setMetadata((current) => {
+                const meta = current.apple;
+                if (!meta.remoteAssets) return current;
+                return {
+                  ...current,
+                  apple: {
                     ...meta,
                     remoteAssets: {
                       ...meta.remoteAssets,
@@ -348,13 +397,28 @@ export function useScreenshotsSync({
         const succeeded = new Map<string, Set<StoreKind>>();
         const explain = (
           reason: string | undefined,
-          flags: { missingFile?: boolean; changedFile?: boolean; overLimit?: boolean } | undefined,
+          flags:
+            | {
+                missingFile?: boolean;
+                changedFile?: boolean;
+                overLimit?: boolean;
+                tooLarge?: boolean;
+                actualMb?: number;
+                maxMb?: number;
+              }
+            | undefined,
           locale: string,
           limit: number
         ) => {
           if (flags?.missingFile) return t("shot.fileMissing");
           if (flags?.changedFile) return t("shot.fileChanged");
           if (flags?.overLimit) return t("shot.overLimit", { max: limit });
+          if (flags?.tooLarge) {
+            return t("shot.overFileSizeLimit", {
+              actual: flags.actualMb ?? "?",
+              max: flags.maxMb ?? 15
+            });
+          }
           if (/no version localization|no store listing/i.test(reason || "")) {
             return t("shot.needLocaleSynced", { locale });
           }
@@ -391,6 +455,9 @@ export function useScreenshotsSync({
                 missingFile?: boolean;
                 changedFile?: boolean;
                 overLimit?: boolean;
+                tooLarge?: boolean;
+                actualMb?: number;
+                maxMb?: number;
               }[];
             };
             try {
@@ -497,9 +564,39 @@ export function useScreenshotsSync({
 
         const refreshStores = new Set<StoreKind>(deletedOk > 0 || ordersOk > 0 ? activeStores : []);
         storesWithUploads.forEach((store) => refreshStores.add(store));
-        for (const store of refreshStores) {
-          void refreshRemoteAssetsForStore(store, { force: true, silent: true, assetsOnly: true, afterWrite: true });
+        if (refreshStores.size > 0) {
+          // 在解除同步遮罩前等待远端素材重拉完成，确保 Google deleteall 重排产生的新 image.id 与新上传截图在线上立即可操作
+          await Promise.all(
+            Array.from(refreshStores).map((store) =>
+              refreshRemoteAssetsForStore(store, { force: true, silent: true, assetsOnly: true, afterWrite: true })
+            )
+          );
         }
+
+        // 垃圾回收已在所有绑定目标端上传完成且已被最新 remoteAssets 吸收的本地队列条目，避免 Base64 缩略图在磁盘无限堆积
+        const allBoundStores = (["apple", "google"] as StoreKind[]).filter((store) =>
+          Boolean(bindingEnd(activeBinding, store))
+        );
+        setLocalShots((current) => {
+          const list = current[ucStore];
+          if (!list.length) return current;
+          const pruned = list.filter((shot) => {
+            if (shot.status !== "uploaded") return true;
+            const relevantStores = allBoundStores.filter((store) => Boolean(shot.targets[store]));
+            if (relevantStores.length === 0) return false;
+            const absorbedAll = relevantStores.every((store) => {
+              if (!shot.uploadedStores?.includes(store)) return false;
+              const uploadedIso = shot.uploadedAtByStore?.[store];
+              const fetchedIso = metadataRef.current[store].remoteAssets?.fetchedAt;
+              if (!uploadedIso || !fetchedIso) return false;
+              return Date.parse(fetchedIso) >= Date.parse(uploadedIso);
+            });
+            return !absorbedAll;
+          });
+          return pruned.length === list.length ? current : { ...current, [ucStore]: pruned };
+        });
+
+        syncAllOk = failedCount === 0;
       } catch (err) {
         const reason = err instanceof Error ? err.message : t("status.operationFailed");
         setLocalShots((current) => ({
@@ -514,6 +611,7 @@ export function useScreenshotsSync({
         setShotsSyncing(false);
       }
     });
+    return syncAllOk;
   };
 
   const addShotFiles = async (queueStore: StoreKind, locale: string, paths?: string[]) => {
@@ -539,6 +637,34 @@ export function useScreenshotsSync({
       for (const shot of localShotsRef.current[queueStore]) {
         if (normLoc(shot.locale) === targetLocaleNorm) existingByPath.set(shot.filePath, shot);
       }
+
+      // 预先统计当前语言在各端各槽位已占用的有效张数（线上未标删 + 本地尚未传到该端的队列项），在添加阶段即时拦截超限
+      const deletedIdSet: Record<StoreKind, Set<string>> = {
+        apple: new Set(pendingRemoteDeletes.apple.map((item) => item.id || "").filter(Boolean)),
+        google: new Set(pendingRemoteDeletes.google.map((item) => item.id || "").filter(Boolean))
+      };
+      const slotUsage: Record<StoreKind, Map<string, number>> = {
+        apple: new Map(),
+        google: new Map()
+      };
+      for (const store of boundStores) {
+        for (const asset of metadataRef.current[store].remoteAssets?.screenshots || []) {
+          if (normLoc(asset.locale) !== targetLocaleNorm) continue;
+          if (asset.id && deletedIdSet[store].has(asset.id)) continue;
+          const slotKey =
+            store === "apple" ? (asset.label || "").trim() : googleSlotOf(asset.label || asset.fileName);
+          if (!slotKey) continue;
+          slotUsage[store].set(slotKey, (slotUsage[store].get(slotKey) || 0) + 1);
+        }
+        for (const queued of localShotsRef.current[queueStore]) {
+          if (normLoc(queued.locale) !== targetLocaleNorm) continue;
+          if (queued.uploadedStores?.includes(store)) continue;
+          const slotKey = queued.targets[store];
+          if (!slotKey) continue;
+          slotUsage[store].set(slotKey, (slotUsage[store].get(slotKey) || 0) + 1);
+        }
+      }
+
       const added: LocalShot[] = [];
       const rejected: string[] = [];
       const replaced = new Set<string>();
@@ -567,10 +693,10 @@ export function useScreenshotsSync({
           previewDataUrl: info.previewDataUrl,
           deviceClass,
           locale,
-          targets,
+          targets: { ...targets },
           status: "queued"
         };
-        const sizeStores = boundStores.filter((store) => targets[store]);
+        const sizeStores = boundStores.filter((store) => shot.targets[store]);
         if (sizeStores.length === 0) {
           rejected.push(`${info.fileName}：${t("shot.fileReject.size", { size: `${info.width}×${info.height}` })}`);
           continue;
@@ -585,7 +711,8 @@ export function useScreenshotsSync({
           );
           continue;
         }
-        if (!localeMatchingStores.some((store) => Boolean(ucShotContext[store]?.writable))) {
+        const writableMatchingStores = localeMatchingStores.filter((store) => Boolean(ucShotContext[store]?.writable));
+        if (writableMatchingStores.length === 0) {
           rejected.push(
             `${info.fileName}：${t("shot.fileReject.locked", {
               stores: localeMatchingStores.map((store) => storeLabels[store]).join(" / ")
@@ -600,6 +727,53 @@ export function useScreenshotsSync({
           refreshed.set(existing.id, { ...shot, id: existing.id });
           continue;
         }
+
+        // Google 预览大图（1024×500，单语种仅 1 张）：新拖入的预览大图直接替换当前语言待上传的旧预览大图，不重复堆叠
+        if (deviceClass === "feature") {
+          for (const prevQueued of localShotsRef.current[queueStore]) {
+            if (
+              prevQueued.deviceClass === "feature" &&
+              normLoc(prevQueued.locale) === targetLocaleNorm &&
+              !prevQueued.uploadedStores?.includes("google")
+            ) {
+              replaced.add(prevQueued.id);
+            }
+          }
+          const prevAddedFeatureIdx = added.findIndex(
+            (item) => item.deviceClass === "feature" && normLoc(item.locale) === targetLocaleNorm
+          );
+          if (prevAddedFeatureIdx >= 0) {
+            added.splice(prevAddedFeatureIdx, 1);
+          }
+        } else {
+          // 常规截图槽位（App Store 每槽 10 张，Google Play 每槽 8 张）：仅向未满的可写端分配目标，若全部已满则即时拦截提示
+          let anyRoom = false;
+          for (const store of writableMatchingStores) {
+            const slotKey = shot.targets[store];
+            if (!slotKey) continue;
+            const limit = store === "apple" ? APPLE_SHOT_LIMIT : GOOGLE_SHOT_LIMIT;
+            const used = slotUsage[store].get(slotKey) || 0;
+            if (used < limit) {
+              anyRoom = true;
+            } else {
+              delete shot.targets[store];
+            }
+          }
+          if (!anyRoom) {
+            const maxLimit = Math.max(
+              ...writableMatchingStores.map((store) => (store === "apple" ? APPLE_SHOT_LIMIT : GOOGLE_SHOT_LIMIT))
+            );
+            rejected.push(`${info.fileName}：${t("shot.fileReject.slotFull", { max: maxLimit })}`);
+            continue;
+          }
+          for (const store of writableMatchingStores) {
+            const slotKey = shot.targets[store];
+            if (slotKey) {
+              slotUsage[store].set(slotKey, (slotUsage[store].get(slotKey) || 0) + 1);
+            }
+          }
+        }
+
         if (existing) replaced.add(existing.id);
         added.push(shot);
       }
@@ -644,3 +818,5 @@ export function useScreenshotsSync({
     stageRemoteOrder
   };
 }
+
+export type ScreenshotsSyncActions = ReturnType<typeof useScreenshotsSync>;

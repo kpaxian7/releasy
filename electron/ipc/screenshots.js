@@ -55,10 +55,15 @@ async function uploadShotFiles(images, upload, { maxBytes } = /** @type {any} */
         reason: `file changed since it was added (was ${image.width}x${image.height}, now ${file.width}x${file.height})`
       });
     } else if (file.ok && maxBytes && file.bytes.length > maxBytes) {
+      const actualMb = Number((file.bytes.length / 1024 / 1024).toFixed(1));
+      const maxMb = Math.floor(maxBytes / 1024 / 1024);
       failures.push({
         shotId: image?.shotId,
         ok: false,
-        reason: `file is ${(file.bytes.length / 1024 / 1024).toFixed(1)} MB, over the store's ${Math.floor(maxBytes / 1024 / 1024)} MB upload limit`
+        tooLarge: true,
+        actualMb,
+        maxMb,
+        reason: `file is ${actualMb.toFixed(1)} MB, over the store's ${maxMb} MB upload limit`
       });
     } else if (file.ok) {
       prepared.push({ ...image, filePath: safePath, bytes: file.bytes, fileName: file.fileName, mimeType: file.mimeType });
@@ -180,7 +185,8 @@ export function registerScreenshotsIpc() {
       return mockDeleteGoogleScreenshot({
         packageName: payload.packageName || payload.selectedAppId,
         imageId: payload.imageId,
-        imageUrl: payload.imageUrl
+        imageUrl: payload.imageUrl,
+        items: payload.items
       });
     }
     const accountId = await resolveAccountId("google", payload);
@@ -190,6 +196,7 @@ export function registerScreenshotsIpc() {
       imageType: payload.imageType,
       imageId: payload.imageId,
       imageUrl: payload.imageUrl,
+      items: payload.items,
       accountId
     });
   });

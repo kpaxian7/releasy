@@ -8,6 +8,7 @@ import { pollAppleBuild } from "../electron/adapters/apple/builds.js";
 import { readAppleApiCredentials } from "../electron/adapters/apple/client.js";
 import { pushAppleMetadata } from "../electron/adapters/apple/metadata.js";
 import { submitAppleForReview } from "../electron/adapters/apple/review.js";
+import { deleteAppleScreenshot } from "../electron/adapters/apple/screenshots.js";
 import { writeJson } from "../electron/services/storage.js";
 import { saveSecret, setSafeStorageForTests } from "../electron/services/vault.js";
 import { unicodeLength } from "../shared/limits.js";
@@ -352,5 +353,26 @@ test("submitAppleForReview refuses to silently submit an open reviewSubmission c
       calls.some((c) => c.method === "PATCH" && c.pathname.startsWith("/v1/reviewSubmissions/")),
       false
     );
+  });
+});
+
+test("deleteAppleScreenshot treats HTTP 404 as idempotent success and propagates real errors", async () => {
+  await withTempAppleVault(async () => {
+    let statusToReturn = 404;
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          errors: [{ status: String(statusToReturn), code: statusToReturn === 404 ? "NOT_FOUND" : "FORBIDDEN" }]
+        }),
+        { status: statusToReturn, headers: { "content-type": "application/json" } }
+      );
+
+    const alreadyGone = await deleteAppleScreenshot({ screenshotId: "shot_already_deleted" });
+    assert.equal(alreadyGone.ok, true);
+    assert.equal(alreadyGone.alreadyDeleted, true);
+
+    statusToReturn = 403;
+    const forbidden = await deleteAppleScreenshot({ screenshotId: "shot_forbidden" });
+    assert.equal(forbidden.ok, false);
   });
 });

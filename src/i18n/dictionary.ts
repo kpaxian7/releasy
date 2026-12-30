@@ -530,6 +530,10 @@ export const dictionary = {
     "zh-CN": "已有截图 · 置顶大图请在 Play Console 核对",
     "en": "Screenshots present · check feature graphic in Play Console"
   },
+  "uc.checkShotsWillSync": {
+    "zh-CN": "已就绪（{count} 项截图改动待同步，提审时自动推送）",
+    "en": "Ready ({count} screenshot change(s) pending, auto-synced on submit)"
+  },
   "uc.wnFirstVersionHint": {
     "zh-CN": "App Store 规定首次上架的应用（第 1 个版本）不提供「更新说明」字段，无需填写；从第 2 个版本起自动开放编辑。",
     "en": "App Store does not support “What's New” on an app's initial version; this field unlocks starting from your second release."
@@ -691,6 +695,10 @@ export const dictionary = {
   "s3.dropLangDone": {
     "zh-CN": "已标记删除 · 同步云端后此语言回退{primary}截图",
     "en": "Marked for deletion · falls back to {primary} after cloud sync"
+  },
+  "s3.dropLangUndo": {
+    "zh-CN": "全部撤销",
+    "en": "Undo all"
   },
   "s3.fallbackEdit": { "zh-CN": "切换到主语言后可删除、拖拽排序", "en": "Switch to primary to edit/reorder" },
   "s3.fallbackEditShort": { "zh-CN": "编辑", "en": "Edit" },
@@ -1081,9 +1089,17 @@ export const dictionary = {
     "zh-CN": "这一组已达到 {max} 张上限，请先删除线上的旧截图再同步",
     "en": "This set already has the maximum of {max}. Delete some online screenshots first, then sync."
   },
+  "shot.overFileSizeLimit": {
+    "zh-CN": "图片体积为 {actual} MB，超出该商店单张 {max} MB 的上传上限",
+    "en": "Image is {actual} MB, exceeding the store's {max} MB per-image upload limit"
+  },
   "shot.fileReject.extension": { "zh-CN": "只支持 PNG 和 JPEG", "en": "only PNG and JPEG are supported" },
   "shot.fileReject.missing": { "zh-CN": "找不到文件", "en": "file not found" },
   "shot.fileReject.tooLarge": { "zh-CN": "文件超过 30 MB", "en": "file is larger than 30 MB" },
+  "shot.fileReject.slotFull": {
+    "zh-CN": "该尺寸分组已满 {max} 张上限（请先删除旧图再添加）",
+    "en": "this size slot already has the maximum of {max} screenshots (delete existing ones first)"
+  },
   "shot.fileReject.invalid": { "zh-CN": "不是有效的 PNG 或 JPEG 图片", "en": "not a valid PNG or JPEG image" },
   "shot.fileReject.size": {
     "zh-CN": "已绑定的商店都不接受 {size} 这个尺寸",

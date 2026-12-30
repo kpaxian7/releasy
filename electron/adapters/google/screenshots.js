@@ -10,48 +10,91 @@ import {
 } from "./client.js";
 import { isGoogleAbortError } from "./bundles.js";
 
-/** 删除线上一张商店图（按 image id 或 url，同一 edit 内匹配后删除并 commit 生效）。 */
+/**
+ * 删除线上商店图（支持单张或 items 批量传入：同一 edit 内按语言×图片类型合并 list 后逐张删除并单次 commit 生效；
+ * 若某张线上已不存在则按删除幂等成功处理，若全部目标均已不存在则直接 discardEdit 不发空 commit）。
+ */
 export async function deleteGoogleScreenshot({
   packageName,
   language,
   imageType,
   imageId,
   imageUrl,
+  items,
   accountId,
   publisherOverride
 } = /** @type {any} */ ({})) {
-  const id = String(imageId || "").trim();
-  const url = String(imageUrl || "").trim();
   const resolvedPackageName = String(packageName || "").trim();
   if (!resolvedPackageName) return { ok: false, reason: "missing packageName / selected app" };
-  if (!id && !url) return { ok: false, reason: "missing imageId/imageUrl" };
-  if (!imageType) return { ok: false, reason: "missing imageType" };
-  const playLanguage = toPlayLanguage(language || "en");
+
+  const rawItems =
+    Array.isArray(items) && items.length > 0
+      ? items
+      : [{ language, imageType, imageId, imageUrl }];
+  const normalized = rawItems
+    .map((entry) => ({
+      playLanguage: toPlayLanguage(entry?.language || language || "en"),
+      imageType: String(entry?.imageType || imageType || "").trim(),
+      id: String(entry?.imageId || "").trim(),
+      url: String(entry?.imageUrl || "").trim()
+    }))
+    .filter((entry) => entry.imageType && (entry.id || entry.url));
+
+  if (normalized.length === 0) {
+    return { ok: false, reason: !imageType && !Array.isArray(items) ? "missing imageType" : "missing imageId/imageUrl" };
+  }
 
   try {
     return await withGoogleEdit(
       { packageName: resolvedPackageName, accountId, publisherOverride },
-      async ({ publisher, editId, commit }) => {
-        const listRes = await publisher.edits.images.list({
-          packageName: resolvedPackageName,
-          editId,
-          language: playLanguage,
-          imageType
-        });
-        const images = listRes?.data?.images || [];
-        const target =
-          images.find((image) => id && String(image?.id || "") === id) ||
-          images.find((image) => url && String(image?.url || "") === url);
-        if (!target?.id) {
-          throw new Error("image not found online (refresh and retry)");
+      async ({ publisher, editId, commit, discardEdit }) => {
+        /** @type {Map<string, typeof normalized>} */
+        const byGroup = new Map();
+        for (const item of normalized) {
+          const groupKey = `${item.playLanguage}|${item.imageType}`;
+          const list = byGroup.get(groupKey);
+          if (list) list.push(item);
+          else byGroup.set(groupKey, [item]);
         }
-        await publisher.edits.images.delete({
-          packageName: resolvedPackageName,
-          editId,
-          language: playLanguage,
-          imageType,
-          imageId: String(target.id)
-        });
+
+        let serverDeletedCount = 0;
+        for (const groupItems of byGroup.values()) {
+          const { playLanguage, imageType: groupType } = groupItems[0];
+          const listRes = await publisher.edits.images.list({
+            packageName: resolvedPackageName,
+            editId,
+            language: playLanguage,
+            imageType: groupType
+          });
+          const images = listRes?.data?.images || [];
+          const deletedInGroup = new Set();
+
+          for (const req of groupItems) {
+            const target =
+              images.find((image) => req.id && String(image?.id || "") === req.id) ||
+              images.find((image) => req.url && String(image?.url || "") === req.url);
+            if (!target?.id) {
+              // 线上已不存在该图片（可能已在 Play Console 后台或上次同步中删除），按幂等成功跳过
+              continue;
+            }
+            const targetId = String(target.id);
+            if (deletedInGroup.has(targetId)) continue;
+            deletedInGroup.add(targetId);
+            await publisher.edits.images.delete({
+              packageName: resolvedPackageName,
+              editId,
+              language: playLanguage,
+              imageType: groupType,
+              imageId: targetId
+            });
+            serverDeletedCount += 1;
+          }
+        }
+
+        if (serverDeletedCount === 0) {
+          await discardEdit();
+          return { ok: true, alreadyDeleted: true };
+        }
         const commitRes = await commit();
         return {
           ok: true,

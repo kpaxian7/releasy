@@ -93,6 +93,15 @@ function googleBuildLabel(deploy: DeployState): string {
   return bundle?.name ? `${bundle.name} (${vc})` : String(vc);
 }
 
+export interface PendingShotStats {
+  /** 待上传的新截图数（排除 Google 预览大图，用于校验有效截图数是否 > 0） */
+  pendingUploadsNonFeature: number;
+  /** 待删除的线上截图数（排除 Google 预览大图） */
+  pendingDeletesNonFeature: number;
+  /** 该端全部待同步截图操作总数（含预览大图上传/删除及顺序调整草稿） */
+  totalPendingOps: number;
+}
+
 export function buildChecklist(args: {
   pair: MetadataPair;
   ui: ConsoleUiState;
@@ -104,8 +113,10 @@ export function buildChecklist(args: {
   googleState?: string;
   /** AS 应用的首个版本:没有「更新说明」,02 行不检查 AS 列。 */
   appleFirstVersion?: boolean;
+  /** 步骤 03 按端未同步的截图上传/删除/排序统计 */
+  shotStats?: Partial<Record<StoreKind, PendingShotStats>>;
 }): ChecklistResult {
-  const { pair, ui, deploy, googleFirstSubmission, appleState, googleState, appleFirstVersion } = args;
+  const { pair, ui, deploy, googleFirstSubmission, appleState, googleState, appleFirstVersion, shotStats } = args;
   const rows: CheckRow[] = [];
   const wn = specOf("whatsnew");
   const storeLocaleCount = (meta?: MetadataState): number =>
@@ -201,12 +212,28 @@ export function buildChecklist(args: {
       : undefined
   });
 
-  // 03 截图素材：GP 排除 featureGraphic，仅传了置顶大图而无截图不再误判通过
+  // 03 截图素材：综合线上已有截图与步骤 03 本地待上传/待删除草稿判断最终有效截图数，并显式提示未同步改动
   const shotsCell = (store: StoreKind, meta?: MetadataState): CheckCell | undefined => {
     if (!meta) return undefined;
-    const missing = validateScreenshots(meta, store).length > 0;
-    if (missing) {
+    const onlineNonFeature = (meta.remoteAssets?.screenshots || []).filter((item) =>
+      store === "google" ? String(item?.label || "").toLowerCase() !== "featuregraphic" : true
+    ).length;
+    const stats = shotStats?.[store];
+    const effectiveCount = stats
+      ? Math.max(0, onlineNonFeature - stats.pendingDeletesNonFeature) + stats.pendingUploadsNonFeature
+      : validateScreenshots(meta, store).length > 0
+        ? 0
+        : 1;
+    if (effectiveCount <= 0) {
       return { ok: false, textKey: "uc.checkShotsMissing", action: { step: 3, labelKey: "uc.actionGotoShots" } };
+    }
+    if (stats && stats.totalPendingOps > 0) {
+      return {
+        ok: true,
+        textKey: "uc.checkShotsWillSync",
+        textVars: { count: stats.totalPendingOps },
+        action: { step: 3, labelKey: "uc.actionGotoShots" }
+      };
     }
     return store === "google"
       ? { ok: true, textKey: "uc.checkShotsOkGp" }

@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { defaultMetadata, defaultReviewDetail, storeLabels } from "../constants";
 import { useT } from "../i18n";
-import type { AppReviewDetailDraft, MetadataState, StoreKind, StoreVersion } from "../types";
+import type { AppReviewDetailDraft, MetadataState, RemoteAsset, StoreKind, StoreVersion } from "../types";
 import { updateTempSnapshot } from "../utils/validation";
 import { applyMetadataDraft, draftKey, mergeGoogleBundleList } from "./helpers";
 import type { ReleaseStoreState, SyncBaseline } from "./useReleaseStoreState";
@@ -67,6 +67,55 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
   } = release;
   const { withLoading, showUcToast, setStatusText } = status;
 
+  /**
+   * 远端截图列表刷新后对账清理本地内存中的「待删除」与「待排序」草稿：
+   * - 若待删除截图已在线上消失（如已在网页后台或前次同步中删除），自动移出待删除列表，杜绝 404 死锁；
+   * - 若待排序草稿中的截图已被外部删除，剔除失效项并在不足 2 张或已与最新自然序一致时自动清除草稿。
+   */
+  const reconcileRemoteShotDrafts = useCallback(
+    (store: StoreKind, freshScreenshots: RemoteAsset[] | undefined) => {
+      if (!Array.isArray(freshScreenshots)) return;
+      const liveById = new Map<string, RemoteAsset>();
+      const liveUrls = new Set<string>();
+      for (const shot of freshScreenshots) {
+        if (shot.id) liveById.set(shot.id, shot);
+        if (shot.url) liveUrls.add(shot.url);
+      }
+
+      setPendingRemoteDeletes((current) => {
+        const prev = current[store];
+        if (prev.length === 0) return current;
+        const filtered = prev.filter((item) =>
+          item.id ? liveById.has(item.id) : Boolean(item.url && liveUrls.has(item.url))
+        );
+        return filtered.length === prev.length ? current : { ...current, [store]: filtered };
+      });
+
+      setPendingRemoteOrders((current) => {
+        const prevOrders = current[store];
+        const entries = Object.entries(prevOrders);
+        if (entries.length === 0) return current;
+        let changed = false;
+        const nextOrders: Record<string, RemoteAsset[]> = {};
+        for (const [orderKey, staged] of entries) {
+          const updated = staged
+            .filter((item) => Boolean(item.id && liveById.has(item.id)))
+            .map((item) => liveById.get(item.id as string) || item);
+          if (updated.length < 2) {
+            changed = true;
+            continue;
+          }
+          if (updated.length !== staged.length || updated.some((item, idx) => item.url !== staged[idx]?.url)) {
+            changed = true;
+          }
+          nextOrders[orderKey] = updated;
+        }
+        return changed ? { ...current, [store]: nextOrders } : current;
+      });
+    },
+    [setPendingRemoteDeletes, setPendingRemoteOrders]
+  );
+
   const fetchMetadataForStore = useCallback(
     async (
       store: StoreKind,
@@ -129,6 +178,7 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
         if (options.assetsOnly) {
           const assets = result.data.remoteAssets;
           if (assets) {
+            reconcileRemoteShotDrafts(store, assets.screenshots);
             setMetadata((current) => ({
               ...current,
               [store]: {
@@ -214,6 +264,9 @@ export function useRemoteMetadata({ accounts, release, status }: UseRemoteMetada
             privacyUrl: locale.privacyUrl ?? prev.privacyUrl ?? "",
             privacyChoicesUrl: locale.privacyChoicesUrl ?? prev.privacyChoicesUrl ?? ""
           };
+        }
+        if (remote.remoteAssets?.screenshots) {
+          reconcileRemoteShotDrafts(store, remote.remoteAssets.screenshots);
         }
         const newMetadata: MetadataState = {
           ...currentStore,

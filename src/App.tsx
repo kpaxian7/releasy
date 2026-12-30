@@ -54,7 +54,7 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
   const status = useStatusBridge({ uiLanguage, errorContextRef });
   const storeAccounts = useStoreAccounts();
   const shotsDraft = useShotsDraftStore({ selectedApps: storeAccounts.selectedApps });
-  const release = useReleaseStoreState({ accounts: storeAccounts });
+  const release = useReleaseStoreState({ accounts: storeAccounts, localShots: shotsDraft.localShots });
   const remote = useRemoteMetadata({ accounts: storeAccounts, release, status });
   const metadataSync = useMetadataSync({ accounts: storeAccounts, release, status });
   const bindingActions = useAppBindings({
@@ -97,6 +97,7 @@ function AppInner({ uiLanguage, onLanguageChange, theme, onThemeChange }: AppShe
     release,
     remote,
     metadataSync,
+    screenshots,
     artifactBuilds,
     versionLifecycle,
     status

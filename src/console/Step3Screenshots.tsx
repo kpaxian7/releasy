@@ -878,7 +878,20 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
               >
                 {confirmDropLang ? t("s3.dropLangConfirm") : t("s3.dropLangBtn")}
               </button>
-            ) : null}
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  for (const asset of exactRemote) {
+                    const marked =
+                      Boolean(asset.id) && props.pendingRemoteDeletes[store].some((item) => item.id === asset.id);
+                    if (marked && asset.id) props.onToggleRemoteDelete(store, asset);
+                  }
+                }}
+              >
+                {t("s3.dropLangUndo")}
+              </button>
+            )}
           </div>
         ) : null}
 

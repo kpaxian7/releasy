@@ -85,6 +85,10 @@ export async function deleteAppleScreenshot({ screenshotId, accountId } = /** @t
     await ascDelete(`${ASC_BASE_URL}/v1/appScreenshots/${id}`, token);
     return { ok: true };
   } catch (err) {
+    // 若截图已在网页后台或前一次重试中被删除（404），按删除幂等成功处理，避免待删除队列死锁
+    if (Number(err?.httpStatus) === 404 || /\b404\b|NOT_FOUND/i.test(String(err?.message || ""))) {
+      return { ok: true, alreadyDeleted: true };
+    }
     return { ok: false, reason: appleError("App Store screenshot delete failed", err) };
   }
 }

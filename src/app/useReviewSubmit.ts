@@ -6,6 +6,7 @@ import type { ArtifactBuildsActions } from "./useArtifactBuilds";
 import type { MetadataSyncActions } from "./useMetadataSync";
 import type { ReleaseStoreState } from "./useReleaseStoreState";
 import type { RemoteMetadataActions } from "./useRemoteMetadata";
+import type { ScreenshotsSyncActions } from "./useScreenshotsSync";
 import type { StatusBridge } from "./useStatusBridge";
 import type { StoreAccountsState } from "./useStoreAccounts";
 import type { VersionLifecycleActions } from "./useVersionLifecycle";
@@ -17,6 +18,7 @@ interface UseReviewSubmitDeps {
   release: ReleaseStoreState;
   remote: RemoteMetadataActions;
   metadataSync: MetadataSyncActions;
+  screenshots: ScreenshotsSyncActions;
   artifactBuilds: ArtifactBuildsActions;
   versionLifecycle: VersionLifecycleActions;
   status: StatusBridge;
@@ -33,6 +35,7 @@ export function useReviewSubmit({
   release,
   remote,
   metadataSync,
+  screenshots,
   artifactBuilds,
   versionLifecycle,
   status
@@ -40,6 +43,7 @@ export function useReviewSubmit({
   const t = useT();
   const { apps, selectedApps, selectedAppsRef } = accounts;
   const {
+    activeBinding,
     accountOf,
     resolveGooglePackageName,
     metadata,
@@ -282,23 +286,32 @@ export function useReviewSubmit({
     return succeeded;
   };
 
+  const syncStoreScreenshotsBeforeSubmit = async (store: StoreKind): Promise<boolean> => {
+    const queueStore: StoreKind = activeBinding?.apple ? "apple" : "google";
+    return screenshots.ucShotsSyncCloud(queueStore, { onlyStore: store });
+  };
+
   const handleSubmitApple = () =>
     void runSubmitFlow(async () => {
       if (!(await pushMetadataRemote("apple", undefined, { requireComplete: true }))) return;
+      if (!(await syncStoreScreenshotsBeforeSubmit("apple"))) return;
       await submitVersionForReview("apple");
     });
 
   const handleSubmitGoogle = () =>
     void runSubmitFlow(async () => {
       if (!(await pushMetadataRemote("google", undefined, { requireComplete: true }))) return;
+      if (!(await syncStoreScreenshotsBeforeSubmit("google"))) return;
       await submitVersionForReview("google");
     });
 
   const handleSubmitBoth = () =>
     void runSubmitFlow(async () => {
       if (!(await pushMetadataRemote("apple", undefined, { requireComplete: true }))) return;
+      if (!(await syncStoreScreenshotsBeforeSubmit("apple"))) return;
       if (!(await submitVersionForReview("apple"))) return;
       if (!(await pushMetadataRemote("google", undefined, { requireComplete: true }))) return;
+      if (!(await syncStoreScreenshotsBeforeSubmit("google"))) return;
       await submitVersionForReview("google");
     });
 

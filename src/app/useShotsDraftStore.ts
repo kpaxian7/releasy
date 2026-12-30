@@ -155,20 +155,30 @@ export function useShotsDraftStore({ selectedApps }: UseShotsDraftStoreDeps) {
   }, []);
 
   /**
-   * 补绑迁移：Google 单端绑定补绑 Apple 后，工作台队列主端由 google 切为 apple，
-   * 把原 google 队列迁入 apple 队列并清空 google 队列，避免已有待传截图孤立消失。
+   * 补绑或单端降级时的截图队列迁移：
+   * - Google 单端补绑 Apple 时，工作台主队列由 google 切为 apple，全量迁入；
+   * - 双端绑定移除 Apple 降级为 Google 单端时（pendingOnlyForStore="google"），仅把尚未传到 Google 且以 Google 为目标的待传截图迁回 google 队列。
    */
   const migrateShotsQueue = useCallback(
-    async (fromStore: StoreKind, fromAppId: string, toStore: StoreKind, toAppId: string) => {
+    async (
+      fromStore: StoreKind,
+      fromAppId: string,
+      toStore: StoreKind,
+      toAppId: string,
+      options?: { pendingOnlyForStore?: StoreKind }
+    ) => {
       if (!appApi?.getMetadataDraft || !appApi?.saveMetadataDraft || !fromAppId || !toAppId) return;
       flushPendingShots(fromStore);
       const fromKey = `shots:${fromStore}:${fromAppId}`;
       const toKey = `shots:${toStore}:${toAppId}`;
+      const filterStore = options?.pendingOnlyForStore;
       await chainShotsDraftOp(async () => {
         const fromDraft = await appApi.getMetadataDraft({ key: fromKey }).catch(() => null);
-        const fromItems = (Array.isArray(fromDraft?.data) ? (fromDraft.data as LocalShot[]) : []).filter(
-          (shot) => shot && typeof shot.filePath === "string" && shot.filePath && shot.targets
-        );
+        const fromItems = (Array.isArray(fromDraft?.data) ? (fromDraft.data as LocalShot[]) : []).filter((shot) => {
+          if (!shot || typeof shot.filePath !== "string" || !shot.filePath || !shot.targets) return false;
+          if (!filterStore) return true;
+          return Boolean(shot.targets[filterStore]) && !shot.uploadedStores?.includes(filterStore);
+        });
         if (fromItems.length === 0) return;
         const toDraft = await appApi.getMetadataDraft({ key: toKey }).catch(() => null);
         const toItems = (Array.isArray(toDraft?.data) ? (toDraft.data as LocalShot[]) : []).filter(

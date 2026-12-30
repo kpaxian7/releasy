@@ -37,6 +37,10 @@ type UploadShotResult = {
   changedFile?: boolean;
   /** 这个截图位在线上已满(适配器按内容去重之后数的) */
   overLimit?: boolean;
+  /** 单张文件体积超出目标商店上限（例如 Google Play 15 MB） */
+  tooLarge?: boolean;
+  actualMb?: number;
+  maxMb?: number;
 };
 /** shots:inspect 的单张结果 */
 type ShotFileInfo =
@@ -481,7 +485,7 @@ declare global {
       deleteAppStoreScreenshot: (payload: {
         screenshotId: string;
         accountId?: string;
-      }) => Promise<{ ok: boolean; reason?: string }>;
+      }) => Promise<{ ok: boolean; alreadyDeleted?: boolean; reason?: string }>;
       reorderAppStoreScreenshots: (payload: {
         screenshotSetId: string;
         orderedIds: string[];
@@ -491,11 +495,17 @@ declare global {
         selectedAppId?: string;
         packageName?: string;
         language?: string;
-        imageType: string;
-        imageId: string;
+        imageType?: string;
+        imageId?: string;
         imageUrl?: string;
+        items?: {
+          language?: string;
+          imageType: string;
+          imageId: string;
+          imageUrl?: string;
+        }[];
         accountId?: string;
-      }) => Promise<{ ok: boolean; changesNotSentForReview?: boolean; reason?: string }>;
+      }) => Promise<{ ok: boolean; alreadyDeleted?: boolean; changesNotSentForReview?: boolean; reason?: string }>;
       reorderGooglePlayScreenshots: (payload: {
         selectedAppId?: string;
         packageName?: string;

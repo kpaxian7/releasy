@@ -804,6 +804,17 @@ app.whenReady().then(async () => {
         singleUploadBtn.click();
         const singleQueued = await waitFor(() => document.querySelector(".s3-panel .s3-pending-pill"));
         if (!singleQueued) return { stage: "single-step3-shot-card-not-queued" };
+
+        // 未点同步直接去 Step 4 时，检查清单应显式提示截图有待同步项（提审自动推送）
+        await clickStepTab(/04/);
+        const step4PendingShotHint = await waitFor(() => {
+          const wbText = document.querySelector(".uc-workbench")?.textContent || "";
+          return wbText.includes("截图改动待同步") || wbText.includes("screenshot change(s) pending");
+        });
+        if (!step4PendingShotHint) return { stage: "single-step4-missing-pending-shot-checklist-hint" };
+
+        await clickStepTab(/03/);
+        await waitFor(() => document.querySelector(".s3-panel .s3-pending-pill"));
         document.querySelector(".uc-panel-footer .uc-primary-button").click();
         await waitUntilIdle();
 
