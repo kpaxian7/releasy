@@ -18,12 +18,9 @@
 - **macOS（Intel）**：`Releasy-<version>-mac-x64.dmg`
 - **Windows（x64）**：`Releasy-<version>-win-x64-setup.exe`
 
-> **首次打开说明（社区免签名构建）**
-> - **macOS**：将 `Releasy.app` 拖入 `/Applications`（应用程序）目录后，如遇系统提示「无法打开 / 无法验证开发者」，在终端执行一行命令放行即可：
->   ```bash
->   xattr -cr /Applications/Releasy.app
->   ```
-> - **Windows**：如遇 SmartScreen 弹窗提示「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。
+> **安装与首次打开说明**
+> - **macOS**：官方 Release 安装包已完成 **Apple Developer ID 签名与苹果官方公证（Notarized）**，将 `Releasy.app` 拖入 `/Applications`（应用程序）即可直接双击运行。（注：若自行从源码本地未签名打包，首次打开需执行 `xattr -cr /Applications/Releasy.app`。）
+> - **Windows**：当前 Windows 安装包暂未附加商业代码签名证书，首次运行如遇 SmartScreen 弹窗提示「Windows 已保护你的电脑」，点击 **「更多信息」→「仍要运行」** 即可。
 
 ---
 

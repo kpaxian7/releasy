@@ -18,12 +18,9 @@ Prebuilt desktop installers for macOS and Windows are available on **[GitHub Rel
 - **macOS (Intel)**: `Releasy-<version>-mac-x64.dmg`
 - **Windows (x64)**: `Releasy-<version>-win-x64-setup.exe`
 
-> **First-Launch Note (Unsigned Community Builds)**
-> - **macOS**: Drag `Releasy.app` into `/Applications`. If macOS Gatekeeper blocks opening the unsigned app, clear the quarantine attribute once in Terminal:
->   ```bash
->   xattr -cr /Applications/Releasy.app
->   ```
-> - **Windows**: If Windows SmartScreen displays *Windows protected your PC*, click **More info → Run anyway**.
+> **Installation & First-Launch Notes**
+> - **macOS**: Official release installers are signed with **Apple Developer ID** and **Notarized by Apple** — simply drag `Releasy.app` into `/Applications` and open it directly. *(Note: if you build an unsigned binary locally from source, run `xattr -cr /Applications/Releasy.app` once to clear quarantine.)*
+> - **Windows**: Windows installers are currently unsigned community builds. If Windows SmartScreen displays *Windows protected your PC*, click **More info → Run anyway**.
 
 ---
 

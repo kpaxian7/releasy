@@ -118,9 +118,6 @@ jobs:
             - **macOS (Intel)**: `Releasy-*-mac-x64.dmg`
             - **Windows (x64)**: `Releasy-*-win-x64-setup.exe`
 
-            > **First-Launch Note (Unsigned Community Builds) / 首次打开说明（社区免签名构建）**
-            > - **macOS**: Drag `Releasy.app` into `/Applications`. If Gatekeeper blocks opening an unsigned build, run:
-            >   ```bash
-            >   xattr -cr /Applications/Releasy.app
-            >   ```
-            > - **Windows**: If SmartScreen prompts *Windows protected your PC*, click **More info → Run anyway**（更多信息 → 仍要运行）.
+            > **Installation Notes / 安装说明**
+            > - **macOS**: Official `.dmg` / `.zip` builds are signed with **Apple Developer ID** and **Notarized by Apple** — drag `Releasy.app` into `/Applications` and launch directly. *(Only locally compiled unsigned builds require `xattr -cr /Applications/Releasy.app`.)*
+            > - **Windows**: Windows builds are currently unsigned community installers. If SmartScreen prompts *Windows protected your PC*, click **More info → Run anyway**（更多信息 → 仍要运行）.
