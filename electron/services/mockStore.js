@@ -272,6 +272,22 @@ function buildInitialMockState() {
                 state: "COMPLETE"
               },
               {
+                id: "as_shot_ff_zh_55_1",
+                setId: "as_set_ff_zh_phone55",
+                locale: "zh-CN",
+                label: "APP_IPHONE_55",
+                fileName: "focus-zh-iphone55-01.png",
+                url: makeMockShotUrl({
+                  width: 1242,
+                  height: 2208,
+                  bg1: "#0284c7",
+                  bg2: "#4338ca",
+                  title: "小屏沉浸番茄钟",
+                  subtitle: "iPhone 5.5″ · zh-CN #1"
+                }),
+                state: "COMPLETE"
+              },
+              {
                 id: "as_shot_ff_zh_ipad_1",
                 setId: "as_set_ff_zh_ipad",
                 locale: "zh-CN",
@@ -399,7 +415,40 @@ function buildInitialMockState() {
                 privacyChoicesUrl: ""
               }
             },
-            screenshots: []
+            screenshots: [
+              {
+                id: "as_shot_ps_zh_67_1",
+                setId: "as_set_ps_zh_67",
+                locale: "zh-CN",
+                label: "APP_IPHONE_67",
+                fileName: "pixelsnap-zh-69-01.png",
+                url: makeMockShotUrl({
+                  width: 1290,
+                  height: 2796,
+                  bg1: "#ea580c",
+                  bg2: "#db2777",
+                  title: "发丝级无损抠图",
+                  subtitle: "iPhone 6.9″ · zh-CN #1"
+                }),
+                state: "COMPLETE"
+              },
+              {
+                id: "as_shot_ps_zh_55_1",
+                setId: "as_set_ps_zh_55",
+                locale: "zh-CN",
+                label: "APP_IPHONE_55",
+                fileName: "pixelsnap-zh-55-01.png",
+                url: makeMockShotUrl({
+                  width: 1242,
+                  height: 2208,
+                  bg1: "#be123c",
+                  bg2: "#9333ea",
+                  title: "胶片预设一键调色",
+                  subtitle: "iPhone 5.5″ · zh-CN #1"
+                }),
+                state: "COMPLETE"
+              }
+            ]
           }
         ]
       },

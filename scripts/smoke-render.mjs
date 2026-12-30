@@ -634,6 +634,29 @@ app.whenReady().then(async () => {
         });
         if (!noLocaleBar) return { stage: "pixel-step3-missing-no-locale-guard-on-apple" };
 
+        // 验证 Step 3 语言选择弹窗标签文案（主语言 / 已使用主语言截图）以及不同尺寸独立分组（iPhone 6.9″ 与 iPhone 5.5″）
+        document.querySelector(".s3-lang-chip").click();
+        const shotLangModal = await waitFor(() => document.querySelector(".shot-lang-modal"));
+        if (!shotLangModal) return { stage: "pixel-shot-lang-modal-missing" };
+        const shotLangRows = [...shotLangModal.querySelectorAll(".shot-lang-row")];
+        const zhLangRow = shotLangRows.find((r) => (r.querySelector(".lang-code")?.textContent || "") === "zh-CN");
+        const enLangRow = shotLangRows.find((r) => (r.querySelector(".lang-code")?.textContent || "") === "en-US");
+        const zhTagText = (zhLangRow?.querySelector(".lang-tag")?.textContent || "").trim();
+        const enTagText = (enLangRow?.querySelector(".lang-tag")?.textContent || "").trim();
+        if (
+          !(zhTagText === "已配置该语言截图(主语言)" || zhTagText === "Configured (Primary)") ||
+          !(enTagText === "已使用主语言截图" || enTagText === "Using primary screenshots")
+        ) {
+          return { stage: "pixel-shot-lang-tags-mismatch", zhTagText, enTagText };
+        }
+        zhLangRow.click();
+        await waitFor(() => !document.querySelector(".shot-lang-modal"));
+        const slot67 = await waitFor(() => document.querySelector('.s3-group[data-slot="APP_IPHONE_67"]'));
+        const slot55 = await waitFor(() => document.querySelector('.s3-group[data-slot="APP_IPHONE_55"]'));
+        if (!slot67 || !slot55) {
+          return { stage: "pixel-multi-size-slot-groups-missing", has67: Boolean(slot67), has55: Boolean(slot55) };
+        }
+
         // 在 iOS 锁定时新增意大利语（it），随后为 App Store 创建新版本 1.8.1 解锁，验证 iOS 自动补建 it 语言包
         await clickStepTab(/01/);
         const pixelManageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage locales/));

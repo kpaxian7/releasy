@@ -102,6 +102,107 @@ export const APPLE_SLOTS: AppleSlot[] = [
   }
 ];
 
+export interface AppleSlotDisplayMeta {
+  displayType: string;
+  label: string;
+  deviceClass: "phone" | "tablet";
+  sizesHint: string;
+  /** true 表示带屏幕尺寸号（标题渲染为 "{device} 显示屏"），false 表示设备类型名（标题渲染为 "{device} 截图"） */
+  isScreenSize: boolean;
+  /** 面板分组展示排序权重（手机大到小 -> 平板大到小 -> 其它设备） */
+  order: number;
+}
+
+const LEGACY_APPLE_SLOTS: Record<
+  string,
+  { label: string; deviceClass: "phone" | "tablet"; sizesHint: string; isScreenSize: boolean; order: number }
+> = {
+  APP_IPHONE_40: { label: "iPhone 4″", deviceClass: "phone", sizesHint: "640×1136", isScreenSize: true, order: 65 },
+  APP_IPHONE_35: { label: "iPhone 3.5″", deviceClass: "phone", sizesHint: "640×960", isScreenSize: true, order: 66 },
+  APP_IPAD_PRO_129: {
+    label: "iPad 12.9″",
+    deviceClass: "tablet",
+    sizesHint: "2048×2732",
+    isScreenSize: true,
+    order: 75
+  },
+  APP_DESKTOP: {
+    label: "Mac",
+    deviceClass: "tablet",
+    sizesHint: "2880×1800 / 2560×1600",
+    isScreenSize: false,
+    order: 120
+  },
+  APP_APPLE_TV: {
+    label: "Apple TV",
+    deviceClass: "tablet",
+    sizesHint: "3840×2160 / 1920×1080",
+    isScreenSize: false,
+    order: 130
+  },
+  APP_APPLE_VISION_PRO: {
+    label: "Apple Vision Pro",
+    deviceClass: "tablet",
+    sizesHint: "3840×2160",
+    isScreenSize: false,
+    order: 140
+  }
+};
+
+/** 解析 App Store Connect ScreenshotDisplayType 对应的分组标题、常用尺寸提示与排序权重。 */
+export function appleSlotMeta(displayType: string): AppleSlotDisplayMeta {
+  const key = (displayType || "").trim();
+  const idx = APPLE_SLOTS.findIndex((slot) => slot.displayType === key);
+  if (idx >= 0) {
+    const slot = APPLE_SLOTS[idx];
+    // 手机组权重 10..60，iPad 组权重 70..110（给 APP_IPAD_PRO_129 留出 75 插在 13″ 与 11″ 之间）
+    const order = slot.deviceClass === "phone" ? (idx + 1) * 10 : 70 + (idx - 6) * 10;
+    return {
+      displayType: key,
+      label: slot.label,
+      deviceClass: slot.deviceClass,
+      sizesHint: slot.sizes.map(([w, h]) => `${w}×${h}`).join(" / "),
+      isScreenSize: true,
+      order
+    };
+  }
+  const legacy = LEGACY_APPLE_SLOTS[key];
+  if (legacy) {
+    return { displayType: key, ...legacy };
+  }
+  const upper = key.toUpperCase();
+  const isTablet = upper.includes("IPAD") || upper.includes("DESKTOP") || upper.includes("TV");
+  const fallbackLabel = key
+    ? key
+        .replace(/^APP_/i, "")
+        .replace(/_/g, " ")
+        .trim()
+    : "App Store";
+  return {
+    displayType: key || "APPLE_UNKNOWN",
+    label: fallbackLabel,
+    deviceClass: isTablet ? "tablet" : "phone",
+    sizesHint: "",
+    isScreenSize: false,
+    order: 200
+  };
+}
+
+export type GoogleShotSlotKey =
+  | "phoneScreenshots"
+  | "tenInchScreenshots"
+  | "sevenInchScreenshots"
+  | "featureGraphic";
+
+/** 归一化 Google Play 线上或本地截图所属槽位键。 */
+export function googleSlotOf(imageType?: string): GoogleShotSlotKey {
+  const tag = (imageType || "").toUpperCase();
+  if (tag.includes("FEATURE")) return "featureGraphic";
+  if (tag.includes("TENINCH") || tag.includes("TABLET10")) return "tenInchScreenshots";
+  if (tag.includes("SEVENINCH") || tag.includes("TABLET7")) return "sevenInchScreenshots";
+  return "phoneScreenshots";
+}
+
 /**
  * Google Play 截图(取自 Play Console 帮助,2026-11 核对):每边 320–3840 像素,长边不超过短边的 2 倍;
  * JPEG 或不带 alpha 的 24 位 PNG。平板(大屏)的说明另写着「1,080–7,680px」,与通用的 3840 上限有出入,

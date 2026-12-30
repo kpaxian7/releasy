@@ -601,11 +601,27 @@ p.uc-entry-hint {
   font-weight: 500;
 }
 
+.s3-group + .s3-group {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+
 .s3-group-title {
+  flex-wrap: wrap;
   font-family: var(--font-heading);
   font-size: 14px;
   font-weight: 600;
   color: var(--foreground);
+}
+.s3-group-dims {
+  padding: 1px 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted-foreground);
 }
 .s3-group-meta {
   font-family: var(--font-sans);

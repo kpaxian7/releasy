@@ -17,12 +17,16 @@ import { versionStatusKey } from "./checklist";
 import { useBackdropDismiss } from "../components/shared/useBackdropDismiss";
 import { localeNameOf } from "./LocaleDialog";
 import {
-  APPLE_SLOTS,
+  APPLE_SHOT_LIMIT,
+  GOOGLE_SHOT_LIMIT,
   appleSizesHint,
+  appleSlotMeta,
   classifyShot,
+  googleSlotOf,
   shotPendingStores,
   shotTargetsStore,
   shotUploadedTo,
+  type GoogleShotSlotKey,
   type ShotStoreContext
 } from "./shots";
 
@@ -75,44 +79,37 @@ function normLocale(code?: string): string {
   return (code || "").toLowerCase().replace(/_/g, "-");
 }
 
-/** 线上素材按商店标签归组（与 RemoteAssetsPanel.deviceOf 同规则 + featureGraphic） */
-function deviceOf(store: StoreKind, asset: RemoteAsset): "phone" | "tablet" | "feature" | "other" {
-  const tag = (asset.label || asset.fileName || "").toUpperCase();
-  if (tag.includes("FEATURE")) return "feature";
-  if (store === "apple") {
-    if (tag.includes("IPHONE")) return "phone";
-    if (tag.includes("IPAD")) return "tablet";
-    return "other";
-  }
-  if (tag.includes("PHONE")) return "phone";
-  if (tag.includes("INCH") || tag.includes("TABLET")) return "tablet";
-  return "other";
+const NOT_APPLICABLE_SLOT = "__not_applicable__";
+const GOOGLE_SLOT_ORDER: GoogleShotSlotKey[] = [
+  "phoneScreenshots",
+  "tenInchScreenshots",
+  "sevenInchScreenshots",
+  "featureGraphic"
+];
+
+/** 线上素材按具体截图槽位归组（App Store 按 ScreenshotDisplayType 各尺寸独立分组；Google Play 按手机/10吋/7吋/预览大图分组） */
+function slotOfRemote(store: StoreKind, asset: RemoteAsset): string {
+  if (store === "apple") return (asset.label || "").trim() || "APPLE_UNKNOWN";
+  return googleSlotOf(asset.label || asset.fileName);
 }
 
-/** Google Play 的平板截图分 7 吋和 10 吋两个位,同在「平板」组里展示,靠这个标注区分 */
-function googleTabletSlot(imageType?: string): string {
-  const tag = (imageType || "").toUpperCase();
-  if (tag.includes("SEVENINCH")) return "7″";
-  if (tag.includes("TENINCH")) return "10″";
-  return "";
-}
-
-/** 线上素材的标注:App Store 按截图集类型显示机型;Google Play 的线上图拿不到像素,只有平板标出 7″ / 10″ */
+/** 线上素材的标注:App Store 显示机型短标签;Google Play 显示语种 */
 function remoteDims(store: StoreKind, asset: RemoteAsset): string {
-  if (store !== "apple") return googleTabletSlot(asset.label);
-  return APPLE_SLOTS.find((slot) => slot.displayType === asset.label)?.label || "";
+  if (store !== "apple") return "";
+  return appleSlotMeta(asset.label || "").label;
 }
 
-/** 本地图片的标注:像素尺寸;在 Google Play 面板里平板图再标出它进 7″ 还是 10″ 位 */
-function createdDims(shot: LocalShot, store?: StoreKind): string {
-  const slot = store === "google" ? googleTabletSlot(shot.targets.google) : "";
-  return `${shot.width}×${shot.height}${slot ? ` · ${slot}` : ""}`;
+/** 本地图片的标注:像素尺寸 */
+function createdDims(shot: LocalShot): string {
+  return `${shot.width}×${shot.height}`;
 }
 
-function createdGroup(shot: LocalShot): "phone" | "tablet" | "feature" {
-  if (shot.deviceClass === "feature") return "feature";
-  if (shot.deviceClass === "tablet") return "tablet";
-  return "phone";
+interface SlotSection {
+  slotKey: string;
+  title: string;
+  sizesHint?: string;
+  defaultWide: boolean;
+  maxCount?: number;
 }
 
 /** 拖入的是不是文件。注意:在页面里拖一张 <img> 也带 Files 类型,所以卡片里的图片都设了 draggable={false}
@@ -148,17 +145,14 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
   const [langOpen, setLangOpen] = useState(false);
   // 删除确认弹窗仅用于本地成品；线上图删除走「标记待删除→同步云端执行」，草稿本身即缓冲
   const [deleteTarget, setDeleteTarget] = useState<{ kind: "created"; shot: LocalShot } | null>(null);
-  // 拖拽排序（成品卡）：组内进行，拖动中的成品 id + 分组 + 组内插入下标
+  // 拖拽排序（本地待传卡）：同槽位内进行
   const [dragId, setDragId] = useState<string | null>(null);
-  const [dragGroup, setDragGroup] = useState<"phone" | "tablet" | "feature" | null>(null);
+  const [dragSlot, setDragSlot] = useState<string | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
-  // 拖拽排序（线上卡）：组内进行，落定调 onReorderRemote（立即生效）
+  // 拖拽排序（线上卡）：同槽位内进行，落定后暂存新顺序，点「同步云端」时提交
   const [remoteDragKey, setRemoteDragKey] = useState<string | null>(null);
   const [remoteDropIndex, setRemoteDropIndex] = useState<number | null>(null);
-  const [remoteDragGroup, setRemoteDragGroup] = useState<"phone" | "tablet" | "feature" | null>(null);
-  // 被拖的线上卡属于哪个截图位(AS 的展示类型 / GP 的图片类型):一个展示分组可能含多个截图位
-  // (如 GP 平板的 7 吋和 10 吋),排序只在同一个位里进行
-  const [remoteDragSlot, setRemoteDragSlot] = useState("");
+  const [remoteDragSlot, setRemoteDragSlot] = useState<string | null>(null);
 
   useEffect(() => {
     if (!langOpen && !deleteTarget) return;
@@ -209,8 +203,8 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
     Array.from(props.shotContext[otherStoreKind]?.locales || []).some(
       (code) => normLocale(code) === normLocale(viewLang)
     );
-  /** 顺序草稿的 key：组 × 当前展示语言（操作仅在非回退的精确语言视图下开放） */
-  const orderKeyOf = (group: "phone" | "tablet" | "feature") => `${group}|${normLocale(viewLang)}`;
+  /** 顺序草稿的 key：具体截图槽位 × 当前展示语言（操作仅在非回退的精确语言视图下开放） */
+  const orderKeyOf = (slotKey: string) => `${slotKey}|${normLocale(viewLang)}`;
 
   // 线上素材按展示语言过滤；精确命中与否决定「语言回退」状态
   const allRemote = meta.remoteAssets?.screenshots || [];
@@ -263,9 +257,9 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
         Boolean(asset.id) && props.pendingRemoteDeletes[store].some((item) => item.id === asset.id);
       if (!marked && asset.id) props.onToggleRemoteDelete(store, asset);
     }
-    for (const group of ["phone", "tablet", "feature"] as const) {
-      const key = orderKeyOf(group);
-      if (props.pendingRemoteOrders[store][key]) {
+    const orderSuffix = `|${normLocale(viewLang)}`;
+    for (const key of Object.keys(props.pendingRemoteOrders[store])) {
+      if (key.endsWith(orderSuffix)) {
         props.onStageRemoteOrder(store, key, null);
       }
     }
@@ -293,28 +287,103 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
   // 展示的线上图是否就是本语言自己的:不是时(借主语言的图)只能看、加蒙版,不能删改排序
   const remoteIsExact = exactRemote.length > 0;
 
-  // 分组合流：线上在前（既有顺序），成品追加在后（待同步语义）
-  const groupCards = (group: "phone" | "tablet" | "feature"): GalleryCard[] => {
-    // GP 平板的 7 吋和 10 吋两个位都展示(卡片下方标 7″ / 10″)。曾只展示其中一组、优先 10 吋:
-    // 那是给「同一张图同时传进两个位」的旧出图方式写的,现在一张图只进一个位,
-    // 被藏起来的那个位里的图在面板上看不到、也删不掉,却照样占张数名额
-    let remoteOfGroup = remoteShots.filter((asset) => deviceOf(store, asset) === group);
-    // 应用「顺序调整」草稿：按暂存的 id 序重排（草稿外的新图追加在后）
-    const staged = props.pendingRemoteOrders[store][orderKeyOf(group)];
+  /** 本地图片在本端归属的截图槽位（本端不收的图统一归入 NOT_APPLICABLE_SLOT 提示组，不混入有效槽位计数） */
+  const slotOfCreated = (shot: LocalShot): string => {
+    if (!shotTargetsStore(shot, store, props.shotContext)) return NOT_APPLICABLE_SLOT;
+    const target = store === "apple" ? shot.targets.apple : shot.targets.google;
+    return target || NOT_APPLICABLE_SLOT;
+  };
+
+  const visibleCreated = created.filter(shownHere);
+
+  // 按当前端实际存在的尺寸/槽位生成独立分组（例如 App Store 的 iPhone 6.9″、iPhone 6.5″、iPhone 5.5″、iPad 13″ 各自成组）
+  const slotSections: SlotSection[] = (() => {
+    const usedSlots = new Set<string>();
+    for (const asset of remoteShots) usedSlots.add(slotOfRemote(store, asset));
+    for (const shot of visibleCreated) usedSlots.add(slotOfCreated(shot));
+
+    const sections: SlotSection[] = [];
+    if (store === "apple") {
+      const appleSlots = Array.from(usedSlots)
+        .filter((key) => key !== NOT_APPLICABLE_SLOT)
+        .sort((a, b) => appleSlotMeta(a).order - appleSlotMeta(b).order);
+      for (const slotKey of appleSlots) {
+        const info = appleSlotMeta(slotKey);
+        sections.push({
+          slotKey,
+          title: info.isScreenSize
+            ? t("s3.slotAppleDisplay", { device: info.label })
+            : t("s3.slotDeviceScreenshots", { device: info.label }),
+          sizesHint: info.sizesHint || undefined,
+          defaultWide: info.deviceClass === "tablet",
+          maxCount: APPLE_SHOT_LIMIT
+        });
+      }
+    } else {
+      for (const slotKey of GOOGLE_SLOT_ORDER) {
+        if (!usedSlots.has(slotKey)) continue;
+        if (slotKey === "phoneScreenshots") {
+          sections.push({
+            slotKey,
+            title: t("s3.groupPhone"),
+            defaultWide: false,
+            maxCount: GOOGLE_SHOT_LIMIT
+          });
+        } else if (slotKey === "tenInchScreenshots") {
+          sections.push({
+            slotKey,
+            title: t("s3.slotGoogleTablet10"),
+            defaultWide: true,
+            maxCount: GOOGLE_SHOT_LIMIT
+          });
+        } else if (slotKey === "sevenInchScreenshots") {
+          sections.push({
+            slotKey,
+            title: t("s3.slotGoogleTablet7"),
+            defaultWide: true,
+            maxCount: GOOGLE_SHOT_LIMIT
+          });
+        } else if (slotKey === "featureGraphic") {
+          sections.push({
+            slotKey,
+            title: t("s3.groupFeature"),
+            sizesHint: "1024×500",
+            defaultWide: true,
+            maxCount: 1
+          });
+        }
+      }
+    }
+
+    if (usedSlots.has(NOT_APPLICABLE_SLOT)) {
+      sections.push({
+        slotKey: NOT_APPLICABLE_SLOT,
+        title: t("s3.slotNotApplicable", { otherStore: store === "apple" ? "Google Play" : "App Store" }),
+        defaultWide: false
+      });
+    }
+    return sections;
+  })();
+
+  // 按槽位分组合流：线上在前（既有顺序或暂存新序），本地待传追加在后
+  const slotCards = (slotKey: string): GalleryCard[] => {
+    let remoteOfSlot = remoteShots.filter((asset) => slotOfRemote(store, asset) === slotKey);
+    const staged = props.pendingRemoteOrders[store][orderKeyOf(slotKey)];
     if (staged) {
       const rank = new Map(staged.map((asset, index) => [asset.id, index]));
-      remoteOfGroup = [...remoteOfGroup].sort((a, b) => {
+      remoteOfSlot = [...remoteOfSlot].sort((a, b) => {
         const ra = a.id && rank.has(a.id) ? (rank.get(a.id) as number) : Number.MAX_SAFE_INTEGER;
         const rb = b.id && rank.has(b.id) ? (rank.get(b.id) as number) : Number.MAX_SAFE_INTEGER;
         return ra - rb;
       });
     }
-    const remote: GalleryCard[] = remoteOfGroup
-      .map((asset, index) => ({ kind: "remote", key: `r-${asset.url}-${index}`, asset }));
-    // 手机/平板两端都展示(本端不收的尺寸会标出原因),预览大图仅 GP 端;已被线上那张取代的不重复展示。
-    // 按端判断:一张图在本端已传、在另一端失败时整体是 failed,本端的线上素材里已经有它
-    const own: GalleryCard[] = created
-      .filter((shot) => createdGroup(shot) === group && shownHere(shot))
+    const remote: GalleryCard[] = remoteOfSlot.map((asset, index) => ({
+      kind: "remote",
+      key: `r-${asset.url}-${index}`,
+      asset
+    }));
+    const own: GalleryCard[] = visibleCreated
+      .filter((shot) => slotOfCreated(shot) === slotKey)
       .map((shot) => ({ kind: "created", key: `c-${shot.id}`, shot }));
     return [...remote, ...own];
   };
@@ -382,52 +451,51 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
     ? new Date(meta.remoteAssets.fetchedAt).toLocaleString()
     : t("common.notLoaded");
 
-  /** 某组的线上资产列表（与 groupCards 的 remote 段同源） */
-  const groupRemote = (group: "phone" | "tablet" | "feature"): RemoteAsset[] =>
-    groupCards(group)
+  /** 某槽位的线上资产列表（与 slotCards 的 remote 段同源） */
+  const slotRemote = (slotKey: string): RemoteAsset[] =>
+    slotCards(slotKey)
       .filter((card): card is Extract<GalleryCard, { kind: "remote" }> => card.kind === "remote")
       .map((card) => card.asset);
 
-  /** 某组的本地待传成品列表（与 groupCards 的 created 段同源，组内拖拽用） */
-  const groupCreated = (group: "phone" | "tablet" | "feature"): LocalShot[] =>
-    created.filter((shot) => createdGroup(shot) === group && shownHere(shot));
+  /** 某槽位的本地待传成品列表（与 slotCards 的 created 段同源，同槽位内拖拽用） */
+  const slotCreated = (slotKey: string): LocalShot[] =>
+    visibleCreated.filter((shot) => slotOfCreated(shot) === slotKey);
 
-  /** 某组「未加顺序草稿时」的自然线上顺序（用于判断拖回原位 → 清草稿） */
-  const naturalRemote = (group: "phone" | "tablet" | "feature"): RemoteAsset[] =>
-    remoteShots.filter((asset) => deviceOf(store, asset) === group);
+  /** 某槽位「未加顺序草稿时」的自然线上顺序（用于判断拖回原位 → 清草稿） */
+  const naturalRemote = (slotKey: string): RemoteAsset[] =>
+    remoteShots.filter((asset) => slotOfRemote(store, asset) === slotKey);
 
   /** 线上卡拖拽落定：本地暂存新顺序（点「同步云端」才应用到商店）；拖回原序则清草稿 */
-  const commitRemoteDrag = (group: "phone" | "tablet" | "feature") => {
+  const commitRemoteDrag = (slotKey: string) => {
     const key = remoteDragKey;
     const to = remoteDropIndex;
     setRemoteDragKey(null);
     setRemoteDropIndex(null);
-    setRemoteDragGroup(null);
-    setRemoteDragSlot("");
+    setRemoteDragSlot(null);
     if (key == null || to == null) return;
-    const list = groupRemote(group);
-    const from = groupCards(group).findIndex((card) => card.kind === "remote" && card.key === key);
+    const list = slotRemote(slotKey);
+    const from = slotCards(slotKey).findIndex((card) => card.kind === "remote" && card.key === key);
     if (from < 0) return;
     const next = [...list];
     const [moved] = next.splice(from, 1);
     const target = to > from ? to - 1 : to;
     next.splice(Math.max(0, Math.min(next.length, target)), 0, moved);
     if (next.every((asset, index) => asset === list[index])) return;
-    const natural = naturalRemote(group);
+    const natural = naturalRemote(slotKey);
     const backToNatural =
       next.length === natural.length && next.every((asset, index) => asset === natural[index]);
-    props.onStageRemoteOrder(store, orderKeyOf(group), backToNatural ? null : next);
+    props.onStageRemoteOrder(store, orderKeyOf(slotKey), backToNatural ? null : next);
   };
 
-  /** 拖拽排序落定：把 dragId 成品移动到同组 dropIndex（组内下标）之前 */
-  const commitDrag = (group: "phone" | "tablet" | "feature") => {
+  /** 拖拽排序落定：把 dragId 成品移动到同槽位 dropIndex 之前 */
+  const commitDrag = (slotKey: string) => {
     const id = dragId;
     const targetIndex = dropIndex;
     setDragId(null);
-    setDragGroup(null);
+    setDragSlot(null);
     setDropIndex(null);
     if (id == null || targetIndex == null) return;
-    const list = groupCreated(group);
+    const list = slotCreated(slotKey);
     const from = list.findIndex((shot) => shot.id === id);
     if (from < 0) return;
     const next = [...list];
@@ -435,23 +503,24 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
     const to = targetIndex > from ? targetIndex - 1 : targetIndex;
     next.splice(Math.max(0, Math.min(next.length, to)), 0, moved);
     if (next.every((shot, idx) => shot.id === list[idx].id)) return;
-    // 只重排本组这几张图在队列里的相对位置，其它组与其它语言不动
+    // 只重排本槽位这几张图在队列里的相对位置，其它槽位与其它语言不动
     const shown = new Set(list.map((shot) => shot.id));
     let cursor = 0;
     props.onChangeLocalShots(allLocal.map((shot) => (shown.has(shot.id) ? next[cursor++] : shot)));
   };
 
-  const renderCard = (card: GalleryCard, group: "phone" | "tablet" | "feature", index: number) => {
-    // 本地图片按自己的横竖方向决定卡片形状;线上图拿不到像素,按分组(手机竖、平板和预览大图横)
-    const wide = card.kind === "created" ? card.shot.width > card.shot.height : group !== "phone";
+  const renderCard = (card: GalleryCard, section: SlotSection, index: number) => {
+    const { slotKey, defaultWide } = section;
+    // 本地图片按自己的横竖方向决定卡片形状;线上图拿不到像素,按该槽位默认方向(手机竖、平板和预览大图横)
+    const wide = card.kind === "created" ? card.shot.width > card.shot.height : defaultWide;
     const pending = card.kind === "created" && pendingHere(card.shot);
     const failed = pending && card.kind === "created" && card.shot.status === "failed";
     // 本端不收这张图(尺寸不符或没有这门语言):标出来并说明原因,它只会传到另一端
     const notApplicable = card.kind === "created" ? rejectNote(card.shot) : "";
-    const createdList = groupCreated(group);
+    const createdList = slotCreated(slotKey);
     const createdIndex = card.kind === "created" ? createdList.findIndex((s) => s.id === card.shot.id) : -1;
-    // 组内线上卡序号（拖拽定位用）
-    const remoteList = groupRemote(group);
+    // 槽位内线上卡序号（拖拽定位用）
+    const remoteList = slotRemote(slotKey);
     const remoteIndex = card.kind === "remote" ? remoteList.findIndex((a) => a === card.asset) : -1;
     const markedDelete = card.kind === "remote" && isMarkedDelete(card.asset);
     const createdDraggable = card.kind === "created" && canEditCreated && !notApplicable;
@@ -475,61 +544,50 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
           // 上一次的状态会留着
           if (createdDraggable && card.kind === "created") {
             setDragId(card.shot.id);
-            setDragGroup(group);
+            setDragSlot(slotKey);
             setRemoteDragKey(null);
             setRemoteDropIndex(null);
-            setRemoteDragGroup(null);
-            setRemoteDragSlot("");
+            setRemoteDragSlot(null);
           } else if (remoteDraggable) {
             setDragId(null);
-            setDragGroup(null);
+            setDragSlot(null);
             setDropIndex(null);
             setRemoteDragKey(card.key);
-            setRemoteDragGroup(group);
-            setRemoteDragSlot(card.asset.label || "");
+            setRemoteDragSlot(slotKey);
           }
         }}
         onDragEnd={(event) => {
           // 拖到卡片之外松手或按 Esc 取消时 dropEffect 为 none:不落定,恢复原状
-          // (曾按最后悬停的位置照样提交了排序)
           if (event.dataTransfer.dropEffect === "none") {
             setDragId(null);
-            setDragGroup(null);
+            setDragSlot(null);
             setDropIndex(null);
             setRemoteDragKey(null);
             setRemoteDropIndex(null);
-            setRemoteDragGroup(null);
-            setRemoteDragSlot("");
+            setRemoteDragSlot(null);
             return;
           }
-          if (card.kind === "created") commitDrag(group);
-          else commitRemoteDrag(group);
+          if (card.kind === "created") commitDrag(slotKey);
+          else commitRemoteDrag(slotKey);
         }}
         onDragOver={(event) => {
           // 拖入文件不是排序(交给面板的文件拖入处理)
           if (isFileDrag(event)) return;
           const rect = event.currentTarget.getBoundingClientRect();
           const before = event.clientX < rect.left + rect.width / 2;
-          if (card.kind === "created" && dragId != null && dragGroup === group && !notApplicable) {
+          if (card.kind === "created" && dragId != null && dragSlot === slotKey && !notApplicable) {
             event.preventDefault();
             setDropIndex(before ? createdIndex : createdIndex + 1);
-          } else if (
-            card.kind === "remote" &&
-            remoteDragKey != null &&
-            remoteDragGroup === group &&
-            (card.asset.label || "") === remoteDragSlot
-          ) {
-            // 线上图只能在同一个截图位里排序:跨组、跨位(如 7 吋 → 10 吋)的落点在商店里没有意义
+          } else if (card.kind === "remote" && remoteDragKey != null && remoteDragSlot === slotKey) {
             event.preventDefault();
             setRemoteDropIndex(before ? remoteIndex : remoteIndex + 1);
           }
         }}
       >
-        {(dragId != null && dragGroup === group && card.kind === "created" && dropIndex === createdIndex) ||
+        {(dragId != null && dragSlot === slotKey && card.kind === "created" && dropIndex === createdIndex) ||
         (remoteDragKey != null &&
-          remoteDragGroup === group &&
+          remoteDragSlot === slotKey &&
           card.kind === "remote" &&
-          (card.asset.label || "") === remoteDragSlot &&
           remoteDropIndex === remoteIndex) ? (
           <span className="s3-insert" aria-hidden="true" />
         ) : null}
@@ -596,24 +654,24 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
         <figcaption className="uc-mono">
           {String(index + 1).padStart(2, "0")}
           <i>·</i>
-          {card.kind === "remote" ? remoteDims(store, card.asset) || card.asset.locale || "" : createdDims(card.shot, store)}
+          {card.kind === "remote" ? remoteDims(store, card.asset) || card.asset.locale || "" : createdDims(card.shot)}
         </figcaption>
       </figure>
     );
   };
 
-  const renderGroup = (group: "phone" | "tablet" | "feature") => {
-    const cards = groupCards(group);
+  const renderSection = (section: SlotSection) => {
+    const cards = slotCards(section.slotKey);
     if (cards.length === 0) return null;
     const groupPending = cards.filter((card) => card.kind === "created" && pendingHere(card.shot)).length;
-    const title =
-      group === "phone" ? t("s3.groupPhone") : group === "tablet" ? t("s3.groupTablet") : t("s3.groupFeature");
+    const activeCount = cards.filter((card) => !(card.kind === "remote" && isMarkedDelete(card.asset))).length;
     return (
-      <div className="s3-group" key={group}>
+      <div className="s3-group" key={section.slotKey} data-slot={section.slotKey}>
         <div className="s3-group-head">
           <span className="s3-group-title">
             <ImageIcon size={14} />
-            {title}
+            <span>{section.title}</span>
+            {section.sizesHint ? <span className="s3-group-dims uc-mono">{section.sizesHint}</span> : null}
             {fallbackActive ? (
               <span className="s3-group-fallback">
                 <i>{t("s3.fallbackPill", { lang: langLabel(meta.defaultLocale) })}</i>
@@ -631,22 +689,26 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
             ) : null}
           </span>
           <span className="s3-group-meta">
-            {props.pendingRemoteOrders[store][orderKeyOf(group)] ? (
+            {props.pendingRemoteOrders[store][orderKeyOf(section.slotKey)] ? (
               <span className="s3-group-pending">{t("s3.orderPending")}</span>
             ) : null}
-            <span>{t("s3.shotCount", { count: cards.length })}</span>
+            <span>
+              {section.maxCount
+                ? t("s3.shotCountWithLimit", { count: activeCount, max: section.maxCount })
+                : t("s3.shotCount", { count: cards.length })}
+            </span>
             {groupPending > 0 ? (
               <span className="s3-group-pending">· {t("s3.pendingCount", { count: groupPending })}</span>
             ) : null}
           </span>
         </div>
-        <div className="s3-card-row">{cards.map((card, index) => renderCard(card, group, index))}</div>
+        <div className="s3-card-row">{cards.map((card, index) => renderCard(card, section, index))}</div>
       </div>
     );
   };
 
   // 有没有可展示的卡片(队列里已被线上那张取代的记录不算,否则面板既没有卡片也没有空状态)
-  const hasAny = (["phone", "tablet", "feature"] as const).some((group) => groupCards(group).length > 0);
+  const hasAny = slotSections.length > 0;
 
   // 拖入图片文件即添加到当前语言(只读、本端锁定或本端未包含该语言时不接收);主进程会再按内容校验一遍
   const canAdd = !props.readOnly && !storeLocked && storeHasViewLang && !props.adding;
@@ -829,11 +891,7 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
             ) : null}
           </div>
         ) : (
-          <>
-            {renderGroup("phone")}
-            {renderGroup("tablet")}
-            {renderGroup("feature")}
-          </>
+          <>{slotSections.map((section) => renderSection(section))}</>
         )}
       </section>
       {props.extensionSlot}
@@ -879,34 +937,37 @@ export function Step3Screenshots(props: Step3ScreenshotsProps) {
             </div>
             <div className="locale-modal-body">
               <div className="shot-lang-list">
-                {[meta.defaultLocale, ...targetLanguages].filter(Boolean).map((code) => {
-                  const active = normLocale(code) === normLocale(viewLang);
-                  const configured =
-                    normLocale(code) === normLocale(meta.defaultLocale) ||
-                    allLocal.some((shot) => normLocale(shot.locale) === normLocale(code) && isOwnHere(shot)) ||
-                    allRemote.some((asset) => normLocale(asset.locale) === normLocale(code));
-                  return (
-                    <button
-                      type="button"
-                      key={code}
-                      className={`shot-lang-row ${active ? "active" : ""}`}
-                      onClick={() => {
-                        props.onSelectLocale(code);
-                        setLangOpen(false);
-                      }}
-                    >
-                      <span>{langLabel(code)}</span>
-                      <span className="lang-code">{code}</span>
-                      <span className={`lang-tag ${configured ? "ok" : ""}`}>
-                        {normLocale(code) === normLocale(meta.defaultLocale)
-                          ? t("shot.langPrimaryTag")
-                          : configured
-                          ? t("shot.langConfiguredTag")
-                          : t("shot.langFallbackTag")}
-                      </span>
-                    </button>
-                  );
-                })}
+                {(() => {
+                  const hasActiveShotsForLocale = (loc: string) =>
+                    allLocal.some((shot) => normLocale(shot.locale) === normLocale(loc) && isOwnHere(shot)) ||
+                    allRemote.some((asset) => normLocale(asset.locale) === normLocale(loc) && !isMarkedDelete(asset));
+                  const primaryHasShots = hasActiveShotsForLocale(meta.defaultLocale);
+                  return [meta.defaultLocale, ...targetLanguages].filter(Boolean).map((code) => {
+                    const active = normLocale(code) === normLocale(viewLang);
+                    const isPrimary = normLocale(code) === normLocale(meta.defaultLocale);
+                    const ownConfigured = hasActiveShotsForLocale(code);
+                    const tagLabel = isPrimary
+                      ? t(primaryHasShots ? "shot.langPrimaryTag" : "shot.langPrimaryEmptyTag")
+                      : ownConfigured
+                        ? t("shot.langConfiguredTag")
+                        : t(primaryHasShots ? "shot.langFallbackTag" : "shot.langEmptyTag");
+                    return (
+                      <button
+                        type="button"
+                        key={code}
+                        className={`shot-lang-row ${active ? "active" : ""}`}
+                        onClick={() => {
+                          props.onSelectLocale(code);
+                          setLangOpen(false);
+                        }}
+                      >
+                        <span>{langLabel(code)}</span>
+                        <span className="lang-code">{code}</span>
+                        <span className={`lang-tag ${ownConfigured ? "ok" : ""}`}>{tagLabel}</span>
+                      </button>
+                    );
+                  });
+                })()}
               </div>
             </div>
           </div>

@@ -609,7 +609,16 @@ export const dictionary = {
   "s3.groupPhone": { "zh-CN": "手机截图", "en": "Phone screenshots" },
   "s3.groupTablet": { "zh-CN": "平板截图", "en": "Tablet screenshots" },
   "s3.groupFeature": { "zh-CN": "预览大图", "en": "Feature graphic" },
+  "s3.slotAppleDisplay": { "zh-CN": "{device} 显示屏", "en": "{device} Display" },
+  "s3.slotDeviceScreenshots": { "zh-CN": "{device} 截图", "en": "{device} screenshots" },
+  "s3.slotGoogleTablet10": { "zh-CN": "10 吋平板截图", "en": "10-inch tablet screenshots" },
+  "s3.slotGoogleTablet7": { "zh-CN": "7 吋平板截图", "en": "7-inch tablet screenshots" },
+  "s3.slotNotApplicable": {
+    "zh-CN": "其它尺寸（仅上传至 {otherStore}）",
+    "en": "Other sizes ({otherStore} only)"
+  },
   "s3.shotCount": { "zh-CN": "{count} 张", "en": "{count} item(s)" },
+  "s3.shotCountWithLimit": { "zh-CN": "{count} / {max} 张", "en": "{count} / {max}" },
   "s3.pendingCount": { "zh-CN": "{count} 待同步", "en": "{count} pending" },
   "s3.pendingBadge": { "zh-CN": "待同步", "en": "Pending" },
   "s3.notApplicableBadge": { "zh-CN": "本端不收", "en": "Not for this store" },
@@ -658,8 +667,8 @@ export const dictionary = {
   "s3.dragHint": { "zh-CN": "拖拽排序（决定上传顺序）", "en": "Drag to reorder (upload order)" },
   "s3.fallbackPill": { "zh-CN": "主语言 · {lang}", "en": "Primary · {lang}" },
   "s3.fallbackHint": {
-    "zh-CN": "{lang}暂无截图，正在展示主语言「{primary}」的内容；同步云端时不会为 {code} 上传。",
-    "en": "No screenshots for {lang}; showing primary language {primary}. Sync will not upload for {code}."
+    "zh-CN": "{lang}未单独配置截图，商店默认使用主语言「{primary}」的截图，无需同步云端；如需单独配图可直接在此上传。",
+    "en": "{lang} has no custom screenshots — the store automatically uses {primary} screenshots with no cloud sync needed. Upload here only if you want locale-specific images."
   },
   "s3.storeNoLocaleHint": {
     "zh-CN": "{store} 当前版本尚未启用「{lang}」本地化，无法在该端上传此语言截图。",
@@ -1103,13 +1112,15 @@ export const dictionary = {
   "shot.upload": { "zh-CN": "上传截图", "en": "Upload" },
   "shot.delete": { "zh-CN": "删除", "en": "Delete" },
   "shot.localization": { "zh-CN": "本地化", "en": "Localization" },
-  "shot.langPrimaryTag": { "zh-CN": "源语言", "en": "Source" },
+  "shot.langPrimaryTag": { "zh-CN": "已配置该语言截图(主语言)", "en": "Configured (Primary)" },
+  "shot.langPrimaryEmptyTag": { "zh-CN": "未配置截图(主语言)", "en": "No screenshots (Primary)" },
   "shot.galleryLangSubtitle": {
     "zh-CN": "选择画廊展示的语言；语言集合与「基础信息」一致",
     "en": "Pick the locale the gallery shows; the set matches Basic Info"
   },
-  "shot.langConfiguredTag": { "zh-CN": "已配置", "en": "Localized" },
-  "shot.langFallbackTag": { "zh-CN": "回退主语言", "en": "Uses primary" },
+  "shot.langConfiguredTag": { "zh-CN": "已配置该语言截图", "en": "Configured" },
+  "shot.langFallbackTag": { "zh-CN": "已使用主语言截图", "en": "Using primary screenshots" },
+  "shot.langEmptyTag": { "zh-CN": "未配置截图", "en": "No screenshots" },
 
   "ai.title": { "zh-CN": "AI 翻译（自带密钥 · BYOK）", "en": "AI Translation (BYOK)" },
   "ai.desc": {
