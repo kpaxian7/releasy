@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.1.0] - 2026-12-30
+## [0.0.1] - 2026-12-31
 
 ### Added
 - Initial open-source release under **Apache License, Version 2.0** (with [TRADEMARKS.md](./TRADEMARKS.md) open-core brand policy).

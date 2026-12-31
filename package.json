@@ -1,6 +1,6 @@
 {
   "name": "releasy",
-  "version": "0.1.0",
+  "version": "0.0.1",
   "private": false,
   "license": "Apache-2.0",
   "description": "Local-first open-source desktop release console for App Store Connect and Google Play Console.",
