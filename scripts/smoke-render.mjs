@@ -461,12 +461,12 @@ app.whenReady().then(async () => {
         }
 
         // d) 【流程 1 · 双应用可编辑 + 新增语言跨三步 & 移除语言同步清脏标记】
-        const manageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage locales/));
+        const manageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage languages/));
         if (!manageBtn) return { stage: "dual-manage-locales-btn-missing" };
         manageBtn.click();
         const localeDialog = await waitFor(() => document.querySelector(".uc-locale-dialog"));
         if (!localeDialog) return { stage: "dual-locale-dialog-timeout" };
-        const addFrBtn = buttonByText(localeDialog, /法语（法国）|French/);
+        const addFrBtn = buttonByText(localeDialog, /法语（法国）|French .France./);
         if (!addFrBtn) return { stage: "dual-add-fr-chip-missing" };
         addFrBtn.click();
         const closeDialogBtn = buttonByText(localeDialog, /^完成$|^Done$/);
@@ -475,7 +475,7 @@ app.whenReady().then(async () => {
 
         const frChipStep1 = await waitFor(() =>
           [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
-            /法语（法国）|French/.test(btn.textContent || "")
+            /法语（法国）|French .France./.test(btn.textContent || "")
           )
         );
         if (!frChipStep1 || !frChipStep1.classList.contains("is-pending")) {
@@ -488,7 +488,7 @@ app.whenReady().then(async () => {
         await fillEntry(/^应用名称$|^App name$/i, "SketchPad FR");
         await fillEntry(/^应用描述$|^Description$/i, "Toile vectorielle infinie avec moteur haute précision.");
         const frChipPartial = [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
-          /法语（法国）|French/.test(btn.textContent || "")
+          /法语（法国）|French .France./.test(btn.textContent || "")
         );
         if (!frChipPartial || !frChipPartial.classList.contains("is-pending")) {
           return { stage: "dual-step1-falsely-ready-without-keywords-or-shortdesc" };
@@ -499,7 +499,7 @@ app.whenReady().then(async () => {
         await fillEntry(/^简短描述$|^Short description$/i, "Toile vectorielle infinie pour stylet");
         const step1Ready = await waitFor(() => {
           const chip = [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
-            /法语（法国）|French/.test(btn.textContent || "")
+            /法语（法国）|French .France./.test(btn.textContent || "")
           );
           return chip && !chip.classList.contains("is-pending");
         });
@@ -513,7 +513,7 @@ app.whenReady().then(async () => {
         await clickStepTab(/02/);
         const frChipStep2 = await waitFor(() =>
           [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
-            /法语（法国）|French/.test(btn.textContent || "")
+            /法语（法国）|French .France./.test(btn.textContent || "")
           )
         );
         if (!frChipStep2 || !frChipStep2.classList.contains("is-pending")) {
@@ -522,7 +522,7 @@ app.whenReady().then(async () => {
         await fillEntry(/更新|What's New/i, "Performances des calques améliorées.");
         const step2Ready = await waitFor(() => {
           const chip = [...document.querySelectorAll(".uc-lang-chip")].find((btn) =>
-            /法语（法国）|French/.test(btn.textContent || "")
+            /法语（法国）|French .France./.test(btn.textContent || "")
           );
           return chip && !chip.classList.contains("is-pending");
         });
@@ -569,7 +569,7 @@ app.whenReady().then(async () => {
 
         // 返回 Step 1 移除 fr-FR 并同步云端，校验第一次同步后红点立即消失（removedLocales 基线对齐）
         await clickStepTab(/01/);
-        const manageBtn2 = await waitFor(() => buttonByText(document, /管理语言|Manage locales/));
+        const manageBtn2 = await waitFor(() => buttonByText(document, /管理语言|Manage languages/));
         manageBtn2.click();
         const localeDialog2 = await waitFor(() => document.querySelector(".uc-locale-dialog"));
         const frRow = [...localeDialog2.querySelectorAll(".uc-locale-row")].find((row) =>
@@ -659,7 +659,7 @@ app.whenReady().then(async () => {
 
         // 在 iOS 锁定时新增意大利语（it），随后为 App Store 创建新版本 1.8.1 解锁，验证 iOS 自动补建 it 语言包
         await clickStepTab(/01/);
-        const pixelManageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage locales/));
+        const pixelManageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage languages/));
         pixelManageBtn.click();
         const pixelLocaleDialog = await waitFor(() => document.querySelector(".uc-locale-dialog"));
         const addItBtn = buttonByText(pixelLocaleDialog, /意大利语|Italian/);
@@ -801,7 +801,7 @@ app.whenReady().then(async () => {
         if (!singleEditableReady) return { stage: "single-gp-draft-not-editable-after-create" };
 
         // 新增德语（de-DE），依次完成 Step 1 -> Step 2（直推云端自动升级建 listing）-> Step 3（上传并同步单端截图）
-        const singleManageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage locales/));
+        const singleManageBtn = await waitFor(() => buttonByText(document, /管理语言|Manage languages/));
         singleManageBtn.click();
         const singleDialog = await waitFor(() => document.querySelector(".uc-locale-dialog"));
         const addDeBtn = buttonByText(singleDialog, /^德语$|^German$/);
