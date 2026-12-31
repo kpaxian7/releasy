@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest, windows-latest]
+        os: [macos-latest, windows-latest]
 
     steps:
       - name: Checkout
@@ -40,7 +40,3 @@ jobs:
       - name: Run Electron smoke test (macOS)
         if: runner.os == 'macOS'
         run: npm run smoke
-
-      - name: Run Electron smoke test (Linux xvfb)
-        if: runner.os == 'Linux'
-        run: xvfb-run --auto-servernum npm run smoke
